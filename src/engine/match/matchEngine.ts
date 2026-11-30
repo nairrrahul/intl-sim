@@ -54,7 +54,13 @@ function computeModifiedZScore(zscore: number, skewFactor: number, ratingRatio: 
 }
 
 function computeProbTable(ovr1: number, ovr2: number, context: string): Record<string, number> {
-  const initSkew = getMatchSkew(context);
+  const HIGH_GOAL_SKEW_FACTOR = 1.3;
+  let initSkew = getMatchSkew(context);
+  //to better simulate disparity between larger national teams, we add a greater emphasis on match skew should
+  //the ratings ratio between ovr1 and ovr2 be greater than 1.4 (~80 ovr vs. ~57 ovr. team)
+  if(ovr1/ovr2 > 1.4 || ovr2/ovr1 > 1.4) {
+    initSkew *= HIGH_GOAL_SKEW_FACTOR;
+  }
   const SKEW_VARIABILITY = 0.07;
   const SKEW_POW = initSkew + uniform(-SKEW_VARIABILITY,SKEW_VARIABILITY);
   const SKEW_MULT = 8;
@@ -127,7 +133,21 @@ export function simulateMatch(team1: MatchTeam, team2: MatchTeam, isKO: boolean,
 
   const probTable = computeProbTable(team1ovr, team2ovr, compType);
 
-  const goalDelta = weightedRandom(probTable);
+
+  const initGoalDelta = weightedRandom(probTable);
+
+  const goalDeltaMultiplier = {
+    0: 1,
+    1: 1,
+    2: 1,
+    3: 1.1,
+    4: 1.3,
+    5: 1.4
+  }
+  type GoalNumKey = keyof typeof goalDeltaMultiplier;
+
+  const goalDelta = Math.max(Math.min(Math.round(initGoalDelta * randInt(100, 155)/100 * goalDeltaMultiplier[Math.abs(initGoalDelta) as GoalNumKey]),8),-8);
+  if(Math.abs(goalDelta)>5)console.log("big gd", goalDelta, team1, team2)
   const scoreline = genScoreline(goalDelta);
 
   const penalties = (goalDelta == 0 && isKO) ? penaltyShootout() : null;
