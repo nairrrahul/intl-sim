@@ -147,7 +147,7 @@ export function simulateMatch(team1: MatchTeam, team2: MatchTeam, isKO: boolean,
   type GoalNumKey = keyof typeof goalDeltaMultiplier;
 
   const goalDelta = Math.max(Math.min(Math.round(initGoalDelta * randInt(100, 155)/100 * goalDeltaMultiplier[Math.abs(initGoalDelta) as GoalNumKey]),8),-8);
-  if(Math.abs(goalDelta)>5)console.log("big gd", goalDelta, team1, team2)
+  //if(Math.abs(goalDelta)>5)console.log("big gd", goalDelta, team1, team2)
   const scoreline = genScoreline(goalDelta);
 
   const penalties = (goalDelta == 0 && isKO) ? penaltyShootout() : null;
