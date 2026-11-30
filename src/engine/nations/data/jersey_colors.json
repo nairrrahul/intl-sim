@@ -330,7 +330,7 @@
       "primary": "#27233a",
       "secondary": "#2d2843",
       "text": "#ffffff",
-      "style": "stripes"
+      "style": "checker"
     }
   },
   "FRA": {
@@ -504,6 +504,12 @@
       "primary": "#191919",
       "secondary": "#191919",
       "text": "#ffffff",
+      "style": "plain"
+    },
+    "third": {
+      "primary": "#ffffff",
+      "secondary": "#ffffff",
+      "text": "#191919",
       "style": "plain"
     }
   },
@@ -770,13 +776,19 @@
       "primary": "#ffffff",
       "secondary": "#ffffff",
       "text": "#dc1e21",
-      "style": "gradient"
+      "style": "plain"
     },
     "away": {
       "primary": "#308d6b",
       "secondary": "#3ea37d",
       "text": "#ffffff",
       "style": "hoops"
+    },
+    "third": {
+      "primary": "#010101",
+      "secondary": "#010101",
+      "text": "#cf9b48",
+      "style": "plain"
     }
   },
   "UAE": {
@@ -833,6 +845,12 @@
       "secondary": "#ffffff",
       "text": "#000000",
       "style": "pinstripe"
+    },
+    "third": {
+      "primary": "#202020",
+      "secondary": "#202020",
+      "text": "#0ab7d3",
+      "style": "plain"
     }
   },
   "CHN": {
