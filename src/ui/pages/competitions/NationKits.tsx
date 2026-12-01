@@ -49,7 +49,7 @@ function JerseyPreview({ config }: { config: JerseyConfig }) {
   if (!imageUrl) return null;
 
   return (
-    <div className="relative w-[125px] aspect-[55.4532/69.7485] rounded-lg overflow-hidden border border-navy-700">
+    <div className="relative w-[125px] aspect-[55.4532/69.7485] rounded-lg overflow-hidden border border-navy-700 ring-2 ring-white/10">
       <img
         src={imageUrl}
         alt="Jersey"
