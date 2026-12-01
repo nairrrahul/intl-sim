@@ -6,6 +6,7 @@ import type { InternationalMatch, InternationalRound } from "../types";
 import type { InternationalCompetitionEdition } from "./cupCommon";
 import { getInternationalWindowType } from "../calendar/windowCalendar";
 import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
+import type { FixedCompetitionHosts } from "./fixedHosts";
 import { createInternationalCupGroupMatches, drawInternationalCupGroups } from "./cupCommon";
 
 const hostOptions = hostOptionsRaw as Record<string, string[]>;
@@ -178,7 +179,8 @@ export function createGoldCupEdition(
   directQualifiers: string[],
   year: number,
   windowId: string,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): { edition: InternationalCompetitionEdition; rounds: InternationalRound[] } {
   const playoff = state.playoffEditions.find(item => item.id === playoffId);
   if (!playoff?.completed) {
@@ -189,7 +191,7 @@ export function createGoldCupEdition(
     throw new Error(`The Gold Cup requires 16 unique qualified teams, but received ${teams.length}.`);
   }
   const qualified = new Set(teams);
-  const fixedHosts = getFixedInternationalCompetitionHosts("GC", year + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("GC", year + 1, fixedCompetitionHosts);
   const eligibleHosts = (hostOptions.GC ?? []).filter(option =>
     option.split("|").every(code => qualified.has(code))
   );

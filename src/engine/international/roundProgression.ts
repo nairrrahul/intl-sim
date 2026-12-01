@@ -210,7 +210,7 @@ function drawGoldCupAfterPlayoff(state: InternationalState, playoffId: string, y
   if (!tournamentWindow) throw new Error(`No Gold Cup tournament window follows playoff "${playoffId}".`);
   createGoldCupEdition(
     state.goldCup, playoffId, playoff.directQualifiers,
-    tournamentWindow.year, tournamentWindow.def.id, getWorldRanks(state)
+    tournamentWindow.year, tournamentWindow.def.id, getWorldRanks(state), state.fixedCompetitionHosts
   );
 }
 

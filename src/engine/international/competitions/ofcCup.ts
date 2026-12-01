@@ -3,7 +3,8 @@ import { getCountriesByRegion } from "../../nations/nations";
 import { shuffledCopy } from "../../shared/random";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
-import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
+import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
+import type { FixedCompetitionHosts } from "./fixedHosts";
 import {
   THIRD_PLACE_MATCH_ID, createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings,
   getKnockoutLosers
@@ -19,6 +20,7 @@ const tournamentGroupNames = ["A", "B"];
 export interface OfcCupQualifyingEdition {
   id: string;
   year: number;
+  tournamentYear: number;
   hosts: string[];
   teams: string[];
   pots: string[][];
@@ -92,9 +94,10 @@ export function createOfcCupQualifierEdition(
   state: OfcCupState,
   year: number,
   tournamentYear: number,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): OfcCupQualifyingEdition {
-  const fixedHosts = getFixedInternationalCompetitionHosts("OFCCUP", tournamentYear + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("OFCCUP", tournamentYear + 1, fixedCompetitionHosts);
   const hostOption = fixedHosts ? null : hostOptions[Math.floor(Math.random() * hostOptions.length)];
   if (!fixedHosts && !hostOption) throw new Error("No OFC Cup host configuration is available.");
   const hosts = fixedHosts ?? hostOption!.split("|");
@@ -118,6 +121,7 @@ export function createOfcCupQualifierEdition(
   const edition: OfcCupQualifyingEdition = {
     id,
     year,
+    tournamentYear: tournamentYear + 1,
     hosts,
     teams,
     pots,
@@ -132,6 +136,7 @@ export function createOfcCupQualifierEdition(
     completed: false
   };
   state.qualifyingEditions.push(edition);
+  recordInternationalCompetitionHosts(fixedCompetitionHosts, "OFCCUP", tournamentYear + 1, hosts);
   return edition;
 }
 

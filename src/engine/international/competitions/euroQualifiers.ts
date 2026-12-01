@@ -4,7 +4,8 @@ import type { Bracket } from "../../shared/bracketTypes";
 import { shuffledCopy } from "../../shared/random";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "./eligibility";
-import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
+import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
+import type { FixedCompetitionHosts } from "./fixedHosts";
 import { createInternationalPlayoffPaths } from "./playoffPaths";
 import { getInternationalCupStandings } from "./cupCommon";
 import type { InternationalPlayoffPath } from "./playoffPaths";
@@ -109,10 +110,11 @@ export function createEuroQualifyingEdition(
   tournamentYear: number,
   nationsLeagueEditions: NationsLeagueEdition[],
   initialWindow: { year: number; windowId: string },
-  previousEditionHosts: string[] = []
+  previousEditionHosts: string[],
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): EuroQualifyingEdition {
   const priorHosts = new Set(previousEditionHosts);
-  const fixedHosts = getFixedInternationalCompetitionHosts("EURO", tournamentYear + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("EURO", tournamentYear + 1, fixedCompetitionHosts);
   const eligibleHostOptions = hostOptions.filter(option =>
     option.split("|").every(code => !priorHosts.has(code))
   );
@@ -167,6 +169,7 @@ export function createEuroQualifyingEdition(
     completed: false
   };
   state.editions.push(edition);
+  recordInternationalCompetitionHosts(fixedCompetitionHosts, "EURO", tournamentYear + 1, hosts);
   return edition;
 }
 

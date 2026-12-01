@@ -1,5 +1,6 @@
 import { getInternationalWindowIndex, getInternationalWindowLocation, getInternationalWindowType } from "../../calendar/windowCalendar";
 import { chooseWorldCupHosts } from "./hosts";
+import { recordInternationalCompetitionHosts } from "../fixedHosts";
 import { assertWorldCupAllocations } from "./allocations";
 import {
   createAfricaRegion, createSouthAmericaRegion, createConcacafRegion,
@@ -7,6 +8,7 @@ import {
 } from "./regions";
 import { createIntercontinentalRegion } from "./intercontinental";
 import type { WorldCupConfederation, WorldCupEdition, WorldCupState } from "./types";
+import type { FixedCompetitionHosts } from "../fixedHosts";
 
 const CONFEDERATIONS: WorldCupConfederation[] = ["UEFA", "CONCACAF", "CONMEBOL", "OFC", "AFC", "CAF"];
 
@@ -40,7 +42,8 @@ export function getWorldCupSeasonForWindow(year: number, windowId: string): numb
 export function ensureWorldCupEdition(
   state: WorldCupState,
   year: number,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): WorldCupEdition {
   const existing = state.editions.find(edition => edition.year === year);
   if (existing) {
@@ -48,7 +51,7 @@ export function ensureWorldCupEdition(
     return existing;
   }
   const previous = [...state.editions].sort((a, b) => a.year - b.year);
-  const hostSelection = chooseWorldCupHosts(year, previous);
+  const hostSelection = chooseWorldCupHosts(year, previous, fixedCompetitionHosts);
   const regions = {
     UEFA: createEuropeRegion(),
     CONCACAF: createConcacafRegion(),
@@ -68,6 +71,7 @@ export function ensureWorldCupEdition(
     tournament: null
   };
   state.editions.push(edition);
+  recordInternationalCompetitionHosts(fixedCompetitionHosts, "WC", year + 1, edition.hosts);
   return edition;
 }
 

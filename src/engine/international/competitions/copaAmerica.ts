@@ -2,7 +2,8 @@ import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion, getNationName } from "../../nations/nations";
 import type { InternationalRound } from "../types";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
-import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
+import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
+import type { FixedCompetitionHosts } from "./fixedHosts";
 import { drawInternationalCupGroups, createInternationalCupGroupMatches } from "./cupCommon";
 import type { InternationalCompetitionEdition } from "./cupCommon";
 import type { GoldCupState } from "./goldCup";
@@ -25,7 +26,8 @@ export function createCopaAmericaEdition(
   goldCupState: GoldCupState,
   year: number,
   windowId: string,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): { edition: CopaAmericaEdition; rounds: InternationalRound[] } {
   const previousGoldCup = [...goldCupState.editions]
     .filter(edition => edition.completed)
@@ -62,7 +64,7 @@ export function createCopaAmericaEdition(
     throw new Error(`Copa América requires 16 unique qualified teams, but received ${teams.length}.`);
   }
 
-  const fixedHosts = getFixedInternationalCompetitionHosts("COPA", year + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("COPA", year + 1, fixedCompetitionHosts);
   const eligibleHosts = (hostOptions.COPA ?? []).filter(option =>
     option.split("|").every(code => teams.includes(code))
   );
@@ -101,6 +103,7 @@ export function createCopaAmericaEdition(
     semifinalists: []
   };
   state.editions.push(edition);
+  recordInternationalCompetitionHosts(fixedCompetitionHosts, "COPA", year + 1, hosts);
   const rounds = [0, 1, 2].map(roundIndex => ({
     kind: "copaAmerica" as const,
     label: `Copa América · Group stage · Matchday ${roundIndex + 1}`,

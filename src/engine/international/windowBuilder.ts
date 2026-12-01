@@ -71,7 +71,9 @@ function addAfconRounds(build: WindowBuild): void {
   if (type.startsWith("CAFQP")) {
     let qualifier = findAfconQualifierForWindow(state.afcon, year, suffix);
     if (!qualifier) {
-      qualifier = createAfconQualifierEdition(state.afcon, year, suffix, windowId, getWorldRanks(state));
+      qualifier = createAfconQualifierEdition(
+        state.afcon, year, suffix, windowId, getWorldRanks(state), state.fixedCompetitionHosts
+      );
     }
     build.rounds.push(...getAfconPreliminaryRounds(qualifier));
     qualifier.preliminaryTeams.forEach(code => build.busy.add(code));
@@ -94,7 +96,7 @@ function addAfcCupRounds(build: WindowBuild): void {
 
   if (type === "AFCQP") {
     const qualifier = findAfcCupQualifier(state.afcCup, year) ??
-      createAfcCupQualifierEdition(state.afcCup, year, windowId, getWorldRanks(state));
+      createAfcCupQualifierEdition(state.afcCup, year, windowId, getWorldRanks(state), state.fixedCompetitionHosts);
     build.rounds.push(...getAfcCupPreliminaryRounds(qualifier));
     qualifier.preliminaryTeams.forEach(code => build.busy.add(code));
   } else if (type === "AFCQM") {
@@ -159,7 +161,7 @@ function addCopaAmericaRounds(build: WindowBuild): void {
   let edition = state.copaAmerica.editions.find(item => item.year === year && item.windowId === windowId);
   if (!edition) {
     edition = createCopaAmericaEdition(
-      state.copaAmerica, state.goldCup, year, windowId, getWorldRanks(state)
+      state.copaAmerica, state.goldCup, year, windowId, getWorldRanks(state), state.fixedCompetitionHosts
     ).edition;
   }
   edition.teams.forEach(code => build.busy.add(code));
@@ -279,7 +281,8 @@ function addGoldCupRounds(build: WindowBuild): void {
     const playoff = findLatestGoldCupPlayoff(state.goldCup);
     if (!playoff) throw new Error("A completed Gold Cup playoff is required before the Gold Cup draw.");
     edition = createGoldCupEdition(
-      state.goldCup, playoff.id, playoff.directQualifiers, year, windowId, getWorldRanks(state)
+      state.goldCup, playoff.id, playoff.directQualifiers, year, windowId, getWorldRanks(state),
+      state.fixedCompetitionHosts
     ).edition;
   }
   build.rounds.push(...createCupGroupRounds(edition, "goldCup"));

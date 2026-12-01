@@ -14,6 +14,7 @@ import { createEmptySquadState } from "./squads";
 import type { InternationalState, NationTeam } from "./types";
 import { createU20QualifyingState } from "./competitions/u20Qualifying";
 import { createUpsetHistory } from "./upsets";
+import { createFixedCompetitionHosts } from "./competitions/fixedHosts";
 
 interface NationInfoRow {
   threeLetterCode: string;
@@ -40,6 +41,7 @@ export function createInternationalState(): InternationalState {
   }
 
   return {
+    fixedCompetitionHosts: createFixedCompetitionHosts(),
     nations,
     windows: [],
     rankingHistory: [],

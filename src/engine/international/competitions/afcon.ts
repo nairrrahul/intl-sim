@@ -3,7 +3,8 @@ import { getCountriesByRegion } from "../../nations/nations";
 import { advanceTwentyFourTeamKnockout, startTwentyFourTeamRoundOf16 } from "./twentyFourTeamKnockout";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
-import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
+import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
+import type { FixedCompetitionHosts } from "./fixedHosts";
 import {
   createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings
 } from "./cupCommon";
@@ -36,6 +37,7 @@ function getNextAfconTournamentWindow(year: number, windowId: string, suffix: "1
 export interface AfconQualifyingEdition {
   id: string;
   year: number;
+  tournamentYear: number;
   suffix: "1" | "2";
   hosts: string[];
   preliminaryTeams: string[];
@@ -125,12 +127,13 @@ export function createAfconQualifierEdition(
   year: number,
   suffix: "1" | "2",
   windowId: string,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): AfconQualifyingEdition {
   const previous = [...state.qualifyingEditions].sort((a, b) => b.year - a.year)[0];
   const previousHosts = new Set(previous?.hosts ?? []);
   const tournamentWindow = getNextAfconTournamentWindow(year, windowId, suffix);
-  const fixedHosts = getFixedInternationalCompetitionHosts("AFCON", tournamentWindow.year + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("AFCON", tournamentWindow.year + 1, fixedCompetitionHosts);
   const eligible = hostOptions
     .map(option => option.split("|"))
     .filter(option => option.every(code => !previousHosts.has(code)));
@@ -177,6 +180,7 @@ export function createAfconQualifierEdition(
   const edition: AfconQualifyingEdition = {
     id,
     year,
+    tournamentYear: tournamentWindow.year + 1,
     suffix,
     hosts,
     preliminaryTeams,
@@ -190,6 +194,7 @@ export function createAfconQualifierEdition(
     seedRanks: {}
   };
   state.qualifyingEditions.push(edition);
+  recordInternationalCompetitionHosts(fixedCompetitionHosts, "AFCON", tournamentWindow.year + 1, hosts);
   if (ties.length === 0) {
     drawMainQualifiers(edition, nonHosts, year, windowId, worldRanks);
   }

@@ -1,6 +1,7 @@
 import hostOptionsRaw from "../../data/tournament_hosts.json";
 import { getConfederation } from "../../../nations/nations";
 import { getFixedInternationalCompetitionHosts } from "../fixedHosts";
+import type { FixedCompetitionHosts } from "../fixedHosts";
 import type { WorldCupConfederation } from "./types";
 
 const hostOptions = (hostOptionsRaw as Record<string, string[]>).WC ?? [];
@@ -14,7 +15,8 @@ export function getWorldCupHostConfederations(hosts: string[]): WorldCupConfeder
 
 export function chooseWorldCupHosts(
   year: number,
-  previousEditions: { hosts: string[]; blockedConfederations: WorldCupConfederation[] }[]
+  previousEditions: { hosts: string[]; blockedConfederations: WorldCupConfederation[] }[],
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): {
   hosts: string[];
   blockedConfederations: WorldCupConfederation[];
@@ -26,7 +28,7 @@ export function chooseWorldCupHosts(
         : getWorldCupHostConfederations(edition.hosts)
     )
   );
-  const fixedHosts = getFixedInternationalCompetitionHosts("WC", year + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("WC", year + 1, fixedCompetitionHosts);
   if (fixedHosts) {
     if (fixedHosts.some(host => getConfederation(host) === null)) {
         throw new Error(`World Cup ${year} has an unknown fixed host.`);

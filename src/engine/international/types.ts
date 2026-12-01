@@ -9,6 +9,7 @@ import type { GoldCupState } from "./competitions/goldCup";
 import type { NationsLeagueState } from "./competitions/nationsLeague";
 import type { OfcCupState } from "./competitions/ofcCup";
 import type { WorldCupState } from "./competitions/worldcup/types";
+import type { FixedCompetitionHosts } from "./competitions/fixedHosts";
 import { U20QualifyingState } from "./competitions/u20Qualifying";
 
 /** A nation's formation, starting XI and substitutes for one of its teams. */
@@ -353,6 +354,8 @@ export interface RankingSnapshot {
 }
 
 export interface InternationalState {
+  /** Editable, save-backed hosts for future international competition editions. */
+  fixedCompetitionHosts: FixedCompetitionHosts;
   nations: Record<string, NationTeam>;
   windows: WindowRecord[];
   rankingHistory: RankingSnapshot[];

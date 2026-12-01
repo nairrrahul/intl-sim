@@ -7,6 +7,7 @@ import PlayerSearch from "./ui/pages/players/PlayerSearch";
 import Shortlist from "./ui/pages/players/Shortlist";
 import PlayerPage from "./ui/pages/players/PlayerPage";
 import AddPlayer from "./ui/pages/godmode/AddPlayer";
+import RigTournamentHosts from "./ui/pages/godmode/RigTournamentHosts";
 import Windows from "./ui/pages/competitions/Windows";
 import Rankings from "./ui/pages/competitions/Rankings";
 import NationPage from "./ui/pages/competitions/NationPage";
@@ -50,6 +51,7 @@ export default function App() {
 
         {/* God Mode */}
         <Route path="/god/add-player" element={<AddPlayer />} />
+            <Route path="/god/rig-tournament-hosts" element={<RigTournamentHosts />} />
 
         {/* International competitions */}
         <Route path="/international" element={<Windows />} />

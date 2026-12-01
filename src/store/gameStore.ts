@@ -6,7 +6,7 @@ import {
 import type { ActionResult, Game } from "../engine/game";
 import {
   addPlayer, clearRiggedMatch, resetNationFormation, rigMatch, setGodMode, setNationFormation, setNationYouthRating,
-  setPlayerRatings
+  setPlayerRatings, setCompetitionHosts
 } from "../engine/godMode";
 import type { AddPlayerInput, SquadTeam } from "../engine/godMode";
 import type { InternationalMatch } from "../engine/international/types";
@@ -59,6 +59,7 @@ interface GameStore {
   /** Forces the result of an unplayed match. */
   godRigMatch: (match: InternationalMatch, homeGoals: number, awayGoals: number) => ActionResult;
   godClearRig: (match: InternationalMatch) => ActionResult;
+  godSetCompetitionHosts: (competition: string, year: number, hosts: string[], mode: "add" | "edit") => ActionResult;
 }
 
 let toastId = 1;
@@ -140,7 +141,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
     godResetFormation: (code, team) => act(game => resetNationFormation(game, code, team), true),
     godSetPlayerRatings: (playerId, overall, potential) => act(game => setPlayerRatings(game, playerId, overall, potential)),
     godRigMatch: (match, homeGoals, awayGoals) => act(game => rigMatch(game, match, homeGoals, awayGoals), true),
-    godClearRig: match => act(game => clearRiggedMatch(game, match), true)
+    godClearRig: match => act(game => clearRiggedMatch(game, match), true),
+    godSetCompetitionHosts: (competition, year, hosts, mode) =>
+      act(game => setCompetitionHosts(game, competition, year, hosts, mode), true)
   };
 });
 

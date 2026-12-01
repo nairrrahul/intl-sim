@@ -101,6 +101,7 @@ export function Sidebar() {
         {game.world.godMode && (
           <NavGroup title="God Mode">
             <NavLink to="/god/add-player" className={navClass}>Add Player</NavLink>
+          <NavLink to="/god/rig-tournament-hosts" className={navClass}>Rig Tournament Hosts</NavLink>
           </NavGroup>
         )}
       </nav>

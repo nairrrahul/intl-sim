@@ -1,5 +1,8 @@
 import type { ActionResult, Game } from "./game";
 import { isValidNationCode } from "./nations/nations";
+import {
+  isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
+} from "./international/competitions/fixedHosts";
 import { getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
 import type { InternationalMatch } from "./international/types";
 import { allocatePlayerId } from "./world/lifecycle";
@@ -19,6 +22,39 @@ function requireGodMode(game: Game): ActionResult | null {
 export function setGodMode(game: Game, enabled: boolean): ActionResult {
   game.world.godMode = enabled;
   return { ok: true };
+}
+
+/** Updates hosts for an international tournament that has not entered its qualifying/draw phase. */
+export function setCompetitionHosts(
+  game: Game,
+  competition: string,
+  year: number,
+  hosts: string[],
+  mode: "add" | "edit"
+): ActionResult {
+  const blocked = requireGodMode(game);
+  if (blocked) return blocked;
+  const international = game.world.international;
+  if (isCompetitionHostSelectionLocked(international, competition, year)) {
+    return fail(`${competition} ${year} hosts are locked because qualifying or the tournament draw has started.`);
+  }
+  const yearKey = String(year);
+  const alreadyExists = Object.prototype.hasOwnProperty.call(international.fixedCompetitionHosts[competition] ?? {}, yearKey);
+  if (mode === "add" && alreadyExists) {
+    return fail(`Hosts for ${competition} ${year} already exist. Edit the existing row to change them.`);
+  }
+  if (mode === "edit" && !alreadyExists) {
+    return fail(`Hosts for ${competition} ${year} do not exist. Add the year first.`);
+  }
+  const normalizedHosts = hosts.map(host => host.trim().toUpperCase()).filter(Boolean);
+  const errors = validateFixedCompetitionHosts(
+    competition, year, normalizedHosts, international.fixedCompetitionHosts
+  );
+  if (errors.length) return fail(errors.join(" "));
+
+  international.fixedCompetitionHosts[competition] ??= {};
+  international.fixedCompetitionHosts[competition][yearKey] = normalizedHosts.join("|");
+  return { ok: true, message: `Updated ${competition} ${year} hosts.` };
 }
 
 export const YOUTH_RATING_MIN = 0;

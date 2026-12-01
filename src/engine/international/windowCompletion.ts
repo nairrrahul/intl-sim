@@ -36,7 +36,8 @@ function drawCopaAmericaIfDue(state: InternationalState, year: number, windowId:
   )) return;
 
   createCopaAmericaEdition(
-    state.copaAmerica, state.goldCup, tournamentWindow.year, tournamentWindow.def.id, getWorldRanks(state)
+    state.copaAmerica, state.goldCup, tournamentWindow.year, tournamentWindow.def.id, getWorldRanks(state),
+    state.fixedCompetitionHosts
   );
 }
 
@@ -50,7 +51,9 @@ function drawOfcCupQualifyingIfNext(state: InternationalState, window: WindowRec
   const tournamentWindow = getNextCompetitionWindow(
     upcoming.year, upcoming.def.id, (year, id) => getOfcCupWindowType(year, id) === "OFCCUP"
   );
-  createOfcCupQualifierEdition(state.ofcCup, upcoming.year, tournamentWindow.year, getWorldRanks(state));
+  createOfcCupQualifierEdition(
+    state.ofcCup, upcoming.year, tournamentWindow.year, getWorldRanks(state), state.fixedCompetitionHosts
+  );
 }
 
 /** Draws the EURO qualifying groups one window before they begin. */
@@ -71,7 +74,8 @@ function drawEuroQualifyingIfNext(state: InternationalState, window: WindowRecor
     tournamentWindow.year,
     state.nationsLeague.editions,
     { year: window.year, windowId: window.windowId },
-    previousHosts
+    previousHosts,
+    state.fixedCompetitionHosts
   );
 }
 
@@ -110,7 +114,8 @@ function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecor
     if (!type) continue;
 
     const edition = ensureWorldCupEdition(
-      state.worldCup, getWorldCupSeasonForWindow(upcoming.year, upcoming.def.id), getWorldRanks(state)
+      state.worldCup, getWorldCupSeasonForWindow(upcoming.year, upcoming.def.id), getWorldRanks(state),
+      state.fixedCompetitionHosts
     );
     const { regions, intercontinental } = edition;
     const windowId = upcoming.def.id;

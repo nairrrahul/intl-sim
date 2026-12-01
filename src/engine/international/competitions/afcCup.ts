@@ -4,7 +4,8 @@ import { createTwentyFourTeamRoundOf16, pairKnockoutWinners } from "../../shared
 import { shuffledCopy } from "../../shared/random";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
-import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
+import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
+import type { FixedCompetitionHosts } from "./fixedHosts";
 import { createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings } from "./cupCommon";
 import type { InternationalCompetitionEdition, InternationalCompetitionGroup, InternationalCompetitionKnockoutMatch, InternationalCompetitionKnockoutRound } from "./cupCommon";
 import type { GoldCupPlayoffTie } from "./goldCup";
@@ -18,6 +19,7 @@ const tournamentGroupNames = [..."ABCDEF"];
 export interface AfcCupQualifyingEdition {
   id: string;
   year: number;
+  tournamentYear: number;
   hosts: string[];
   preliminaryTeams: string[];
   mainByes: string[];
@@ -114,12 +116,13 @@ export function createAfcCupQualifierEdition(
   state: AfcCupState,
   year: number,
   windowId: string,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  fixedCompetitionHosts: FixedCompetitionHosts
 ): AfcCupQualifyingEdition {
   const tournamentWindow = getNextCompetitionWindow(year, windowId, (candidateYear, candidateWindow) =>
     getAfcCupWindowType(candidateYear, candidateWindow) === "AFCCUP"
   );
-  const fixedHosts = getFixedInternationalCompetitionHosts("AFCCUP", tournamentWindow.year + 1);
+  const fixedHosts = getFixedInternationalCompetitionHosts("AFCCUP", tournamentWindow.year + 1, fixedCompetitionHosts);
   const hostsOption = fixedHosts ? null : hostOptions[Math.floor(Math.random() * hostOptions.length)];
   if (!fixedHosts && !hostsOption) throw new Error("No Asian Cup host configuration is available.");
   const hosts = fixedHosts ?? hostsOption!.split("|");
@@ -162,6 +165,7 @@ export function createAfcCupQualifierEdition(
   const edition: AfcCupQualifyingEdition = {
     id,
     year,
+    tournamentYear: tournamentWindow.year + 1,
     hosts,
     preliminaryTeams,
     mainByes: nonHosts.filter(code => !preliminarySet.has(code)),
@@ -174,6 +178,7 @@ export function createAfcCupQualifierEdition(
     seedRanks: {}
   };
   state.qualifyingEditions.push(edition);
+  recordInternationalCompetitionHosts(fixedCompetitionHosts, "AFCCUP", tournamentWindow.year + 1, hosts);
   if (ties.length === 0) drawMainQualifiers(edition, nonHosts, year, windowId, worldRanks);
   return edition;
 }

@@ -60,7 +60,9 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
   const activeTypes = Object.values(types).filter((type): type is string => type !== null && WORLD_CUP_WINDOW_TYPES.has(type));
   if (activeTypes.length === 0) return new Set();
 
-  const edition = ensureWorldCupEdition(state.worldCup, getWorldCupSeasonForWindow(year, windowId), getWorldRanks(state));
+  const edition = ensureWorldCupEdition(
+    state.worldCup, getWorldCupSeasonForWindow(year, windowId), getWorldRanks(state), state.fixedCompetitionHosts
+  );
   const roundsBefore = build.rounds.length;
   const teams: string[] = [];
 

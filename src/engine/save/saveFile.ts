@@ -11,6 +11,11 @@ import type { World } from "../world/world";
 import { createU20QualifyingState } from "../international/competitions/u20Qualifying";
 import { createYearlyAwards } from "../players/awards";
 import { createUpsetHistory } from "../international/upsets";
+import {
+  createFixedCompetitionHosts, recordInternationalCompetitionHosts
+} from "../international/competitions/fixedHosts";
+import { FIRST_WINDOW_ID } from "../international/calendar/windows";
+import { getInternationalWindowType, getNextCompetitionWindow } from "../international/calendar/windowCalendar";
 
 export const SAVE_FORMAT = "international-soccer-simulator-save";
 
@@ -20,8 +25,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  *     (v2 saves made before goals/assists/trophies/Confederations Cup are upgraded when loaded.)
  * v3: InternationalMatch is nested (goalInfo, nationsLeagueInfo, windowInfo, competitionInformation, matchChangeInfo).
  *     v2 saves hold flat matches and are converted when loaded (see legacyMatches.ts).
+ * v4: save-backed custom international competition hosts.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {
@@ -111,6 +117,63 @@ function validateWorld(root: unknown): World {
 export function gameFromSave(file: SaveFile): Game {
   const world = validateWorld(deserializeGraph(file.root, file.nodes));
   if (file.version < 3) migrateLegacyMatches(world.international);
+  world.international.fixedCompetitionHosts ??= createFixedCompetitionHosts();
+  for (const edition of world.international.afcon.qualifyingEditions) {
+    if (!Number.isInteger(edition.tournamentYear)) {
+      edition.tournamentYear = getNextCompetitionWindow(edition.year, FIRST_WINDOW_ID, (year, windowId) =>
+        getInternationalWindowType("CAF", year, windowId) === `AFCON${edition.suffix}`
+      ).year + 1;
+    }
+  }
+  for (const edition of world.international.afcCup.qualifyingEditions) {
+    if (!Number.isInteger(edition.tournamentYear)) {
+      edition.tournamentYear = getNextCompetitionWindow(edition.year, FIRST_WINDOW_ID, (year, windowId) =>
+        getInternationalWindowType("AFC", year, windowId) === "AFCCUP"
+      ).year + 1;
+    }
+  }
+  for (const edition of world.international.ofcCup.qualifyingEditions) {
+    if (!Number.isInteger(edition.tournamentYear)) {
+      edition.tournamentYear = getNextCompetitionWindow(edition.year, FIRST_WINDOW_ID, (year, windowId) =>
+        getInternationalWindowType("OFC", year, windowId) === "OFCCUP"
+      ).year + 1;
+    }
+  }
+  const recordHosts = (competition: string, year: number, hosts: string[]) => {
+    if (Number.isInteger(year) && hosts.length > 0) {
+      recordInternationalCompetitionHosts(world.international.fixedCompetitionHosts, competition, year, hosts);
+    }
+  };
+  for (const edition of world.international.worldCup.editions) {
+    recordHosts("WC", edition.year + 1, edition.hosts);
+  }
+  for (const edition of world.international.afcon.qualifyingEditions) {
+    recordHosts("AFCON", edition.tournamentYear, edition.hosts);
+  }
+  for (const edition of world.international.afcon.editions) {
+    recordHosts("AFCON", edition.year + 1, edition.hosts);
+  }
+  for (const edition of world.international.afcCup.qualifyingEditions) {
+    recordHosts("AFCCUP", edition.tournamentYear, edition.hosts);
+  }
+  for (const edition of world.international.afcCup.editions) {
+    recordHosts("AFCCUP", edition.year + 1, edition.hosts);
+  }
+  for (const edition of world.international.ofcCup.qualifyingEditions) {
+    recordHosts("OFCCUP", edition.tournamentYear, edition.hosts);
+  }
+  for (const edition of world.international.ofcCup.editions) {
+    recordHosts("OFCCUP", edition.year + 1, edition.hosts);
+  }
+  for (const edition of world.international.euroQualifiers.editions) {
+    recordHosts("EURO", edition.tournamentYear + 1, edition.hosts);
+  }
+  for (const edition of world.international.euro.editions) {
+    recordHosts("EURO", edition.year + 1, edition.hosts);
+  }
+  for (const edition of world.international.copaAmerica.editions) {
+    recordHosts("COPA", edition.year + 1, edition.hosts);
+  }
   // Saves made before per-season caps were tracked have no `caps` on their progression rows.
   world.international.confedCup ??= createConfedCupState();
   world.international.u20WorldCup ??= createU20WorldCupState();
