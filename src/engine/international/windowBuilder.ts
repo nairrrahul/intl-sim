@@ -223,6 +223,7 @@ function isFriendlyCandidate(
     (getAfcCupWindowType(year, windowId) !== null && confederation === "AFC") ||
     (getOfcCupWindowType(year, windowId) !== null && confederation === "OFC") ||
     (getEuroWindowType(year, windowId) !== null && confederation === "UEFA") ||
+    (getGoldCupWindowType(year, windowId) === "GC" && confederation === "CONCACAF") ||
     (worldCupType !== null && WORLD_CUP_WINDOW_TYPES.has(worldCupType)) ||
     (goldCupPlayoffEntrants !== null && confederation === "CONCACAF" && !goldCupPlayoffEntrants.includes(code));
 
@@ -285,6 +286,7 @@ function addGoldCupRounds(build: WindowBuild): void {
       state.fixedCompetitionHosts
     ).edition;
   }
+  edition.teams.forEach(code => build.busy.add(code));
   build.rounds.push(...createCupGroupRounds(edition, "goldCup"));
 }
 
@@ -365,6 +367,7 @@ export function openNextWindow(world: World): WindowRecord {
   assertCompetitiveEligibility(build.rounds, year);
 
   worldCupFixtureTeams.forEach(code => build.busy.add(code));
+  addGoldCupRounds(build);
   addFriendlies(build, overalls, goldCupPlayoff ? goldCupPlayoff.edition.entrants : null);
   if (build.rounds.some(round => round.kind === "friendly" && round.matches.some(match =>
     worldCupFixtureTeams.has(match.home) || worldCupFixtureTeams.has(match.away)))) {
@@ -375,8 +378,6 @@ export function openNextWindow(world: World): WindowRecord {
   if (goldCupPlayoff) {
     state.goldCup.playoffEditions.push(goldCupPlayoff.edition);
     build.rounds.push(...goldCupPlayoff.rounds);
-  } else {
-    addGoldCupRounds(build);
   }
 
   const record: WindowRecord = {

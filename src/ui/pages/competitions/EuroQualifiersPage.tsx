@@ -183,10 +183,10 @@ export default function EuroQualifiersPage() {
       <PageHeader
         title="EURO Qualifiers"
         subtitle={selected
-          ? `${selected.tournamentYear} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}`
+          ? `${selected.tournamentYear + 1} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}`
           : "Main round and qualifying play-offs for the UEFA EURO"}
         right={selected && years.length > 1
-          ? <SeasonSelect years={years.map(year => ({ year, label: String(year) }))} value={selected.tournamentYear} onChange={setSelectedYear} />
+          ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.tournamentYear} onChange={setSelectedYear} />
           : undefined}
       />
       <Tabs
