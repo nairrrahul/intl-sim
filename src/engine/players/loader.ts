@@ -36,6 +36,7 @@ export function loadPlayersFromFile(year: number): Player[] {
         overall: raw.overall,
         potential: Math.max(raw.potential, raw.overall),
         position: raw.position,
+        secondPositions: [],
         playerType: null,
         peakRange: null,
         progression: [createSeasonRow(year, raw.age, raw.overall, Math.max(raw.potential, raw.overall))],

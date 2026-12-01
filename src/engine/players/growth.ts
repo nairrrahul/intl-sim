@@ -1,5 +1,6 @@
 import { randInt } from "../shared/random";
 import { createSeasonRow } from "./progression";
+import { applySecondPositionGrowth } from "./secondPositions";
 import type { PeakRange, Player, Position } from "./types";
 
 const FACILITY_MULTIPLIERS: Record<number, { growth: number; decline: number }> = {
@@ -90,12 +91,15 @@ export function calculateOverallChange(player: Player, facilityRating = 3): numb
 
 export function applyPlayerGrowth(player: Player, facilityRating = 3): number {
   const change = calculateOverallChange(player, facilityRating);
+  const previousOverall = player.overall;
   player.overall = Math.max(
     20,
     Math.min(player.playerType === "BURNOUT" ? Math.floor(player.potential * 0.80) : player.potential,
       player.overall + change)
   );
-  return change;
+  const actualChange = player.overall - previousOverall;
+  applySecondPositionGrowth(player, actualChange);
+  return actualChange;
 }
 
 /** Ages a player by one year and develops them. Returns the overall change. */

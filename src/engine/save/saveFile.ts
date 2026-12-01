@@ -26,8 +26,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v3: InternationalMatch is nested (goalInfo, nationsLeagueInfo, windowInfo, competitionInformation, matchChangeInfo).
  *     v2 saves hold flat matches and are converted when loaded (see legacyMatches.ts).
  * v4: save-backed custom international competition hosts.
+ * v5: players have secondary-position ratings.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {
@@ -182,7 +183,10 @@ export function gameFromSave(file: SaveFile): Game {
     nation.u20 ??= createEmptySquadState();
     nation.goldenGeneration ??= null;
   }
-  for (const player of world.players) player.u20Caps ??= 0;
+  for (const player of world.players) {
+    player.u20Caps ??= 0;
+    player.secondPositions ??= [];
+  }
   if (missingU20) refreshAllNationSquads(world);
   for (const player of world.players) {
     for (const season of player.progression) {

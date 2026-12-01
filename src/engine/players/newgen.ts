@@ -6,6 +6,7 @@ import {
   WONDERKID_POTENTIAL_MAX, WONDERKID_POTENTIAL_MIN
 } from "./config";
 import { createSeasonRow } from "./progression";
+import { createSecondPositions, resetSecondPositionOveralls } from "./secondPositions";
 import type { Player, Position } from "./types";
 
 const AGE_PERCENT: Record<number, number> = { 15: 0.3, 16: 0.45, 17: 0.6 };
@@ -85,6 +86,7 @@ export function createNewgen(id: string, nationCode: string, position: Position,
     overall,
     potential,
     position,
+    secondPositions: createSecondPositions(position, overall),
     playerType: null,
     peakRange: null,
     progression: [createSeasonRow(year, NEWGEN_AGE, overall, potential)],
@@ -114,8 +116,10 @@ function boostPlayers(
   overallBoost: [number, number]
 ): void {
   for (const player of players) {
+    const previousOverall = player.overall;
     player.potential = Math.min(HIGH_POT_CEIL, player.potential + randInt(...potentialBoost));
     player.overall = Math.min(player.potential, player.overall + randInt(...overallBoost));
+    if (player.overall !== previousOverall) resetSecondPositionOveralls(player);
     const season = player.progression[0];   // a newgen has exactly one history row
     season.potential = player.potential;
     season.overall = player.overall;
@@ -132,6 +136,7 @@ export function applyWonderkids(intake: Player[]): Player[] {
   for (const player of chosen) {
     player.potential = Math.round(randInt(WONDERKID_POTENTIAL_MIN, WONDERKID_POTENTIAL_MAX) * randInt(70, 100) / 100);
     player.overall = Math.round(player.potential * uniform(WONDERKID_OVERALL_SHARE_MIN, WONDERKID_OVERALL_SHARE_MAX));
+    resetSecondPositionOveralls(player);
     const season = player.progression[0];
     season.potential = player.potential;
     season.overall = player.overall;

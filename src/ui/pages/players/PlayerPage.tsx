@@ -162,7 +162,6 @@ export default function PlayerPage() {
           <Panel title="Details">
             <dl className="divide-y divide-navy-700/60 text-sm">
               {([
-                ["Position", player.position],
                 ["Primary nationality", <NationTag key="n1" code={player.primaryNationality} label="name" />],
                 ["Secondary nationality", player.secondaryNationality ? <NationTag key="n2" code={player.secondaryNationality} label="name" /> : "None"],
                 ["Age", player.age],
@@ -186,6 +185,28 @@ export default function PlayerPage() {
                 </div>
               ))}
             </dl>
+          </Panel>
+          <Panel title="Positions">
+            <table className="tbl">
+              <tbody>
+                <tr><th colSpan={2}>Primary</th></tr>
+                <tr>
+                  <td><PosBadge position={player.position} /></td>
+                  <td className="num"><OvrBadge value={player.overall} size="sm" /></td>
+                </tr>
+                {player.secondPositions.length > 0 && (
+                  <>
+                    <tr><th colSpan={2}>Secondary positions</th></tr>
+                    {player.secondPositions.map(({ position, overall }) => (
+                      <tr key={position}>
+                        <td><PosBadge position={position} /></td>
+                        <td className="num"><OvrBadge value={overall} size="sm" /></td>
+                      </tr>
+                    ))}
+                  </>
+                )}
+              </tbody>
+            </table>
           </Panel>
           {game.world.godMode && <PlayerRatingsEditor key={`${player.id}-${player.overall}-${player.potential}`} player={player} />}
         </div>

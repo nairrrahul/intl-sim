@@ -11,6 +11,7 @@ import { POSITION_ORDER } from "./players/positions";
 import { generateNameForNationalities } from "./players/names/nameGenerator";
 import { getPlayerName } from "./players/display";
 import { createSeasonRow, getSeasonRow } from "./players/progression";
+import { capSecondPositionOveralls } from "./players/secondPositions";
 import type { Player, Position } from "./players/types";
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
@@ -123,6 +124,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
     overall: input.overall,
     potential: input.potential,
     position: input.position,
+    secondPositions: [],
     playerType: null,
     peakRange: null,
     progression: [createSeasonRow(world.year, input.age, input.overall, input.potential)],
@@ -196,6 +198,7 @@ export function setPlayerRatings(game: Game, playerId: string, overall: number, 
 
   player.overall = overall;
   player.potential = potential;
+  capSecondPositionOveralls(player);
   const season = getSeasonRow(player.progression, game.world.year);
   if (season) {
     season.overall = overall;

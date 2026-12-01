@@ -11,6 +11,11 @@ export interface PeakRange {
   end: number;
 }
 
+export interface SecondPosition {
+  position: Position;
+  overall: number;
+}
+
 /** One row of a player's season-by-season history (state at the start of a season, plus the caps won in it). */
 export interface ProgressionEntry {
   year: number;
@@ -40,6 +45,7 @@ export interface Player {
   overall: number;
   potential: number;
   position: Position;
+  secondPositions: SecondPosition[];
   playerType: PlayerType | null;
   peakRange: PeakRange | null;
   progression: ProgressionEntry[];
