@@ -71,7 +71,7 @@ export function PlayerLink(props: { id: string; name: string; className?: string
   );
 }
 
-export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m"}) {
+export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m" | "full"}) {
   const v = props.value;
   // <=50 red, 51-60 orange, 61-70 yellow, 71-80 light green, 81-90 green, 91+ dark green
   const tone =
@@ -82,7 +82,8 @@ export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m"
     : v >= 51 ? "bg-orange-500 text-white"
     : "bg-red-600 text-white";
   const size =
-    props.size === "xl" ? "w-16 h-16 text-4xl rounded-xl"
+    props.size === "full" ? "w-24 min-h-[8rem] self-stretch rounded-l-lg text-5xl"
+    : props.size === "xl" ? "w-16 h-16 text-4xl rounded-xl"
     : props.size === "lg" ? "w-12 h-12 text-xl rounded-lg"
     : props.size === "m" ? "w-9 h-9 text-md rounded-md"
     : "w-8 h-6 text-xs rounded";
@@ -93,7 +94,7 @@ export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m"
   );
 }
 
-export function PosBadge(props: { position: Position }) {
+export function PosBadge(props: { position: Position; size?: "default" | "large" }) {
   const group = POSITION_GROUP[props.position];
   const tone =
     group === "GK" ? "bg-accent-yellow/20 text-accent-yellow"
@@ -101,7 +102,11 @@ export function PosBadge(props: { position: Position }) {
     : group === "MID" ? "bg-accent-purple/30 text-accent-purple-light"
     : "bg-white/15 text-white";
   return (
-    <span className={`inline-block min-w-[2.5rem] text-center text-[11px] font-bold rounded px-1.5 py-0.5 ${tone}`}>
+    <span className={`inline-block text-center font-bold rounded ${
+      props.size === "large"
+        ? "min-w-[3rem] text-base leading-6 px-2 py-1"
+        : "min-w-[2.5rem] text-[11px] px-1.5 py-0.5"
+    } ${tone}`}>
       {props.position}
     </span>
   );
@@ -112,12 +117,12 @@ export function PosBadge(props: { position: Position }) {
  * label="name"), linking to that country's page. Text size is inherited, and the flag scales
  * to it. `muted` is used for secondary nationalities; `noLink` renders it as plain text.
  */
-export function NationTag(props: { code: string | null; muted?: boolean; label?: "code" | "name"; noLink?: boolean }) {
+export function NationTag(props: { code: string | null; muted?: boolean; label?: "code" | "name"; noLink?: boolean; alignBaseline?: boolean }) {
   if (!props.code) return <span className="text-navy-400">–</span>;
-  const className = `inline-flex items-center gap-[0.4em] whitespace-nowrap ${props.muted ? "text-navy-300" : ""}`;
+  const className = `${props.alignBaseline ? "inline" : "inline-flex items-center gap-[0.4em]"} whitespace-nowrap ${props.muted ? "text-navy-300" : ""}`;
   const content = (
     <>
-      <FlagIcon code={props.code} />
+      <FlagIcon code={props.code} className={props.alignBaseline ? "mr-[0.4em]" : undefined} />
       <span>{props.label === "name" ? getNationName(props.code) : props.code}</span>
     </>
   );

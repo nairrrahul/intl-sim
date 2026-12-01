@@ -100,49 +100,57 @@ export default function PlayerPage() {
   const isGoalkeeper = player.position === "GK";
   const retiringThisSeason = !player.isRetired && player.retirementYear === game.world.year;
   const progression = player.progression;
+  const fullName = `${player.firstName} ${player.lastName}`.trim();
+  const hasDistinctCommonName = !!player.commonName && player.commonName !== fullName;
 
   return (
     <div>
-      <div className="panel p-6 mb-4 flex flex-wrap items-center gap-6">
-        <OvrBadge value={player.overall} size="xl" />
-        <div className="flex-1 min-w-[16rem]">
-          <h1 className="text-3xl font-bold leading-tight flex items-center gap-3">
-            {getPlayerName(player)}
-            {retiringThisSeason && <RetirementIcon className="text-accent-yellow text-2xl" title="Retiring at the end of this season" />}
-            <ShortlistButton playerId={player.id} shortlisted={player.isShortlisted} className="text-2xl" />
-          </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-navy-200">
-            <PosBadge position={player.position} />
-            {player.isRetired && <span className="text-navy-300 font-semibold">Retired</span>}
+      <div className="panel mb-4 flex flex-wrap items-stretch overflow-hidden">
+        <OvrBadge value={player.overall} size="full" />
+        <div className="flex-1 min-w-[16rem] self-center px-6 py-6">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-3xl font-bold leading-tight">{getPlayerName(player)}</h1>
+              {retiringThisSeason && <RetirementIcon className="text-accent-yellow text-2xl" title="Retiring at the end of this season" />}
+              <ShortlistButton playerId={player.id} shortlisted={player.isShortlisted} className="text-xl" />
+              {player.isRetired && <span className="ml-2 rounded border border-navy-500 px-2 py-1 text-[11px] font-bold uppercase tracking-widest text-navy-200">Retired</span>}
+            </div>
+            {hasDistinctCommonName && (
+              <p className="mt-0.5 text-sm font-normal text-navy-300">{fullName}</p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center leading-6">
+              <PosBadge position={player.position} size="large" />
+              <span className="ml-2 text-xl font-semibold">
+                <NationTag code={player.primaryNationality} label="name" alignBaseline />
+              </span>
+              {player.secondaryNationality && (
+                <>
+                  <span className="mx-2 text-navy-500" aria-hidden="true">|</span>
+                  <span className="text-sm text-navy-300">
+                    <NationTag code={player.secondaryNationality} label="code" muted alignBaseline />
+                  </span>
+                </>
+              )}
+            </div>
           </div>
           {retiringThisSeason && (
             <p className="mt-2 text-sm text-accent-yellow" role="status">
               This player is scheduled to retire at the end of {seasonDisplay(player.retirementYear as number)}.
             </p>
           )}
-          <div className="mt-3 text-left">
-            <div className="text-xl font-semibold">
-              <NationTag code={player.primaryNationality} label="name" />
-            </div>
-            {player.secondaryNationality && (
-              <div className="text-xs text-navy-300 mt-0.5">
-                <NationTag code={player.secondaryNationality} label="name" muted />
-              </div>
-            )}
-          </div>
         </div>
-        <div className="grid grid-cols-4 gap-6 text-center">
-          <Stat label="Age" value={player.age} />
-          <Stat label="Overall" value={player.overall} />
-          <Stat label="Potential" value={<span className="text-accent-purple-light">{player.potential}</span>} />
-          <Stat label="Caps" value={player.caps} />
+        <div className="m-6 grid min-w-[18rem] grid-cols-4 self-center divide-x divide-navy-700/80 rounded-xl bg-navy-900/70 py-4 text-center">
+          <div className="px-3"><Stat label="Age" value={player.age} /></div>
+          <div className="px-3"><Stat label="Overall" value={player.overall} /></div>
+          <div className="px-3"><Stat label="Potential" value={<span className="text-accent-purple-light">{player.potential}</span>} /></div>
+          <div className="px-3"><Stat label="Caps" value={player.caps} /></div>
         </div>
       </div>
 
       <Tabs
         tabs={[
           { id: "overview", label: "Overview" },
-          { id: "progression", label: "Overall progression" },
+          { id: "progression", label: "Overall Progression" },
           { id: "history", label: "History" }
         ]}
         value={tab}
