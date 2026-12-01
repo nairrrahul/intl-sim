@@ -14,6 +14,8 @@ import { InternationalGroupMatchdays } from "../../../components/InternationalGr
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../../components/tables";
 import { getAsiaThirdRoundProgression } from "../../../../engine/international/competitions/worldcup/asia";
 import { getConcacafThirdRoundProgression } from "../../../../engine/international/competitions/worldcup/concacaf";
+import { getPlayoff } from "../../../../engine/international/matchInfo";
+import type { InternationalMatch } from "../../../../engine/international/types";
 
 type PhaseConfig = { id: string; label: string };
 
@@ -76,7 +78,7 @@ function toTie(tie: WorldCupPhase["ties"][number], teams: string[]): EuroTieSnap
   };
 }
 
-function bracketSnapshot(phase: WorldCupPhase, pathIndex: number): CupSnap {
+function bracketSnapshot(phase: WorldCupPhase, pathIndex: number, fixtures: InternationalMatch[]): CupSnap {
   const path = phase.paths[pathIndex];
   const roundLabels: Record<number, string[]> = {
     1: ["Final"],
@@ -90,13 +92,19 @@ function bracketSnapshot(phase: WorldCupPhase, pathIndex: number): CupSnap {
       round: roundIndex + 1,
       label: labels?.[roundIndex] ?? `Round ${roundIndex + 1}`,
       matchday: roundIndex + 1,
-      matches: matches.map(match => {
+      matches: matches.map((match, matchIndex) => {
         const result = path.results[match.id];
+        const fixture = result?.fixture ?? fixtures.find(candidate => {
+          const playoff = getPlayoff(candidate, "worldCup");
+          return playoff?.path === path.name &&
+            playoff.pathRound === roundIndex + 1 &&
+            playoff.pathMatch === matchIndex;
+        });
         const homePenalties = result?.homePenalties;
         const awayPenalties = result?.awayPenalties;
         return {
           id: match.id,
-          fixture: result?.fixture,
+          fixture,
           home: match.player1?.team ? teamRef(match.player1.team, path.teams) : null,
           away: match.player2?.team ? teamRef(match.player2.team, path.teams) : null,
           score: result ? {
@@ -120,7 +128,13 @@ function bracketSnapshot(phase: WorldCupPhase, pathIndex: number): CupSnap {
   };
 }
 
-function PhaseContent(props: { phase: WorldCupPhase | undefined; edition: WorldCupEdition; phaseName: string; phaseLabel: string }) {
+function PhaseContent(props: {
+  phase: WorldCupPhase | undefined;
+  edition: WorldCupEdition;
+  phaseName: string;
+  phaseLabel: string;
+  fixtures: InternationalMatch[];
+}) {
   const { phase, edition } = props;
   if (props.phaseName === "CAFWCQ1" && !edition.hosts.some(host => getConfederation(host) === "CAF")) {
     return <Panel><Empty>No Preliminary Round</Empty></Panel>;
@@ -172,7 +186,7 @@ function PhaseContent(props: { phase: WorldCupPhase | undefined; edition: WorldC
               </div>
             )}
             <div className={props.phaseName === "UEFAWCQP" ? "min-w-0 rounded-md border border-navy-600/70 bg-navy-900/40 p-2" : ""}>
-              <CupBracketTree cup={bracketSnapshot(phase, index)} showFlag />
+              <CupBracketTree cup={bracketSnapshot(phase, index, props.fixtures)} showFlag />
             </div>
           </div>
         </Panel>
@@ -267,7 +281,8 @@ function History(props: { editions: WorldCupEdition[]; confederation: WorldCupCo
 }
 
 export default function WorldCupQualifiersPage(props: { confederation: WorldCupConfederation }) {
-  const editions = useGame().world.international.worldCup.editions;
+  const game = useGame();
+  const editions = game.world.international.worldCup.editions;
   const latest = [...editions].sort((a, b) => b.year - a.year)[0] ?? null;
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [tab, setTab] = useState(PHASES[props.confederation][0]?.id ?? "history");
@@ -278,6 +293,13 @@ export default function WorldCupQualifiersPage(props: { confederation: WorldCupC
     : null;
   const tabs = [...phases.map(phase => ({ id: phase.id, label: phase.label })), { id: "history", label: "History" }];
   const activeTab = tabs.some(item => item.id === tab) ? tab : tabs[0]?.id ?? "history";
+  const fixtures = selected
+    ? game.world.international.windows.flatMap(window => window.rounds.flatMap(round => round.matches))
+      .filter(match => {
+        const playoff = getPlayoff(match, "worldCup");
+        return playoff?.playoffId === selected.id && playoff.stage === activeTab;
+      })
+    : [];
 
   return (
     <div>
@@ -292,7 +314,13 @@ export default function WorldCupQualifiersPage(props: { confederation: WorldCupC
       {activeTab === "history"
         ? <History editions={editions} confederation={props.confederation} onSelect={year => { setSelectedYear(year); setTab(tabs[0]?.id ?? "history"); }} />
         : selected && region
-          ? <PhaseContent phase={region.phases[activeTab]} edition={selected} phaseName={activeTab} phaseLabel={phases.find(phase => phase.id === activeTab)?.label ?? activeTab} />
+          ? <PhaseContent
+              phase={region.phases[activeTab]}
+              edition={selected}
+              phaseName={activeTab}
+              phaseLabel={phases.find(phase => phase.id === activeTab)?.label ?? activeTab}
+              fixtures={fixtures}
+            />
           : <Panel><Empty>World Cup qualifying has not started yet.</Empty></Panel>}
     </div>
   );

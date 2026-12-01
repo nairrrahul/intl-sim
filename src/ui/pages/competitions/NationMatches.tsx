@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useGame } from "../../../store/gameStore";
 import { seasonDisplay } from "../../../engine/config";
 import { getNationMatches } from "../../../engine/international/nationViews";
+import { getFinals, getPlayoff } from "../../../engine/international/matchInfo";
 import { getCompetitionNameForKind } from "../../competitions";
 import { Empty, NationLink, Panel, SeasonSelect } from "../../components/common";
 import { useMatchInteractions } from "../../components/matchInteractions";
@@ -51,7 +52,13 @@ export function NationMatches(props: { code: string; team?: "senior" | "u20" }) 
                     </td>
                     <td className="text-xs text-navy-300">{match.stage ?? "–"}</td>
                     <td><NationLink code={match.opponent} /></td>
-                    <td className="text-xs text-navy-300">{match.home ? "H" : "A"}</td>
+                    <td className="text-xs text-navy-300">
+                      {match.match && (
+                        getFinals(match.match) ||
+                        getPlayoff(match.match, "worldCup")?.stage === "ICPO" ||
+                        (team === "u20" && getPlayoff(match.match, "u20Qualifier")?.confederation === "ICPO")
+                      ) ? "N" : match.home ? "H" : "A"}
+                    </td>
                     <td className="tabular-nums">
                       {match.scheduled ? <span className="text-navy-300">Scheduled</span> : (
                         <>
