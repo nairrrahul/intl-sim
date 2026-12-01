@@ -147,7 +147,7 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
     addTiesOrPaths("OFCWCQ3", "OFC", "OFC third qualifying round was not drawn after the main round.");
   }
   if (types.UEFA === "UEFAWCQM") {
-    initialize("UEFA", "UEFAWCQM", () => createEuropeQualifying(edition));
+    initialize("UEFA", "UEFAWCQM", () => createEuropeQualifying(edition, state.nationsLeague.editions));
     addGroups("UEFAWCQM", "UEFA");
   }
   if (types.UEFA === "UEFAWCQP") addPaths("UEFAWCQP", "UEFA");

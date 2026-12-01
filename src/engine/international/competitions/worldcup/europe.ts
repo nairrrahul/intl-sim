@@ -6,14 +6,25 @@ import { emptyWorldCupPhase, createBalancedGroups, drawPaths, getStandings } fro
 import type { NationsLeagueEdition } from "../nationsLeague";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
 
-export function createEuropeQualifying(edition: WorldCupEdition): void {
+export function createEuropeQualifying(
+  edition: WorldCupEdition,
+  nationsLeagueEditions: NationsLeagueEdition[]
+): void {
   const teams = getCompetitivelyEligibleTeams(
     getCountriesByRegion("UEFA").map(nation => nation.code),
     edition.year
   )
     .filter(code => !edition.hosts.includes(code));
   const hostCount = edition.hosts.filter(code => getCountriesByRegion("UEFA").some(nation => nation.code === code)).length;
-  const groups = createBalancedGroups(teams, 12 - hostCount, edition.seedRanks);
+  const aggregate = getNationsLeagueDivisionHistory(
+    nationsLeagueEditions.filter(item => item.confederation === "UEFA")
+  ).rows;
+  const aggregateRanks = Object.fromEntries(aggregate.map(row => [row.code, row.aggregateRank]));
+  const potSeedRanks = Object.fromEntries(teams.map(code => [
+    code,
+    aggregateRanks[code] ?? edition.seedRanks[code] ?? Number.MAX_SAFE_INTEGER
+  ]));
+  const groups = createBalancedGroups(teams, 12 - hostCount, potSeedRanks);
   edition.regions.UEFA = {
     confederation: "UEFA", teams, phases: { UEFAWCQM: emptyWorldCupPhase(groups) },
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []

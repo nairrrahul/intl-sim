@@ -125,7 +125,9 @@ function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecor
     else if (type === "CCWCQ1" && !regions.CONCACAF.phases.CCWCQ1) createConcacafQualifying(edition, upcoming.year, windowId);
     else if (type === "AFCWCQ1" && !regions.AFC.phases.AFCWCQ1) createAsiaQualifying(edition, upcoming.year, windowId);
     else if (type === "OFCWCQ1" && !regions.OFC.phases.OFCWCQ1) createOceaniaQualifying(edition);
-    else if (type === "UEFAWCQM" && !regions.UEFA.phases.UEFAWCQM) createEuropeQualifying(edition);
+    else if (type === "UEFAWCQM" && !regions.UEFA.phases.UEFAWCQM) {
+      createEuropeQualifying(edition, state.nationsLeague.editions);
+    }
     else if (type === "ICPO" && !intercontinental.phases.ICPO) createIntercontinentalPlayoff(edition, upcoming.year, windowId);
     else if (type === "WC" && !edition.tournament) {
       if (!worldCupQualifyingComplete(edition)) continue;
