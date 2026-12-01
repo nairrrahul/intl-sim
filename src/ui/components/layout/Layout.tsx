@@ -23,7 +23,7 @@ export function Layout(props: { children: ReactNode }) {
             <SettingsMenu />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6" key={`${gameId}-${game.world.year}`}>
+        <main className="flex-1 overflow-y-auto p-6" key={gameId}>
           {props.children}
         </main>
       </div>

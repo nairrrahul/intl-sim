@@ -1,6 +1,6 @@
 import { isYouthMatch } from "../../../engine/international/matchResolution";
 import { useMatchInteractions } from "../../components/matchInteractions";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useGame } from "../../../store/gameStore";
 import { seasonDisplay } from "../../../engine/config";
 import type { InternationalMatch, ScheduledRound, WindowRecord } from "../../../engine/international/types";
@@ -150,6 +150,10 @@ export default function Windows() {
   const [year, setYear] = useState(game.world.year);
   const ofYear = windows.filter(window => window.year === year);
   const [windowId, setWindowId] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    setYear(game.world.year);
+    setWindowId(null);
+  }, [game.world.year]);
   const openWindow = ofYear.find(window => window.status === "scheduled");
   const selected = ofYear.find(window => window.windowId === windowId) ?? openWindow ?? ofYear[ofYear.length - 1] ?? null;
 
