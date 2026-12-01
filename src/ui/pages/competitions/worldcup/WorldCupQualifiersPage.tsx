@@ -1,4 +1,4 @@
-import type { CupEditionLike } from "../../../../engine/international/editionInsights";
+﻿import type { CupEditionLike } from "../../../../engine/international/editionInsights";
 import { ROW_HIGHLIGHT } from "../../../styles";
 import type { RowHighlights } from "../../../styles";
 import { useState } from "react";
@@ -28,12 +28,16 @@ const CONFEDERATION_LABELS: Record<WorldCupConfederation, string> = {
 };
 
 const PHASES: Record<WorldCupConfederation, PhaseConfig[]> = {
-  UEFA: [{ id: "UEFAWCQM", label: "Main round" }, { id: "UEFAWCQP", label: "Playoffs" }],
+  UEFA: [{ id: "UEFAWCQM", label: "Main Round" }, { id: "UEFAWCQP", label: "Playoffs" }],
   CONCACAF: [{ id: "CCWCQ1", label: "Round 1" }, { id: "CCWCQ2", label: "Round 2" }, { id: "CCWCQ3", label: "Round 3" }],
-  CONMEBOL: [{ id: "SAWCQ", label: "Main round" }],
+  CONMEBOL: [{ id: "SAWCQ", label: "Main Round" }],
   OFC: [{ id: "OFCWCQ1", label: "Round 1" }, { id: "OFCWCQ2", label: "Round 2" }, { id: "OFCWCQ3", label: "Round 3" }],
   AFC: [{ id: "AFCWCQ1", label: "Round 1" }, { id: "AFCWCQ2", label: "Round 2" }, { id: "AFCWCQ3", label: "Round 3" }],
-  CAF: [{ id: "CAFWCQ", label: "Main round" }, { id: "CAFWCQP", label: "Playoffs" }],
+  CAF: [
+    { id: "CAFWCQ1", label: "Preliminary Round" },
+    { id: "CAFWCQ", label: "Main Round" },
+    { id: "CAFWCQP", label: "Playoffs" }
+  ],
   ICPO: [{ id: "ICPO", label: "Playoff paths" }]
 };
 
@@ -118,6 +122,9 @@ function bracketSnapshot(phase: WorldCupPhase, pathIndex: number): CupSnap {
 
 function PhaseContent(props: { phase: WorldCupPhase | undefined; edition: WorldCupEdition; phaseName: string; phaseLabel: string }) {
   const { phase, edition } = props;
+  if (props.phaseName === "CAFWCQ1" && !edition.hosts.some(host => getConfederation(host) === "CAF")) {
+    return <Panel><Empty>No Preliminary Round</Empty></Panel>;
+  }
   if (!phase) return <Panel><Empty>{props.phaseLabel} has not started yet.</Empty></Panel>;
   const ranks = edition.seedRanks;
   const hasGroups = phase.groups.length > 0;

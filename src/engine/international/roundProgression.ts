@@ -21,7 +21,9 @@ import { advanceEuroKnockoutRound, createEuroEdition, startEuroRoundOf16 } from 
 import {
   completeGoldCupPlayoff, createGoldCupEdition, getGoldCupPlayoff, getGoldCupWindowType
 } from "./competitions/goldCup";
-import { completeAfricaPlayoff, completeAfricaQualifying } from "./competitions/worldcup/africa";
+import {
+  completeAfricaPlayoff, completeAfricaPreliminary, completeAfricaQualifying
+} from "./competitions/worldcup/africa";
 import { completeAsiaPreliminary, completeAsiaSecondRound, completeAsiaThirdRound } from "./competitions/worldcup/asia";
 import {
   completeConcacafPreliminary, completeConcacafSecondRound, completeConcacafThirdRound
@@ -334,6 +336,7 @@ const worldCupQualifier: Handler = (state, window, round) => {
     const completeTiePhase: Record<string, () => void> = {
       CCWCQ1: () => completeConcacafPreliminary(edition),
       AFCWCQ1: () => completeAsiaPreliminary(edition),
+      CAFWCQ1: () => completeAfricaPreliminary(edition),
       CAFWCQP: () => completeAfricaPlayoff(edition),
       OFCWCQ3: () => completeOceaniaThirdRound(edition)
     };

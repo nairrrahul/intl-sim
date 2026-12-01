@@ -1,5 +1,5 @@
 import { getDistributedInternationalRoundSchedule } from "./calendar/windowCalendar";
-import { createAfricaQualifying } from "./competitions/worldcup/africa";
+import { createAfricaPreliminary } from "./competitions/worldcup/africa";
 import { createAsiaQualifying } from "./competitions/worldcup/asia";
 import { createConcacafQualifying } from "./competitions/worldcup/concacaf";
 import { createEuropeQualifying } from "./competitions/worldcup/europe";
@@ -116,8 +116,11 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
     initialize("CONMEBOL", "SAWCQ", () => createSouthAmericaQualifying(edition));
     addGroups("SAWCQ", "CONMEBOL");
   }
+  if (types.CAF === "CAFWCQ1") {
+    initialize("CAF", "CAFWCQ1", () => createAfricaPreliminary(edition, year, windowId));
+    addTies("CAFWCQ1", "CAF");
+  }
   if (types.CAF === "CAFWCQ") {
-    initialize("CAF", "CAFWCQ", () => createAfricaQualifying(edition));
     addGroups("CAFWCQ", "CAF");
   }
   if (types.CAF === "CAFWCQP") {

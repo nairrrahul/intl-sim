@@ -3,7 +3,7 @@
  * This is the existing World Cup phase configuration: stage identifiers on World Cup matches are validated against it.
  */
 export const WORLD_CUP_WINDOW_TYPES: ReadonlySet<string> = new Set([
-  "SAWCQ", "CAFWCQ", "CAFWCQP", "CCWCQ1", "CCWCQ2", "CCWCQ3",
+  "SAWCQ", "CAFWCQ1", "CAFWCQ", "CAFWCQP", "CCWCQ1", "CCWCQ2", "CCWCQ3",
   "AFCWCQ1", "AFCWCQ2", "AFCWCQ3", "OFCWCQ1", "OFCWCQ2", "OFCWCQ3",
   "UEFAWCQM", "UEFAWCQP", "ICPO", "WC"
 ]);

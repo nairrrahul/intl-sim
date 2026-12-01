@@ -6,7 +6,7 @@ import { completeNationsLeagueEditions } from "./competitions/nationsLeague";
 import { createU20WorldCupEdition, findU20WorldCupEdition, getU20WorldCupWindowType } from "./competitions/u20WorldCup";
 import { createOfcCupQualifierEdition, findOfcCupQualifier, getOfcCupWindowType } from "./competitions/ofcCup";
 import { getInternationalWindowType } from "./calendar/windowCalendar";
-import { createAfricaQualifying } from "./competitions/worldcup/africa";
+import { createAfricaPreliminary } from "./competitions/worldcup/africa";
 import { createAsiaQualifying } from "./competitions/worldcup/asia";
 import { createConcacafQualifying } from "./competitions/worldcup/concacaf";
 import { createEuropeQualifying } from "./competitions/worldcup/europe";
@@ -92,7 +92,7 @@ function drawU20WorldCupIfNext(state: InternationalState, window: WindowRecord):
 function worldCupQualifyingComplete(edition: WorldCupEdition): boolean {
   const { CONMEBOL, CAF, CONCACAF, AFC, OFC, UEFA } = edition.regions;
   const requiredPhases = [
-    CONMEBOL.phases.SAWCQ, CAF.phases.CAFWCQ, CAF.phases.CAFWCQP,
+    CONMEBOL.phases.SAWCQ, CAF.phases.CAFWCQ1, CAF.phases.CAFWCQ, CAF.phases.CAFWCQP,
     CONCACAF.phases.CCWCQ1, CONCACAF.phases.CCWCQ2, CONCACAF.phases.CCWCQ3,
     AFC.phases.AFCWCQ1, AFC.phases.AFCWCQ2, AFC.phases.AFCWCQ3,
     OFC.phases.OFCWCQ1, OFC.phases.OFCWCQ2, OFC.phases.OFCWCQ3,
@@ -121,7 +121,7 @@ function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecor
     const windowId = upcoming.def.id;
 
     if (type === "SAWCQ" && !regions.CONMEBOL.phases.SAWCQ) createSouthAmericaQualifying(edition);
-    else if (type === "CAFWCQ" && !regions.CAF.phases.CAFWCQ) createAfricaQualifying(edition);
+    else if (type === "CAFWCQ1" && !regions.CAF.phases.CAFWCQ1) createAfricaPreliminary(edition, upcoming.year, windowId);
     else if (type === "CCWCQ1" && !regions.CONCACAF.phases.CCWCQ1) createConcacafQualifying(edition, upcoming.year, windowId);
     else if (type === "AFCWCQ1" && !regions.AFC.phases.AFCWCQ1) createAsiaQualifying(edition, upcoming.year, windowId);
     else if (type === "OFCWCQ1" && !regions.OFC.phases.OFCWCQ1) createOceaniaQualifying(edition);

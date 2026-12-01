@@ -11,7 +11,7 @@ export type InternationalWindowType =
   | "FR" | "NL1" | "NL2" | "GCPO" | "GC" | "COPA"
   | "CAFQP1" | "CAFQP2" | "CAFQM1" | "CAFQM2" | "AFCON1" | "AFCON2"
   | "AFCQP" | "AFCQM" | "AFCCUP" | "OFCCUPQ" | "OFCCUP" | "EUROQ" | "EUROQP" | "EURO"
-  | "SAWCQ" | "CAFWCQ" | "CAFWCQP" | "CCWCQ1" | "CCWCQ2" | "CCWCQ3"
+  | "SAWCQ" | "CAFWCQ1" | "CAFWCQ" | "CAFWCQP" | "CCWCQ1" | "CCWCQ2" | "CCWCQ3"
   | "AFCWCQ1" | "AFCWCQ2" | "AFCWCQ3" | "OFCWCQ1" | "OFCWCQ2" | "OFCWCQ3"
   | "UEFAWCQM" | "UEFAWCQP" | "ICPO" | "WC";
 export const INTERNATIONAL_CYCLE_WINDOW_COUNT = 24;
@@ -56,7 +56,7 @@ function parseTeamWindows(csv: string): Map<string, InternationalWindowType[]> {
         value !== "AFCQP" && value !== "AFCQM" && value !== "AFCCUP" &&
         value !== "OFCCUPQ" && value !== "OFCCUP" &&
         value !== "EUROQ" && value !== "EUROQP" && value !== "EURO" &&
-        !/^(SAWCQ|CAFWCQ|CAFWCQP|CCWCQ[123]|AFCWCQ[123]|OFCWCQ[123]|UEFAWCQM|UEFAWCQP|ICPO|WC)$/.test(value)) {
+        !/^(SAWCQ|CAFWCQ1|CAFWCQ|CAFWCQP|CCWCQ[123]|AFCWCQ[123]|OFCWCQ[123]|UEFAWCQM|UEFAWCQP|ICPO|WC)$/.test(value)) {
         throw new Error(`Unknown team_windows.csv window type "${value}" for ${confederation}.`);
       }
       if (value.startsWith("GCPO")) return "GCPO";
@@ -81,6 +81,7 @@ const internationalNames: Record<string, string> = {
   AFCON1: "African Cup of Nations",
   AFCON2: "African Cup of Nations",
   SAWCQ: "World Cup South American Qualifying",
+  CAFWCQ1: "World Cup African Preliminary Round",
   CAFWCQ: "World Cup African Qualifying",
   CAFWCQP: "World Cup African Play-off",
   CCWCQ1: "World Cup CONCACAF Preliminary Round",
