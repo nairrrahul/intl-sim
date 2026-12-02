@@ -47,6 +47,40 @@ export function computeRankings(state: InternationalState): RankRow[] {
     .map((nation, index) => ({ code: nation.code, rank: index + 1, points: nation.points }));
 }
 
+export interface LiveRanking {
+  rankOf: (code: string) => number;
+  update: (...codes: string[]) => void;
+}
+
+/** Maintains exact ranks while a matchday updates two nations' points at a time. */
+export function createLiveRanking(state: InternationalState): LiveRanking {
+  const codes = computeRankings(state).map(row => row.code);
+  const compare = (leftCode: string, rightCode: string) => {
+    const left = state.nations[leftCode];
+    const right = state.nations[rightCode];
+    return right.points - left.points || getNationName(leftCode).localeCompare(getNationName(rightCode));
+  };
+  return {
+    rankOf: code => codes.indexOf(code) + 1,
+    update: (...changedCodes) => {
+      for (const code of changedCodes) {
+        const index = codes.indexOf(code);
+        if (index >= 0) codes.splice(index, 1);
+      }
+      for (const code of changedCodes) {
+        let low = 0;
+        let high = codes.length;
+        while (low < high) {
+          const middle = (low + high) >>> 1;
+          if (compare(code, codes[middle]) < 0) high = middle;
+          else low = middle + 1;
+        }
+        codes.splice(low, 0, code);
+      }
+    }
+  };
+}
+
 /** Nation code -> current world rank. */
 export function getWorldRanks(state: InternationalState): Record<string, number> {
   return Object.fromEntries(computeRankings(state).map(row => [row.code, row.rank]));

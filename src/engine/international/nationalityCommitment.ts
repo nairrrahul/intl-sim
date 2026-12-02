@@ -4,8 +4,8 @@ import {
 import type { CommitmentRule, NationalityDecision, Player } from "../players/types";
 import type { World } from "../world/world";
 import {
-  getViableFormations, isPlayerSelectedInNationSquad, rankByOverall, refreshAllNationSquads,
-  selectBestStartingXI, selectSubstitutes
+  getViableFormations, isPlayerSelectedInNationSquad, rankByOverall, refreshNationSquad, selectBestStartingXI,
+  selectSubstitutes
 } from "./squads";
 import { POSITION_GROUP } from "../players/positions";
 
@@ -50,18 +50,25 @@ type PoolPlayerState = Pick<Player, "id" | "overall" | "position">;
 
 interface NationOpportunityCache {
   players: PoolPlayerState[];
-  rankedPlayers: Player[];
+  playerIds: Set<string>;
+  rankedPlayers: Player[] | null;
   formation: string | null;
   fits: Map<string, boolean>;
+  callUpCutoffs: Record<string, number>;
 }
 
 const opportunityCacheByWorld = new WeakMap<World, Map<string, NationOpportunityCache>>();
+const activePoolsByWorld = new WeakMap<World, { year: number; playerCount: number; pools: NationPools }>();
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 const logit = (value: number): number => Math.log(clamp(value, 0.0001, 0.9999) / (1 - clamp(value, 0.0001, 0.9999)));
 const sigmoid = (value: number): number => 1 / (1 + Math.exp(-value));
 
 function buildActiveNationPools(world: World): NationPools {
+  const cachedPools = activePoolsByWorld.get(world);
+  if (cachedPools?.year === world.year && cachedPools.playerCount === world.players.length) {
+    return cachedPools.pools;
+  }
   const pools: NationPools = new Map();
   for (const player of world.players) {
     if (player.isRetired) continue;
@@ -78,7 +85,7 @@ function buildActiveNationPools(world: World): NationPools {
   }
   for (const nation of Object.values(world.international.nations)) {
     const players = pools.get(nation.code) ?? [];
-    const formation = nation.formationLocked ? nation.formation : null;
+    const formation = nation.formation;
     const existing = nationCaches.get(nation.code);
     let unchanged = existing?.formation === formation && existing.players.length === players.length;
     if (unchanged && existing) {
@@ -93,15 +100,34 @@ function buildActiveNationPools(world: World): NationPools {
       }
     }
     if (!unchanged) {
+      const playersById = new Map(players.map(player => [player.id, player]));
+      const callUpCutoffs: Record<string, number> = {};
+      for (const id of [...nation.startingXI, ...nation.substitutes]) {
+        if (!id) continue;
+        const selected = playersById.get(id);
+        if (!selected) continue;
+        const group = POSITION_GROUP[selected.position];
+        callUpCutoffs[group] = Math.min(callUpCutoffs[group] ?? Number.POSITIVE_INFINITY, selected.overall);
+      }
       nationCaches.set(nation.code, {
         players: players.map(({ id, overall, position }) => ({ id, overall, position })),
-        rankedPlayers: rankByOverall(players),
+        playerIds: new Set(players.map(player => player.id)),
+        // Only incomplete squads use the exact fallback; defer its sort until that rare case.
+        rankedPlayers: null,
         formation,
-        fits: new Map()
+        fits: new Map(),
+        callUpCutoffs
       });
     }
   }
+  activePoolsByWorld.set(world, { year: world.year, playerCount: world.players.length, pools });
   return pools;
+}
+
+/** Clears derived squad-opportunity data after an in-season God Mode mutation. */
+export function invalidateNationalityOpportunityCache(world: World): void {
+  activePoolsByWorld.delete(world);
+  opportunityCacheByWorld.delete(world);
 }
 
 function activeNationPlayers(
@@ -120,16 +146,25 @@ function selectedInCallup(
   overall: number
 ): boolean {
   const cache = opportunityCacheByWorld.get(world)?.get(nationCode);
-  const cacheKey = `${player.id}:${player.position}:${overall}`;
+  // A player considering their other nation is not in that nation's pool. For those candidates,
+  // selection depends only on position and rating, so all equivalent dual-nationals can share one result.
+  const cacheKey = cache?.playerIds.has(player.id)
+    // Squad selection reads only id, position and overall. Removing and reinserting any member
+    // with the same position/current rating produces the same selection outcome for that member.
+    ? `member:${player.position}:${player.overall}:${overall}`
+    : `external:${player.position}:${overall}`;
   const cached = cache?.fits.get(cacheKey);
   if (cached !== undefined) return cached;
 
   const nation = world.international.nations[nationCode];
   if (!nation) return false;
-  const candidate = { ...player, overall };
+  // Squad selection only reads these fields. Avoid copying the player's growing progression,
+  // cap history and nationality-decision objects for every hypothetical rating check.
+  const candidate = { id: player.id, overall, position: player.position } as Player;
   let players: Player[];
   let ranked: Player[];
   if (cache) {
+    cache.rankedPlayers ??= rankByOverall(activeNationPlayers(pools, nationCode));
     ranked = [];
     let inserted = false;
     for (const member of cache.rankedPlayers) {
@@ -149,7 +184,9 @@ function selectedInCallup(
   }
   const selected = isPlayerSelectedInNationSquad(
     players,
-    nation.formationLocked ? nation.formation : null,
+    // Opportunity means fitting the national team's established system. Re-optimizing all six
+    // formations around every hypothetical dual-national is both unrealistic and very expensive.
+    nation.formation,
     player.id,
     ranked
   );
@@ -158,8 +195,16 @@ function selectedInCallup(
 }
 
 function getOpportunity(world: World, pools: NationPools, player: Player, nationCode: string): Opportunity {
-  const currentFit = selectedInCallup(world, pools, nationCode, player, player.overall);
-  const potentialFit = selectedInCallup(world, pools, nationCode, player, player.potential);
+  const cutoff = opportunityCacheByWorld.get(world)?.get(nationCode)
+    ?.callUpCutoffs[POSITION_GROUP[player.position]];
+  // A formed senior squad provides a stable, real call-up bar for each position group. This avoids
+  // rebuilding a hypothetical squad for every dual-national while still reflecting squad quality.
+  const currentFit = cutoff === undefined
+    ? selectedInCallup(world, pools, nationCode, player, player.overall)
+    : player.overall >= cutoff;
+  const potentialFit = cutoff === undefined
+    ? selectedInCallup(world, pools, nationCode, player, player.potential)
+    : player.potential >= cutoff;
   const currentWeight = 0.2 + 0.6 * clamp((player.age - 15) / 15, 0, 1);
   return {
     currentFit,
@@ -617,10 +662,27 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
     }
   }
 
-  const assignmentsChanged = accepted.some(proposal => proposal.nationCode !== proposal.player.primaryNationality);
-  for (const proposal of accepted) applyProposal(world, proposal);
-  if (assignmentsChanged) {
-    refreshAllNationSquads(world);
+  const changedNations = new Set<string>();
+  for (const proposal of accepted) {
+    const previousNation = getSeniorNationCode(proposal.player);
+    applyProposal(world, proposal);
+    const nextNation = getSeniorNationCode(proposal.player);
+    if (previousNation === nextNation) continue;
+    changedNations.add(previousNation);
+    changedNations.add(nextNation);
+    const previousPool = pools.get(previousNation);
+    const previousIndex = previousPool?.findIndex(player => player.id === proposal.player.id) ?? -1;
+    if (previousPool && previousIndex >= 0) previousPool.splice(previousIndex, 1);
+    const nextPool = pools.get(nextNation) ?? [];
+    const nextIndex = nextPool.findIndex(player => player.id.localeCompare(proposal.player.id) > 0);
+    nextPool.splice(nextIndex < 0 ? nextPool.length : nextIndex, 0, proposal.player);
+    pools.set(nextNation, nextPool);
+  }
+  if (changedNations.size > 0) {
+    for (const nationCode of changedNations) {
+      refreshNationSquad(world, world.international.nations[nationCode], pools.get(nationCode) ?? []);
+    }
+    invalidateNationalityOpportunityCache(world);
   }
   return accepted.length;
 }

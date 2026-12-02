@@ -10,7 +10,6 @@ import { formatPlayerId } from "../players/ids";
 import { advancePlayerOneYear } from "../players/growth";
 import { loadPlayersFromFile, nextSequenceAfter } from "../players/loader";
 import { applyNewgenAdjustments, applyWonderkids, generateNationNewgens } from "../players/newgen";
-import { initializeNationalityDecisions } from "../international/nationalityCommitment";
 import { pruneRetiredPlayers, retireScheduledPlayers, schedulePlayerRetirements } from "../players/retirement";
 import type { World } from "./world";
 import { Player } from "../players/types";
@@ -66,7 +65,6 @@ function generateSeasonNewgens(world: World): void {
   
   applyWonderkids(intake);          // still picks from the whole intake
   world.players.push(...intake);
-  initializeNationalityDecisions(world, intake);
 }
 
 /**

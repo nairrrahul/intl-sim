@@ -1,6 +1,6 @@
 import { FORMATIONS, canPlayPosition, getFormationRequirements } from "../players/formations";
 import { POSITION_GROUP } from "../players/positions";
-import { RATING_MIN } from "../players/config";
+import { RATING_MAX, RATING_MIN } from "../players/config";
 import { getSeniorNationCode } from "../players/nationality";
 import type { Player, Position } from "../players/types";
 import type { World } from "../world/world";
@@ -17,16 +17,32 @@ export const U20_MAX_AGE = 20;
 // ---------------------------------------------------------------------------
 
 /** Slot indices ordered most-restrictive-position first. */
+const fillOrderCache = new WeakMap<Position[], number[]>();
+
 function getFillOrder(requirements: Position[]): number[] {
-  const countOf = (position: Position) => requirements.filter(p => p === position).length;
-  return requirements
+  const cached = fillOrderCache.get(requirements);
+  if (cached) return cached;
+  const counts = new Map<Position, number>();
+  for (const position of requirements) counts.set(position, (counts.get(position) ?? 0) + 1);
+  const order = requirements
     .map((_, index) => index)
-    .sort((a, b) => countOf(requirements[a]) - countOf(requirements[b]));
+    .sort((a, b) => counts.get(requirements[a])! - counts.get(requirements[b])!);
+  fillOrderCache.set(requirements, order);
+  return order;
 }
 
 /** Players best-first. The sort is stable, so equal overalls keep their original order. */
 export function rankByOverall(players: Player[]): Player[] {
-  return [...players].sort((a, b) => b.overall - a.overall);
+  const buckets: Player[][] = [];
+  for (const player of players) {
+    (buckets[player.overall] ??= []).push(player);
+  }
+  const ranked: Player[] = [];
+  for (let rating = RATING_MAX; rating >= 0; rating -= 1) {
+    const bucket = buckets[rating];
+    if (bucket) ranked.push(...bucket);
+  }
+  return ranked;
 }
 
 /**
@@ -41,7 +57,13 @@ export function selectBestStartingXI(players: Player[], formation: string, ranke
 
   for (const slotIndex of getFillOrder(requirements)) {
     const required = requirements[slotIndex];
-    const best = ranked.find(player => !used.has(player) && canPlayPosition(player.position, required));
+    let best: Player | undefined;
+    for (const player of ranked) {
+      if (!used.has(player) && canPlayPosition(player.position, required)) {
+        best = player;
+        break;
+      }
+    }
     if (!best) return null;
     selected[slotIndex] = best;
     used.add(best);
@@ -99,14 +121,17 @@ export function selectSubstitutes(
   ranked = rankByOverall(players)
 ): Player[] {
   const starters = new Set(startingXI);
-  const remaining = ranked.filter(player => !starters.has(player));
   const quotas = { GK: 1, DEF: 2, MID: 2, FWD: 2 } as const;
   const selected: Player[] = [];
 
   for (const [group, quota] of Object.entries(quotas) as [keyof typeof quotas, number][]) {
-    selected.push(...remaining
-      .filter(player => POSITION_GROUP[player.position] === group)
-      .slice(0, quota));
+    let count = 0;
+    for (const player of ranked) {
+      if (starters.has(player) || POSITION_GROUP[player.position] !== group) continue;
+      selected.push(player);
+      count += 1;
+      if (count === quota) break;
+    }
   }
   return selected.sort((a, b) => b.overall - a.overall);
 }

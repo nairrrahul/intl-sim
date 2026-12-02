@@ -18,6 +18,7 @@ pnpm-debug.log*
 
 # Tool caches
 .vite/
+.benchmark/
 *.tsbuildinfo
 
 # Editor and operating system files

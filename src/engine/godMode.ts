@@ -4,7 +4,7 @@ import {
   isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
 } from "./international/competitions/fixedHosts";
 import { getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
-import { initializeNationalityDecision } from "./international/nationalityCommitment";
+import { initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
 import type { InternationalMatch } from "./international/types";
 import { allocatePlayerId } from "./world/lifecycle";
 import { MAX_PLAYER_RATING, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
@@ -143,6 +143,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
   world.players.push(player);
   initializeNationalityDecision(world, player);
   refreshNationSquad(world, world.international.nations[primaryNationality]);
+  invalidateNationalityOpportunityCache(world);
   return {
     ok: true,
     message: `Added ${player.firstName} ${player.lastName}.`,
@@ -173,6 +174,7 @@ export function setNationFormation(game: Game, code: string, formation: string, 
   squad.formation = formation;
   squad.formationLocked = true;
   refreshNationSquad(game.world, nation);
+  invalidateNationalityOpportunityCache(game.world);
   return { ok: true };
 }
 
@@ -184,6 +186,7 @@ export function resetNationFormation(game: Game, code: string, team: SquadTeam =
   if (!nation) return fail("Unknown nation.");
   (team === "senior" ? nation : nation.u20).formationLocked = false;
   refreshNationSquad(game.world, nation);
+  invalidateNationalityOpportunityCache(game.world);
   return { ok: true };
 }
 
@@ -213,6 +216,7 @@ export function setPlayerRatings(game: Game, playerId: string, overall: number, 
   }
   const nation = game.world.international.nations[getSeniorNationCode(player)];
   if (nation && !player.isRetired) refreshNationSquad(game.world, nation);
+  invalidateNationalityOpportunityCache(game.world);
   return { ok: true, message: `Updated ${getPlayerName(player)}.` };
 }
 

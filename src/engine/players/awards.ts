@@ -67,8 +67,9 @@ function finalizeYear(world: World, year: number): void {
   const ranks = getYearlyNationRanks(world, year);
 
   const candidates = world.players.flatMap(player => {
-    const season = player.progression.find(row => row.year === year);
-    if (!season) return [];
+    const season = player.progression.at(-1);
+    // Progression is chronological; retired players do not receive rows after retirement.
+    if (season?.year !== year) return [];
 
     return [{
       player,
@@ -81,14 +82,19 @@ function finalizeYear(world: World, year: number): void {
   const alphabetical = (a: typeof candidates[number], b: typeof candidates[number]) =>
     playerName(a.player).localeCompare(playerName(b.player));
 
+  const best = (items: typeof candidates, compare: (a: typeof candidates[number], b: typeof candidates[number]) => number) =>
+    items.reduce<typeof candidates[number] | undefined>(
+      (winner, candidate) => !winner || compare(candidate, winner) < 0 ? candidate : winner,
+      undefined
+    );
+
   // Golden Boot: goals, player overall, national ranking, alphabetical.
-  const goldenBoot = [...candidates]
-    .sort((a, b) =>
+  const goldenBoot = best(candidates, (a, b) =>
       b.season.goals - a.season.goals ||
       b.season.overall - a.season.overall ||
       a.nationRank - b.nationRank ||
       alphabetical(a, b)
-    )[0];
+  );
 
   if (goldenBoot) {
     awards.goldenBoot.push({
@@ -97,10 +103,16 @@ function finalizeYear(world: World, year: number): void {
     });
   }
 
-  const ballonDOr = [...candidates]
-    .sort((a,b) => ballonDorCalc(b) - ballonDorCalc(a) || b.nationRank - a.nationRank || alphabetical(b,a));
+  const ballonDOr: typeof candidates = [];
+  const ballonCompare = (a: typeof candidates[number], b: typeof candidates[number]) =>
+    ballonDorCalc(b) - ballonDorCalc(a) || b.nationRank - a.nationRank || alphabetical(b, a);
+  for (const candidate of candidates) {
+    const index = ballonDOr.findIndex(existing => ballonCompare(candidate, existing) < 0);
+    ballonDOr.splice(index < 0 ? ballonDOr.length : index, 0, candidate);
+    if (ballonDOr.length > 3) ballonDOr.pop();
+  }
 
-  if (ballonDOr) {
+  if (ballonDOr.length >= 3) {
     awards.ballonDor.push({
       year,
       firstPlayerId: ballonDOr[0].player.id,
@@ -112,14 +124,12 @@ function finalizeYear(world: World, year: number): void {
   //console.log(ballonDOr.map(candidate => [candidate.player, ballonDorCalc(candidate)]).slice(0, 10));
 
   // Golden Glove: clean sheets, player overall, national ranking, alphabetical.
-  const goldenGlove = candidates
-    .filter(candidate => candidate.player.position === "GK")
-    .sort((a, b) =>
+  const goldenGlove = best(candidates.filter(candidate => candidate.player.position === "GK"), (a, b) =>
       b.season.cleanSheets - a.season.cleanSheets ||
       b.season.overall - a.season.overall ||
       a.nationRank - b.nationRank ||
       alphabetical(a, b)
-    )[0];
+  );
 
   if (goldenGlove) {
     awards.goldenGlove.push({
@@ -134,12 +144,10 @@ function finalizeYear(world: World, year: number): void {
     awards.youngTalent.map(record => record.playerId)
   );
 
-  const youngTalent = candidates
-    .filter(candidate =>
+  const youngTalent = best(candidates.filter(candidate =>
       candidate.season.age <= 20 &&
       !previousWinners.has(candidate.player.id)
-    )
-    .sort((a, b) =>
+    ), (a, b) =>
       b.season.overall - a.season.overall ||
       b.season.caps - a.season.caps ||
       b.season.u20Caps - a.season.u20Caps ||
@@ -148,7 +156,7 @@ function finalizeYear(world: World, year: number): void {
       b.nationRating - a.nationRating ||
       a.nationRank - b.nationRank ||
       alphabetical(a, b)
-    )[0];
+  );
 
   if (youngTalent) {
     awards.youngTalent.push({

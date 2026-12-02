@@ -13,7 +13,8 @@ import { getSeasonRow } from "../players/progression";
 import type { World } from "../world/world";
 import type { Player } from "../players/types";
 import type { InternationalMatch, ScheduledRound, WindowRecord } from "./types";
-import { computeRankings } from "./rankings";
+import { createLiveRanking } from "./rankings";
+import type { LiveRanking } from "./rankings";
 import { updateTournamentUpsetHistory, updateUpsetHistory } from "./upsets";
 
 type PlayersById = Map<string, Player>;
@@ -51,8 +52,9 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
 
   for (const side of ["home", "away"] as const) {
     const opponentNationCode = match[side === "home" ? "away" : "home"];
-    for (const player of details.appearances[side]) {
-      const minutesPlayed = details.minutesPlayed[side][player.id] ?? 0;
+    for (let index = 0; index < details.appearances[side].length; index += 1) {
+      const player = details.appearances[side][index];
+      const minutesPlayed = details.minutesPlayed[side][index] ?? 0;
       if (minutesPlayed <= 0) continue;
       player.recentGames.push({
         opponentNationCode,
@@ -125,23 +127,25 @@ function awardTrophy(
   }
 }
 
-function playRound(world: World, window: WindowRecord, round: ScheduledRound, playersById: PlayersById): void {
+function playRound(
+  world: World,
+  window: WindowRecord,
+  round: ScheduledRound,
+  playersById: PlayersById,
+  rankings: LiveRanking
+): void {
   for (const match of round.matches) {
     if (!isYouthMatch(match)) {
-      const ranks = computeRankings(world.international);
-      const rankMap = new Map(
-        ranks.map(row => [row.code, row.rank])
-      );
-
       match.matchChangeInfo = {
-        homeRankBefore: rankMap.get(match.home)!,
-        awayRankBefore: rankMap.get(match.away)!,
+        homeRankBefore: rankings.rankOf(match.home),
+        awayRankBefore: rankings.rankOf(match.away),
         homeOverallBefore: world.international.nations[match.home].overall,
         awayOverallBefore: world.international.nations[match.away].overall
       };
     }
 
     playMatch(world.international, match);
+    if (!isYouthMatch(match)) rankings.update(match.home, match.away);
     recordMatchDetails(match, window, world, playersById);
   }
   onRoundPlayed(world.international, window, round, (code, trophy, team) => awardTrophy(world, window, playersById, code, trophy, team));
@@ -168,7 +172,8 @@ export function simulateMatchday(world: World): MatchdayOutcome | null {
   const matchday = window.matchdaysPlayed + 1;
   const playersById = getPlayersById(world.players);
   const roundsToPlay = window.rounds.filter(round => round.matchday === matchday);
-  for (const round of roundsToPlay) playRound(world, window, round, playersById);
+  const rankings = createLiveRanking(world.international);
+  for (const round of roundsToPlay) playRound(world, window, round, playersById, rankings);
   updateUpsetHistory(world.international.upsets, roundsToPlay.flatMap(round => round.matches), window, matchday);
   updateTournamentUpsetHistory(world.international.upsets, world.international);
   window.matchdaysPlayed = matchday;

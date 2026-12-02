@@ -15,8 +15,8 @@ export interface MatchDetails {
   substitutions: SubstitutionEvent[];
   /** Everyone who played: the starters plus every substitute who came on. */
   appearances: Record<MatchSide, Player[]>;
-  /** Minutes played by each appearing player, keyed by player ID. */
-  minutesPlayed: Record<MatchSide, Record<string, number>>;
+  /** Minutes aligned by index with `appearances` for each side. */
+  minutesPlayed: Record<MatchSide, number[]>;
   /** The goalkeeper credited with a clean sheet, per side. */
   cleanSheets: Record<MatchSide, Player | null>;
 }
@@ -282,27 +282,29 @@ export function generateMatchDetails(
   //   .sort((a, b) => a.minute - b.minute);
   // substitutions.sort((a, b) => a.minute - b.minute);
 
-  const appearancesOf = (side: MatchSide) => [
-    ...sides[side].squad.starters,
-    ...sides[side].plan.map(substitution => substitution.on),
-    ...extraPlans[side].map(substitution => substitution.on)
-  ];
   const matchMinutes = extraTimeGoals > 0 ? EXTRA_TIME_MATCH_MINUTES : MATCH_MINUTES;
-  const minutesPlayedOf = (side: MatchSide): Record<string, number> => {
-    const minutes = new Map(sides[side].squad.starters.map(player => [player.id, matchMinutes]));
-    for (const substitution of [...sides[side].plan, ...extraPlans[side]]) {
-      minutes.set(substitution.off.id, substitution.minute);
-      minutes.set(substitution.on.id, matchMinutes - substitution.minute);
+  const appearanceInfoOf = (side: MatchSide): { players: Player[]; minutes: number[] } => {
+    const plans = [...sides[side].plan, ...extraPlans[side]];
+    const players = [...sides[side].squad.starters, ...plans.map(substitution => substitution.on)];
+    const minutes = [
+      ...sides[side].squad.starters.map(() => matchMinutes),
+      ...plans.map(substitution => matchMinutes - substitution.minute)
+    ];
+    for (const substitution of plans) {
+      const offIndex = players.findIndex(player => player.id === substitution.off.id);
+      if (offIndex >= 0) minutes[offIndex] = substitution.minute;
     }
-    return Object.fromEntries(minutes);
+    return { players, minutes };
   };
+  const homeAppearances = appearanceInfoOf("home");
+  const awayAppearances = appearanceInfoOf("away");
   const goalkeeperOf = (side: MatchSide) => sides[side].squad.starters.find(player => player.position === "GK") ?? null;
 
   return {
     goals,
     substitutions,
-    appearances: { home: appearancesOf("home"), away: appearancesOf("away") },
-    minutesPlayed: { home: minutesPlayedOf("home"), away: minutesPlayedOf("away") },
+    appearances: { home: homeAppearances.players, away: awayAppearances.players },
+    minutesPlayed: { home: homeAppearances.minutes, away: awayAppearances.minutes },
     cleanSheets: {
       home: awayGoals === 0 ? goalkeeperOf("home") : null,
       away: homeGoals === 0 ? goalkeeperOf("away") : null

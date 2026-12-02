@@ -1,5 +1,8 @@
 import { getMatchdaySquads, refreshAllNationSquads } from "./squads";
-import { processNationalityCommitmentWindow, updateAnnualNationalityPreferences } from "./nationalityCommitment";
+import {
+  initializeNationalityDecisions, invalidateNationalityOpportunityCache, processNationalityCommitmentWindow,
+  updateAnnualNationalityPreferences
+} from "./nationalityCommitment";
 import { FIRST_WINDOW_ID, formatWindowLabel, getFollowingWindow } from "./calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "./calendar/windowCalendar";
 import { isInternationalTeamCompetitivelyEligible } from "./competitions/eligibility";
@@ -342,6 +345,11 @@ export function openNextWindow(world: World): WindowRecord {
   // squads are rebuilt once per season rather than every window.
   if (state.squadsSeason !== world.year) {
     refreshAllNationSquads(world);
+    invalidateNationalityOpportunityCache(world);
+    initializeNationalityDecisions(
+      world,
+      world.players.filter(player => player.secondaryNationality && !player.nationalityDecision)
+    );
     state.squadsSeason = world.year;
   }
   updateAnnualNationalityPreferences(world);
