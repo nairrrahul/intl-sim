@@ -535,7 +535,7 @@ function getProposal(snapshot: PlayerSnapshot, world: World): ProposedCommitment
 
   if (generationHighPerformer && player.age >= 22) {
     if (primary.currentFit !== secondary.currentFit) {
-      if (secondary.currentFit && primaryShare >= 0.8) return propose(primaryCode, "high-performer-deadline");
+      if (secondary.currentFit && primaryShare >= 0.75) return propose(primaryCode, "high-performer-deadline");
       return propose(primary.currentFit ? primaryCode : secondaryCode, "high-performer-deadline");
     }
     return propose(leaderCode, "high-performer-deadline");
