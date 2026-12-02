@@ -20,7 +20,7 @@ interface CompetitionDefinition {
   title: string;
   historyKey: HistoricalCompetition;
   editionInterval: number;
-  droughtExclusion?: string;
+  droughtExclusions?: readonly string[];
   editions: {
     year: number;
     windowId?: string;
@@ -168,7 +168,7 @@ function DroughtTable({ competition, currentYear }: { competition: CompetitionDe
   }
   const rows = Object.entries(lastAppearances)
     .map(([code, year]) => ({ code, year, drought: currentYear - year }))
-    .filter(row => row.code !== competition.droughtExclusion && row.drought > competition.editionInterval)
+    .filter(row => !competition.droughtExclusions?.includes(row.code) && row.drought > competition.editionInterval)
     .sort((a, b) => b.drought - a.drought || getNationName(a.code).localeCompare(getNationName(b.code)));
 
   return (
@@ -234,6 +234,7 @@ export default function TournamentAppearances() {
       title: "Copa América",
       historyKey: "COPA",
       editionInterval: 4,
+      droughtExclusions: ["JPN", "QAT"],
       editions: intl.copaAmerica.editions
     },
     {
@@ -255,7 +256,7 @@ export default function TournamentAppearances() {
       title: "Asian Cup",
       historyKey: "AFCCUP",
       editionInterval: 4,
-      droughtExclusion: "ISR",
+      droughtExclusions: ["ISR"],
       editions: intl.afcCup.editions
     },
     {
@@ -263,7 +264,7 @@ export default function TournamentAppearances() {
       title: "OFC Nations Cup",
       historyKey: "OFCCUP",
       editionInterval: 4,
-      droughtExclusion: "AUS",
+      droughtExclusions: ["AUS"],
       editions: intl.ofcCup.editions
     },
     {
