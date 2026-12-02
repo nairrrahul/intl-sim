@@ -5,6 +5,7 @@ import { getWorldRankings } from "../../../engine/queries";
 import { getConfederation, getNationCodeByName, getNationName } from "../../../engine/nations/nations";
 import { getNationMatches } from "../../../engine/international/nationViews";
 import { getPlayerName } from "../../../engine/players/display";
+import { getSeniorNationCode, isPlayerCommittedToNation } from "../../../engine/players/nationality";
 import type { Player } from "../../../engine/players/types";
 import {
   Empty,
@@ -220,15 +221,18 @@ export default function OverviewTab({ code }: Props) {
   const overallRank = overall.find(row => row.code === code)?.rank ?? 0;
 
   // All active players whose primary nationality is this nation.
-  const nationPlayers = game.world.players
+  const primaryNationalityPlayers = game.world.players
     .filter(
       player =>
         !player.isRetired &&
         player.primaryNationality === code
     );
 
-  // Best players: highest current overall, then potential.
-  const bestPlayers = [...nationPlayers]
+  const committedNationPlayers = game.world.players
+    .filter(player => !player.isRetired && isPlayerCommittedToNation(player, code));
+
+  // Best players are limited to players who have committed to, or are exclusive to, this nation.
+  const bestPlayers = [...committedNationPlayers]
     .sort(
       (a, b) =>
         b.overall - a.overall ||
@@ -237,8 +241,9 @@ export default function OverviewTab({ code }: Props) {
     .slice(0, 6);
 
   // Hot prospects: highest weighted overall/potential score.
-  const hotProspects = nationPlayers
-    .filter(player => player.age < 20)
+  const hotProspects = primaryNationalityPlayers
+    .filter(player => player.age < 20 &&
+      (!player.nationalityDecision?.commitment || getSeniorNationCode(player) === code))
     .sort(
       (a, b) =>
         (
@@ -354,7 +359,7 @@ export default function OverviewTab({ code }: Props) {
           {confederation}
         </div>
         <div className="mt-1 text-xs text-navy-300">
-          {nationPlayers.length} players in the game
+          {primaryNationalityPlayers.length} players in the game
         </div>
       </div>
 

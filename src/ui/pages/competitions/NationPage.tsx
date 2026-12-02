@@ -15,6 +15,7 @@ import {
 import { FlagIcon } from "../../components/FlagIcon";
 import OverviewTab from "./OverviewTab";
 import type { Player } from "../../../engine/players/types";
+import { isPlayerCommittedToNation } from "../../../engine/players/nationality";
 
 type Tab = "overview" | "squad" | "u20" | "players" | "ranking" | "matches" | "history";
 
@@ -24,7 +25,7 @@ const RANKING_HISTORY_YEARS = 10;
 function PlayersTab(props: { code: string }) {
   const game = useGame();
   const players = game.world.players
-    .filter(player => !player.isRetired && player.primaryNationality === props.code)
+    .filter(player => !player.isRetired && isPlayerCommittedToNation(player, props.code))
     .sort((a, b) => b.overall - a.overall || b.potential - a.potential)
     .slice(0, 25);
   return (

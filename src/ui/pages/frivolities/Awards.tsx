@@ -13,6 +13,7 @@ import {
 } from "../../components/common";
 
 import type { BallonDorRecord, YearlyAwardRecord } from "../../../engine/players/awards";
+import { getSeniorNationCode } from "../../../engine/players/nationality";
 
 function getPlayerName(player: {
   commonName: string | null;
@@ -157,7 +158,7 @@ export default function Awards() {
                       </td>
                       <td>
                         <NationTag
-                          code={player.primaryNationality}
+                          code={getSeniorNationCode(player)}
                           label="name"
                         />
                       </td>
@@ -206,7 +207,7 @@ export default function Awards() {
                       </td>
                       <td>
                         <NationTag
-                          code={player.primaryNationality}
+                          code={getSeniorNationCode(player)}
                           label="name"
                         />
                       </td>
@@ -254,7 +255,7 @@ export default function Awards() {
                       </td>
                       <td>
                         <NationTag
-                          code={player.primaryNationality}
+                          code={getSeniorNationCode(player)}
                           label="name"
                         />
                       </td>

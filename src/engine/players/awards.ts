@@ -1,5 +1,6 @@
 import type { World } from "../world/world";
 import type { Player, ProgressionEntry } from "./types";
+import { getSeniorNationCode } from "./nationality";
 
 export interface YearlyAwardRecord {
   year: number;
@@ -72,8 +73,8 @@ function finalizeYear(world: World, year: number): void {
     return [{
       player,
       season,
-      nationRating: world.international.nations[player.primaryNationality]?.overall ?? 0,
-      nationRank: ranks.get(player.primaryNationality) ?? Number.MAX_SAFE_INTEGER
+      nationRating: world.international.nations[getSeniorNationCode(player)]?.overall ?? 0,
+      nationRank: ranks.get(getSeniorNationCode(player)) ?? Number.MAX_SAFE_INTEGER
     }];
   });
 

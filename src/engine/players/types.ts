@@ -33,6 +33,56 @@ export interface ProgressionEntry {
   trophies: string[];
 }
 
+export type CommitmentRule =
+  | "legacy"
+  | "manual"
+  | "clear-path"
+  | "high-performer"
+  | "high-performer-deadline"
+  | "voluntary"
+  | "expedited"
+  | "age-24-eligibility"
+  | "age-24-fringe"
+  | "late-review"
+  | "age-27-fallback"
+  | "age-28-deadline"
+  | "age-28-roster-safety";
+
+export interface InternationalCommitment {
+  nationCode: string;
+  year: number | null;
+  age: number | null;
+  rule: CommitmentRule;
+}
+
+export interface PlayerRecentGame {
+  opponentNationCode: string;
+  minutesPlayed: number;
+  category: "senior" | "u20";
+  competitionKind: string;
+}
+
+/** Persistent state for a dual-national player's senior-team choice. */
+export interface NationalityDecision {
+  generationYear: number;
+  /** Zero-based index of the first international window after generation. */
+  generationWindowOrdinal: number;
+  generationOverall: number;
+  generationPotential: number;
+  initialPrimaryPreference: number;
+  primaryPreference: number;
+  initialOpportunityDelta: number;
+  persuasionNetLogOdds: number;
+  persuasionAttempts: Record<string, number>;
+  eligibilityObservations: Record<string, number>;
+  /** The nation that met the 78% preference threshold in each of the last 12 windows, or null. */
+  preferenceHistory: (string | null)[];
+  annualPreferenceLeader: string | null;
+  annualPreferenceLeaderYears: number;
+  primaryYouthCapsCounted: number;
+  commitment: InternationalCommitment | null;
+}
+
 export interface Player {
   id: string;
   firstName: string;
@@ -41,6 +91,14 @@ export interface Player {
   commonName: string | null;
   primaryNationality: string;
   secondaryNationality: string | null;
+  /** Null for single-nation players; new dual-national newgens begin undecided. */
+  nationalityDecision: NationalityDecision | null;
+  /** Lifetime senior appearances attributed to the nation represented. */
+  seniorCapsByNation: Record<string, number>;
+  /** Lifetime U20 appearances attributed to the nation represented. */
+  youthCapsByNation: Record<string, number>;
+  /** The five most recent senior or U20 matches in which the player appeared. */
+  recentGames: PlayerRecentGame[];
   age: number;
   overall: number;
   potential: number;
@@ -49,9 +107,9 @@ export interface Player {
   playerType: PlayerType | null;
   peakRange: PeakRange | null;
   progression: ProgressionEntry[];
-  /** Caps for the national team of the player's primary nationality. */
+  /** Total senior caps across every national team represented. */
   caps: number;
-  /** Appearances for the U20 team of the player's nation (these are not senior caps). */
+  /** Total U20 appearances across every youth national team represented. */
   u20Caps: number;
   isShortlisted: boolean;
   /** Season year at the end of which the player retires (null = not retiring). */

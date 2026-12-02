@@ -2,6 +2,7 @@ import { useGame, useGameStore } from "../../../store/gameStore";
 import { FORMATIONS, getFormationLayoutSlots, getFormationRequirements } from "../../../engine/players/formations";
 import { getPlayerName } from "../../../engine/players/display";
 import { SUBSTITUTE_COUNT, getU20Candidates, getViableFormations } from "../../../engine/international/squads";
+import { getSeniorNationCode } from "../../../engine/players/nationality";
 import type { Player } from "../../../engine/players/types";
 import { Empty, OvrBadge, Panel, PlayerLink, PosBadge } from "../../components/common";
 
@@ -56,7 +57,7 @@ export default function NationSquad(props: { code: string; team?: "senior" | "u2
   const playersById = new Map(game.world.players.map(player => [player.id, player]));
   const slots = squadState.startingXI.map(id => (id ? playersById.get(id) ?? null : null));
   const substitutes = squadState.substitutes.flatMap(id => playersById.get(id) ?? []);
-  const activePlayers = game.world.players.filter(player => !player.isRetired && player.primaryNationality === props.code);
+  const activePlayers = game.world.players.filter(player => !player.isRetired && getSeniorNationCode(player) === props.code);
   const viable = new Map(getViableFormations(team === "senior" ? activePlayers : getU20Candidates(activePlayers, nation))
     .map(option => [option.formation, option.overall]));
   const complete = slots.every(Boolean);

@@ -49,6 +49,21 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   goalInfo.goals = details.goals;
   goalInfo.substitutions = details.substitutions;
 
+  for (const side of ["home", "away"] as const) {
+    const opponentNationCode = match[side === "home" ? "away" : "home"];
+    for (const player of details.appearances[side]) {
+      const minutesPlayed = details.minutesPlayed[side][player.id] ?? 0;
+      if (minutesPlayed <= 0) continue;
+      player.recentGames.push({
+        opponentNationCode,
+        minutesPlayed,
+        category: youth ? "u20" : "senior",
+        competitionKind: match.kind
+      });
+      if (player.recentGames.length > 5) player.recentGames.shift();
+    }
+  }
+
   // Tournament matches also keep who played and who kept clean sheets, for the competition stats tab.
   if (isTrackedTournamentMatch(match)) {
     goalInfo.appearances = {
@@ -64,6 +79,8 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
     for (const side of ["home", "away"] as const) {
       for (const player of details.appearances[side]) {
         player.u20Caps += 1;
+        const nationCode = match[side];
+        player.youthCapsByNation[nationCode] = (player.youthCapsByNation[nationCode] ?? 0) + 1;
 
         const row = getSeasonRow(player.progression, world.year);
         if (row) row.u20Caps += 1;
@@ -76,6 +93,8 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   for (const side of ["home", "away"] as const) {
     for (const player of details.appearances[side]) {
       player.caps += 1;
+      const nationCode = match[side];
+      player.seniorCapsByNation[nationCode] = (player.seniorCapsByNation[nationCode] ?? 0) + 1;
       const row = season(player);
       if (row) row.caps += 1;
     }

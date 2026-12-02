@@ -375,6 +375,8 @@ export interface InternationalState {
   lastLeftOut: string | null;
   /** The season whose player ratings the nations' squads were last built from (squads only change at rollover). */
   squadsSeason?: number;
+  /** The season whose annual dual-national preference update was last applied. */
+  nationalityDecisionsUpdatedYear?: number;
   upsets: UpsetHistory;
 }
 

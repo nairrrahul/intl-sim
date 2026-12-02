@@ -4,14 +4,145 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useGame, useGameStore } from "../../../store/gameStore";
 import { getPlayer } from "../../../engine/game";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs, TrophyIcon } from "../../components/common";
-import type { Player, ProgressionEntry } from "../../../engine/players/types";
+import type { NationalityDecision, Player, ProgressionEntry } from "../../../engine/players/types";
+import { getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
+import { getCompetitionNameForKind } from "../../competitions";
 
 type Tab = "overview" | "progression" | "history";
 
 function sumOf(rows: ProgressionEntry[], key: "goals" | "assists" | "cleanSheets"): number {
   return rows.reduce((total, row) => total + row[key], 0);
+}
+
+function capBreakdown(
+  capsByNation: Record<string, number>,
+  total: number,
+  fallbackNation: string,
+  unit: "cap" | "youth cap"
+): ReactNode {
+  const entries = Object.entries(capsByNation)
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => Number(b === fallbackNation) - Number(a === fallbackNation) || a.localeCompare(b));
+  if (entries.length === 0) {
+    return <span>{total} {total === 1 ? unit : `${unit}s`} for <NationTag code={fallbackNation} label="name" muted /></span>;
+  }
+  return entries.map(([nationCode, count]) => (
+    <span key={nationCode}>
+      {count} {count === 1 ? unit : `${unit}s`} for <NationTag code={nationCode} label="name" muted />
+    </span>
+  ));
+}
+
+function RecentGames(props: { player: Player }) {
+  const { player } = props;
+  if (player.recentGames.length === 0) {
+    const hasLegacyCaps = player.caps > 0 || player.u20Caps > 0;
+    return (
+      <Panel title="Most Recent Games Played" className="md:col-span-2">
+        <Empty>
+          {hasLegacyCaps
+            ? "Recent game details are unavailable for this saved game."
+            : "No Senior or Youth Caps"}
+        </Empty>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel title="Most Recent Games Played" className="md:col-span-2">
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th>Against</th>
+            <th className="num">Minutes</th>
+            <th>Category</th>
+            <th>Competition</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...player.recentGames].reverse().map((game, index) => (
+            <tr key={`${game.competitionKind}-${game.opponentNationCode}-${index}`}>
+              <td><NationTag code={game.opponentNationCode} label="name" /></td>
+              <td className="num">{game.minutesPlayed}</td>
+              <td>{game.category === "u20" ? "U20" : "Senior"}</td>
+              <td>{getCompetitionNameForKind(game.competitionKind)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  );
+}
+
+function CommitmentMeter(props: { player: Player }) {
+  const { player } = props;
+  const decision: NationalityDecision | null = player.nationalityDecision;
+  const secondaryNationality = player.secondaryNationality;
+  const hasSecondaryNationality = !!secondaryNationality;
+  if (hasSecondaryNationality && !decision) return null;
+
+  const committedNation = decision?.commitment?.nationCode ?? (hasSecondaryNationality ? null : player.primaryNationality);
+  const rows = secondaryNationality && decision
+    ? [
+      { code: player.primaryNationality, preference: decision.primaryPreference },
+      { code: secondaryNationality, preference: 1 - decision.primaryPreference }
+    ]
+    : [{ code: player.primaryNationality, preference: 1 }];
+
+  return (
+    <Panel title="Commitment meter">
+      <div className="space-y-4 p-4">
+        {rows.map(({ code, preference }) => {
+          const percentage = Math.round(preference * 100);
+          const committed = committedNation === code;
+          const mutedAlternative = committedNation !== null && !committed;
+          const attempts = decision?.persuasionAttempts[code] ?? 0;
+          const fillStyle: CSSProperties = {
+            width: `${percentage}%`,
+            backgroundColor: committed ? "#22c55e" : mutedAlternative ? "#ef4444" : undefined,
+            backgroundImage: committed || mutedAlternative
+              ? undefined
+              : "linear-gradient(to right, #ef4444 0%, #facc15 52%, #22c55e 100%)",
+            backgroundSize: `${percentage > 0 ? 10000 / percentage : 100}% 100%`
+          };
+          return (
+            <div key={code} className={mutedAlternative ? "opacity-50 grayscale" : ""}>
+              <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm">
+                <NationTag code={code} label="name" />
+                <span className="ml-auto tabular-nums text-navy-200">{percentage}%</span>
+                {hasSecondaryNationality && (
+                  <span
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-navy-500 text-[11px] font-bold text-navy-200"
+                    data-tooltip={`${attempts} persuasion ${attempts === 1 ? "attempt" : "attempts"} from`}
+                    data-tooltip-flag={code}
+                    aria-label={`${attempts} persuasion ${attempts === 1 ? "attempt" : "attempts"} from ${code}`}
+                    tabIndex={0}
+                  >i</span>
+                )}
+                {committed && (
+                  <span className="font-bold text-green-400" role="img" aria-label="Committed">
+                    ✓
+                  </span>
+                )}
+              </div>
+              <div
+                className="h-3 overflow-hidden rounded-full bg-navy-700"
+                role="progressbar"
+                aria-label={`${code} commitment preference`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percentage}
+              >
+                <div className="h-full rounded-full transition-[width]" style={fillStyle} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
 }
 
 function ProgressionChart(props: { entries: ProgressionEntry[] }) {
@@ -143,7 +274,7 @@ export default function PlayerPage() {
           <div className="px-3"><Stat label="Age" value={player.age} /></div>
           <div className="px-3"><Stat label="Overall" value={player.overall} /></div>
           <div className="px-3"><Stat label="Potential" value={<span className="text-accent-purple-light">{player.potential}</span>} /></div>
-          <div className="px-3"><Stat label="Caps" value={player.caps} /></div>
+          <div className="px-3"><Stat label="Senior caps" value={player.caps} /></div>
         </div>
       </div>
 
@@ -168,15 +299,20 @@ export default function PlayerPage() {
                 ["Overall", player.overall],
                 ["Potential", player.potential],
                 ["International", (
-                  <span key="intl" className="flex flex-col items-end gap-0.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      {player.caps} {player.caps === 1 ? "cap" : "caps"} for <NationTag code={player.primaryNationality} label="name" muted />
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-navy-300">
-                      {player.u20Caps} {player.u20Caps === 1 ? "appearance" : "appearances"} for
-                      <NationTag code={player.primaryNationality} label="name" muted /> U20
-                    </span>
-                  </span>
+                  <div key="intl" className="space-y-2 text-right">
+                    <div className="space-y-0.5">
+                      <div className="text-xs text-navy-300">Senior Caps</div>
+                      <div className="flex flex-col items-end gap-0.5">
+                        {capBreakdown(player.seniorCapsByNation, player.caps, getSeniorNationCode(player), "cap")}
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="text-xs text-navy-300">Youth Caps</div>
+                      <div className="flex flex-col items-end gap-0.5">
+                        {capBreakdown(player.youthCapsByNation, player.u20Caps, getYouthNationCode(player), "youth cap")}
+                      </div>
+                    </div>
+                  </div>
                 )]
               ] as [string, ReactNode][]).map(([label, value]) => (
                 <div key={label} className="flex justify-between px-4 py-2">
@@ -186,6 +322,7 @@ export default function PlayerPage() {
               ))}
             </dl>
           </Panel>
+          <CommitmentMeter player={player} />
           <Panel title="Positions">
             <table className="tbl">
               <tbody>
@@ -208,6 +345,7 @@ export default function PlayerPage() {
               </tbody>
             </table>
           </Panel>
+          <RecentGames player={player} />
           {game.world.godMode && <PlayerRatingsEditor key={`${player.id}-${player.overall}-${player.potential}`} player={player} />}
         </div>
       )}
@@ -260,7 +398,7 @@ export default function PlayerPage() {
                 <tr>
                   <th>Season</th>
                   <th className="num">Age</th>
-                  <th className="num">Caps</th>
+                  <th className="num">Senior caps</th>
                   {isGoalkeeper
                     ? <th className="num">Clean sheets</th>
                     : <><th className="num">Goals</th><th className="num">Assists</th></>}

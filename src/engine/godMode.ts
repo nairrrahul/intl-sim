@@ -4,12 +4,14 @@ import {
   isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
 } from "./international/competitions/fixedHosts";
 import { getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
+import { initializeNationalityDecision } from "./international/nationalityCommitment";
 import type { InternationalMatch } from "./international/types";
 import { allocatePlayerId } from "./world/lifecycle";
 import { MAX_PLAYER_RATING, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
 import { POSITION_ORDER } from "./players/positions";
 import { generateNameForNationalities } from "./players/names/nameGenerator";
 import { getPlayerName } from "./players/display";
+import { getSeniorNationCode } from "./players/nationality";
 import { createSeasonRow, getSeasonRow } from "./players/progression";
 import { capSecondPositionOveralls } from "./players/secondPositions";
 import type { Player, Position } from "./players/types";
@@ -120,6 +122,10 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
     commonName: null,
     primaryNationality,
     secondaryNationality,
+    nationalityDecision: null,
+    seniorCapsByNation: {},
+    youthCapsByNation: {},
+    recentGames: [],
     age: input.age,
     overall: input.overall,
     potential: input.potential,
@@ -135,6 +141,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
     isRetired: false
   };
   world.players.push(player);
+  initializeNationalityDecision(world, player);
   refreshNationSquad(world, world.international.nations[primaryNationality]);
   return {
     ok: true,
@@ -149,7 +156,7 @@ export type SquadTeam = "senior" | "u20";
 /** Formations a nation's senior or U20 squad can currently field, best first. */
 export function getEligibleFormations(game: Game, code: string, team: SquadTeam = "senior") {
   const nation = game.world.international.nations[code];
-  const players = game.world.players.filter(player => !player.isRetired && player.primaryNationality === code);
+  const players = game.world.players.filter(player => !player.isRetired && getSeniorNationCode(player) === code);
   return getViableFormations(team === "senior" ? players : getU20Candidates(players, nation));
 }
 
@@ -204,7 +211,7 @@ export function setPlayerRatings(game: Game, playerId: string, overall: number, 
     season.overall = overall;
     season.potential = potential;
   }
-  const nation = game.world.international.nations[player.primaryNationality];
+  const nation = game.world.international.nations[getSeniorNationCode(player)];
   if (nation && !player.isRetired) refreshNationSquad(game.world, nation);
   return { ok: true, message: `Updated ${getPlayerName(player)}.` };
 }

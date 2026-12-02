@@ -1,4 +1,5 @@
 import { getMatchdaySquads, refreshAllNationSquads } from "./squads";
+import { processNationalityCommitmentWindow, updateAnnualNationalityPreferences } from "./nationalityCommitment";
 import { FIRST_WINDOW_ID, formatWindowLabel, getFollowingWindow } from "./calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "./calendar/windowCalendar";
 import { isInternationalTeamCompetitivelyEligible } from "./competitions/eligibility";
@@ -343,6 +344,8 @@ export function openNextWindow(world: World): WindowRecord {
     refreshAllNationSquads(world);
     state.squadsSeason = world.year;
   }
+  updateAnnualNationalityPreferences(world);
+  processNationalityCommitmentWindow(world, state.windows.length);
   const callUps = getMatchdaySquads(state.nations);
   const overalls = Object.fromEntries(Object.values(state.nations).map(nation => [nation.code, nation.overall]));
 

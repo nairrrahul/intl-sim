@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { FlagIcon } from "../FlagIcon";
 
 interface Tooltip {
   text: string;
+  flagCode: string | null;
   x: number;
   y: number;
 }
@@ -21,7 +23,12 @@ export function TooltipLayer() {
     const show = (event: MouseEvent) => {
       const target = (event.target as Element | null)?.closest?.("[data-tooltip]") as HTMLElement | null;
       const text = target?.dataset.tooltip;
-      setTooltip(text ? { text, x: event.clientX, y: event.clientY } : null);
+      setTooltip(text ? {
+        text,
+        flagCode: target.dataset.tooltipFlag ?? null,
+        x: event.clientX,
+        y: event.clientY
+      } : null);
     };
     const hide = () => setTooltip(null);
     document.addEventListener("mousemove", show);
@@ -39,10 +46,11 @@ export function TooltipLayer() {
   return (
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-[70] rounded-md border border-navy-500 bg-navy-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-xl"
+      className="pointer-events-none fixed z-[70] inline-flex items-center gap-1.5 rounded-md border border-navy-500 bg-navy-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-xl"
       style={{ left, top: tooltip.y + OFFSET_Y, maxWidth: MAX_WIDTH }}
     >
       {tooltip.text}
+      {tooltip.flagCode && <FlagIcon code={tooltip.flagCode} size={0.9} />}
     </div>
   );
 }

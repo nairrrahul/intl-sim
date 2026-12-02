@@ -16,6 +16,8 @@ import {
 } from "../international/competitions/fixedHosts";
 import { FIRST_WINDOW_ID } from "../international/calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "../international/calendar/windowCalendar";
+import { createLegacyPrimaryDecision } from "../international/nationalityCommitment";
+import { swapPrimaryAndSecondaryNationalities } from "../players/nationality";
 
 export const SAVE_FORMAT = "international-soccer-simulator-save";
 
@@ -27,8 +29,11 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  *     v2 saves hold flat matches and are converted when loaded (see legacyMatches.ts).
  * v4: save-backed custom international competition hosts.
  * v5: players have secondary-position ratings.
+ * v6: players store dual-national decisions and nation-attributed senior/youth cap totals.
+ * v7: committed secondary nationals become the player's primary nationality.
+ * v8: players store their five most recent senior or U20 match appearances.
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 8;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {
@@ -186,6 +191,28 @@ export function gameFromSave(file: SaveFile): Game {
   for (const player of world.players) {
     player.u20Caps ??= 0;
     player.secondPositions ??= [];
+    if (player.seniorCapsByNation === undefined) {
+      player.seniorCapsByNation = player.caps > 0 ? { [player.primaryNationality]: player.caps } : {};
+    }
+    if (player.youthCapsByNation === undefined) {
+      player.youthCapsByNation = player.u20Caps > 0 ? { [player.primaryNationality]: player.u20Caps } : {};
+    }
+    player.recentGames ??= [];
+    if (player.nationalityDecision === undefined) {
+      player.nationalityDecision = createLegacyPrimaryDecision(
+        player,
+        world.year,
+        world.international.windows.length
+      );
+    }
+  }
+  if (file.version < 7) {
+    for (const player of world.players) {
+      const commitment = player.nationalityDecision?.commitment;
+      if (commitment && commitment.nationCode === player.secondaryNationality) {
+        swapPrimaryAndSecondaryNationalities(player);
+      }
+    }
   }
   if (missingU20) refreshAllNationSquads(world);
   for (const player of world.players) {

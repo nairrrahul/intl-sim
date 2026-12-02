@@ -1,6 +1,7 @@
 import { FORMATIONS, canPlayPosition, getFormationRequirements } from "../players/formations";
 import { POSITION_GROUP } from "../players/positions";
 import { RATING_MIN } from "../players/config";
+import { getSeniorNationCode } from "../players/nationality";
 import type { Player, Position } from "../players/types";
 import type { World } from "../world/world";
 import type { NationTeam, SquadState } from "./types";
@@ -24,7 +25,7 @@ function getFillOrder(requirements: Position[]): number[] {
 }
 
 /** Players best-first. The sort is stable, so equal overalls keep their original order. */
-function rankByOverall(players: Player[]): Player[] {
+export function rankByOverall(players: Player[]): Player[] {
   return [...players].sort((a, b) => b.overall - a.overall);
 }
 
@@ -82,9 +83,8 @@ export interface FormationOption {
 }
 
 /** Every formation the squad can fill, best first. */
-export function getViableFormations(players: Player[]): FormationOption[] {
+export function getViableFormations(players: Player[], ranked = rankByOverall(players)): FormationOption[] {
   const options: FormationOption[] = [];
-  const ranked = rankByOverall(players);
   for (const formation of Object.keys(FORMATIONS)) {
     const xi = selectBestStartingXI(players, formation, ranked);
     if (xi) options.push({ formation, overall: averageOverall(xi) });
@@ -93,9 +93,13 @@ export function getViableFormations(players: Player[]): FormationOption[] {
 }
 
 /** Selects the bench by position-group quotas, then orders it by overall. */
-export function selectSubstitutes(players: Player[], startingXI: (Player | null)[]): Player[] {
+export function selectSubstitutes(
+  players: Player[],
+  startingXI: (Player | null)[],
+  ranked = rankByOverall(players)
+): Player[] {
   const starters = new Set(startingXI);
-  const remaining = players.filter(player => !starters.has(player)).sort((a, b) => b.overall - a.overall);
+  const remaining = ranked.filter(player => !starters.has(player));
   const quotas = { GK: 1, DEF: 2, MID: 2, FWD: 2 } as const;
   const selected: Player[] = [];
 
@@ -124,23 +128,57 @@ export interface NationSquad {
  * viable, otherwise the viable formation with the highest XI overall.
  */
 export function buildNationSquad(players: Player[], preferredFormation: string | null): NationSquad {
-  const viableFormations = getViableFormations(players);
+  const ranked = rankByOverall(players);
+  const viableFormations = getViableFormations(players, ranked);
   const chosen = preferredFormation && viableFormations.some(option => option.formation === preferredFormation)
     ? preferredFormation
     : viableFormations[0]?.formation ?? "4-4-2";
 
-  const startingXI: (Player | null)[] = selectBestStartingXI(players, chosen) ?? selectFallbackXI(players, chosen);
+  const startingXI: (Player | null)[] = selectBestStartingXI(players, chosen, ranked) ??
+    selectFallbackXI(players, chosen);
   return {
     formation: chosen,
     startingXI,
-    substitutes: selectSubstitutes(players, startingXI),
+    substitutes: selectSubstitutes(players, startingXI, ranked),
     overall: averageOverall(startingXI),
     viableFormations
   };
 }
 
+/** Whether a player makes a hypothetical call-up without constructing all formation options. */
+export function isPlayerSelectedInNationSquad(
+  players: Player[],
+  preferredFormation: string | null,
+  playerId: string,
+  ranked = rankByOverall(players)
+): boolean {
+  let startingXI: (Player | null)[] | null = preferredFormation
+    ? selectBestStartingXI(players, preferredFormation, ranked)
+    : null;
+
+  if (!startingXI) {
+    let bestStartingXI: Player[] | null = null;
+    let bestOverall = Number.NEGATIVE_INFINITY;
+    for (const formation of Object.keys(FORMATIONS)) {
+      if (formation === preferredFormation) continue;
+      const candidateXI = selectBestStartingXI(players, formation, ranked);
+      if (!candidateXI) continue;
+      const overall = averageOverall(candidateXI);
+      if (overall > bestOverall) {
+        bestStartingXI = candidateXI;
+        bestOverall = overall;
+      }
+    }
+    startingXI = bestStartingXI ?? selectFallbackXI(players, "4-4-2");
+  }
+
+  const selectedStartingXI = startingXI ?? selectFallbackXI(players, "4-4-2");
+  if (selectedStartingXI.some(player => player?.id === playerId)) return true;
+  return selectSubstitutes(players, selectedStartingXI, ranked).some(player => player.id === playerId);
+}
+
 function activePlayersOf(world: World, code: string): Player[] {
-  return world.players.filter(player => !player.isRetired && player.primaryNationality === code);
+  return world.players.filter(player => !player.isRetired && getSeniorNationCode(player) === code);
 }
 
 /** A squad that has not been formed. */
@@ -199,9 +237,10 @@ export function refreshAllNationSquads(world: World): void {
   const playersByNation = new Map<string, Player[]>();
   for (const player of world.players) {
     if (player.isRetired) continue;
-    const list = playersByNation.get(player.primaryNationality) ?? [];
+    const nationCode = getSeniorNationCode(player);
+    const list = playersByNation.get(nationCode) ?? [];
     list.push(player);
-    playersByNation.set(player.primaryNationality, list);
+    playersByNation.set(nationCode, list);
   }
   for (const nation of Object.values(world.international.nations)) {
     refreshNationSquad(world, nation, playersByNation.get(nation.code) ?? []);

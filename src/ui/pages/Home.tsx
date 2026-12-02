@@ -1,4 +1,5 @@
 import { getPlayerName } from "../../engine/players/display";
+import { getSeniorNationCode } from "../../engine/players/nationality";
 import { Link } from "react-router-dom";
 import { useGame } from "../../store/gameStore";
 import { getWindowProgress } from "../../engine/game";
@@ -88,7 +89,7 @@ export default function Home() {
                   <td className="w-10"><OvrBadge value={player.overall} /></td>
                   <td><PlayerLink id={player.id} name={getPlayerName(player)} /></td>
                   <td><PosBadge position={player.position} /></td>
-                  <td><NationLink code={player.primaryNationality} /></td>
+                  <td><NationLink code={getSeniorNationCode(player)} /></td>
                 </tr>
               ))}
             </tbody>

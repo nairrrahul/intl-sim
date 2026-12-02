@@ -15,6 +15,8 @@ export interface MatchDetails {
   substitutions: SubstitutionEvent[];
   /** Everyone who played: the starters plus every substitute who came on. */
   appearances: Record<MatchSide, Player[]>;
+  /** Minutes played by each appearing player, keyed by player ID. */
+  minutesPlayed: Record<MatchSide, Record<string, number>>;
   /** The goalkeeper credited with a clean sheet, per side. */
   cleanSheets: Record<MatchSide, Player | null>;
 }
@@ -285,12 +287,22 @@ export function generateMatchDetails(
     ...sides[side].plan.map(substitution => substitution.on),
     ...extraPlans[side].map(substitution => substitution.on)
   ];
+  const matchMinutes = extraTimeGoals > 0 ? EXTRA_TIME_MATCH_MINUTES : MATCH_MINUTES;
+  const minutesPlayedOf = (side: MatchSide): Record<string, number> => {
+    const minutes = new Map(sides[side].squad.starters.map(player => [player.id, matchMinutes]));
+    for (const substitution of [...sides[side].plan, ...extraPlans[side]]) {
+      minutes.set(substitution.off.id, substitution.minute);
+      minutes.set(substitution.on.id, matchMinutes - substitution.minute);
+    }
+    return Object.fromEntries(minutes);
+  };
   const goalkeeperOf = (side: MatchSide) => sides[side].squad.starters.find(player => player.position === "GK") ?? null;
 
   return {
     goals,
     substitutions,
     appearances: { home: appearancesOf("home"), away: appearancesOf("away") },
+    minutesPlayed: { home: minutesPlayedOf("home"), away: minutesPlayedOf("away") },
     cleanSheets: {
       home: awayGoals === 0 ? goalkeeperOf("home") : null,
       away: homeGoals === 0 ? goalkeeperOf("away") : null
