@@ -2,9 +2,10 @@ import { seasonDisplay } from "../config";
 import type { Game } from "../game";
 import { createConfedCupState } from "../international/competitions/confedCup";
 import { createU20WorldCupState } from "../international/competitions/u20WorldCup";
-import { createEmptySquadState, refreshAllNationSquads } from "../international/squads";
+import { createEmptySquadState, getMatchdaySquads, refreshAllNationSquads, refreshNationSquad } from "../international/squads";
 import { initializeSavedTournamentInsights } from "../international/editionInsights";
 import { getPlayersById } from "../players/lookup";
+import { getPlayerName } from "../players/display";
 import { migrateLegacyMatches } from "./legacyMatches";
 import { compareGraphs, deserializeGraph, serializeGraph } from "./graphSerializer";
 import type { World } from "../world/world";
@@ -14,10 +15,10 @@ import { createUpsetHistory } from "../international/upsets";
 import {
   createFixedCompetitionHosts, recordInternationalCompetitionHosts
 } from "../international/competitions/fixedHosts";
-import { FIRST_WINDOW_ID } from "../international/calendar/windows";
+import { FIRST_WINDOW_ID, getActiveWindow } from "../international/calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "../international/calendar/windowCalendar";
 import { createLegacyPrimaryDecision } from "../international/nationalityCommitment";
-import { swapPrimaryAndSecondaryNationalities } from "../players/nationality";
+import { getSeniorNationCode, swapPrimaryAndSecondaryNationalities } from "../players/nationality";
 
 export const SAVE_FORMAT = "international-soccer-simulator-save";
 
@@ -32,8 +33,10 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v6: players store dual-national decisions and nation-attributed senior/youth cap totals.
  * v7: committed secondary nationals become the player's primary nationality.
  * v8: players store their five most recent senior or U20 match appearances.
+ * v9: the world retains a history of changes of association.
+ * v10: senior caps permanently lock national-team eligibility.
  */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 10;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {
@@ -120,8 +123,46 @@ function validateWorld(root: unknown): World {
   return world;
 }
 
+function restoreSeniorCapCommitments(world: World): void {
+  const changedNations = new Set<string>();
+  for (const player of world.players) {
+    if (!player.secondaryNationality || player.caps === 0) continue;
+    // Cap entries are inserted when first earned. In an old save with caps for both teams,
+    // the first recorded nation keeps the player going forward.
+    const nationCode = Object.keys(player.seniorCapsByNation).find(code =>
+      player.seniorCapsByNation[code] > 0 && (code === player.primaryNationality || code === player.secondaryNationality)
+    );
+    if (!nationCode || player.nationalityDecision?.commitment?.nationCode === nationCode) continue;
+
+    const previousNation = getSeniorNationCode(player);
+    const decision = player.nationalityDecision ?? createLegacyPrimaryDecision(
+      player, world.year, world.international.windows.length
+    );
+    if (!decision) continue;
+    player.nationalityDecision = decision;
+    if (nationCode === player.secondaryNationality) swapPrimaryAndSecondaryNationalities(player);
+    decision.commitment = { nationCode, age: null, year: null, rule: "senior-cap" };
+    if (!player.isRetired && previousNation !== nationCode) {
+      changedNations.add(previousNation);
+      changedNations.add(nationCode);
+    }
+  }
+
+  const activeWindow = getActiveWindow(world.international.windows);
+  for (const code of changedNations) {
+    const nation = world.international.nations[code];
+    if (!nation) continue;
+    refreshNationSquad(world, nation);
+    if (!activeWindow) continue;
+    const callUp = getMatchdaySquads({ [code]: nation })[code];
+    if (callUp) activeWindow.callUps[code] = callUp;
+    else delete activeWindow.callUps[code];
+  }
+}
+
 export function gameFromSave(file: SaveFile): Game {
   const world = validateWorld(deserializeGraph(file.root, file.nodes));
+  world.associationChanges ??= [];
   if (file.version < 3) migrateLegacyMatches(world.international);
   world.international.fixedCompetitionHosts ??= createFixedCompetitionHosts();
   for (const edition of world.international.afcon.qualifyingEditions) {
@@ -205,6 +246,26 @@ export function gameFromSave(file: SaveFile): Game {
         world.international.windows.length
       );
     }
+    if (file.version < 9) {
+      const decision = player.nationalityDecision;
+      const commitment = decision?.commitment;
+      if (!decision || !commitment || commitment.year == null || commitment.age == null) continue;
+
+      // Before v7 the primary nationality was never swapped. Later saves preserve original
+      // nationality order in the persuasion records, even when the player fields are swapped.
+      const originalNation = file.version < 7 ? player.primaryNationality : Object.keys(decision.persuasionAttempts)[0];
+      if (!originalNation || originalNation === commitment.nationCode ||
+          (originalNation !== player.primaryNationality && originalNation !== player.secondaryNationality)) continue;
+      world.associationChanges.push({
+        playerId: player.id,
+        playerName: getPlayerName(player),
+        age: commitment.age,
+        overall: player.progression.find(season => season.year === commitment.year)?.overall ?? null,
+        originalNation,
+        newNation: commitment.nationCode,
+        year: commitment.year
+      });
+    }
   }
   if (file.version < 7) {
     for (const player of world.players) {
@@ -215,6 +276,7 @@ export function gameFromSave(file: SaveFile): Game {
     }
   }
   if (missingU20) refreshAllNationSquads(world);
+  if (file.version < 10) restoreSeniorCapCommitments(world);
   for (const player of world.players) {
     for (const season of player.progression) {
       season.caps ??= 0;

@@ -5,7 +5,7 @@ import {
 } from "./international/competitions/fixedHosts";
 import { getMatchdaySquads, getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
 import { commitPlayerToNation, initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
-import { getActiveWindow } from "./international/calendar/windows";
+import { getActiveWindow, getWindowCalendarYear } from "./international/calendar/windows";
 import type { InternationalMatch } from "./international/types";
 import { allocatePlayerId } from "./world/lifecycle";
 import { MAX_PLAYER_RATING, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
@@ -228,6 +228,7 @@ export function forcePlayerCommitment(game: Game, playerId: string, nationCode: 
   const { world } = game;
   const player = world.players.find(candidate => candidate.id === playerId);
   if (!player) return fail("Player not found.");
+  if (player.caps > 0) return fail("A senior cap permanently locks a player's nationality.");
   if (player.isRetired || !player.secondaryNationality || player.nationalityDecision?.commitment) {
     return fail("Only active, uncommitted dual-national players can be committed.");
   }
@@ -238,9 +239,10 @@ export function forcePlayerCommitment(game: Game, playerId: string, nationCode: 
 
   const previousNation = getSeniorNationCode(player);
   if (!player.nationalityDecision) initializeNationalityDecision(world, player);
-  commitPlayerToNation(world, player, nationCode, "manual");
+  const activeWindow = getActiveWindow(world.international.windows);
+  const calendarYear = activeWindow ? getWindowCalendarYear(activeWindow.year, activeWindow.windowId) : world.year;
+  commitPlayerToNation(world, player, nationCode, "manual", calendarYear);
   if (previousNation !== nationCode) {
-    const activeWindow = getActiveWindow(world.international.windows);
     for (const code of [previousNation, nationCode]) {
       const nation = world.international.nations[code];
       if (!nation) continue;

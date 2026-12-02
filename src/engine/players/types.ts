@@ -36,6 +36,7 @@ export interface ProgressionEntry {
 export type CommitmentRule =
   | "legacy"
   | "manual"
+  | "senior-cap"
   | "clear-path"
   | "high-performer"
   | "high-performer-deadline"

@@ -1,5 +1,5 @@
 import { completeWindow } from "./windowCompletion";
-import { getActiveWindow } from "./calendar/windows";
+import { getActiveWindow, getWindowCalendarYear } from "./calendar/windows";
 import { getWindowMatchdayCount } from "./lanes";
 import { freezeCompletedEditions, isTrackedTournamentMatch } from "./editionInsights";
 import { generateMatchDetails } from "./matchEvents";
@@ -9,6 +9,7 @@ import { onRoundPlayed } from "./roundProgression";
 import { STARTING_XI_SIZE } from "./squads";
 import type { TrophyTeam } from "./roundProgression";
 import { getPlayersById } from "../players/lookup";
+import { getSeniorNationCode } from "../players/nationality";
 import { getSeasonRow } from "../players/progression";
 import type { World } from "../world/world";
 import type { Player } from "../players/types";
@@ -16,12 +17,17 @@ import type { InternationalMatch, ScheduledRound, WindowRecord } from "./types";
 import { createLiveRanking } from "./rankings";
 import type { LiveRanking } from "./rankings";
 import { updateTournamentUpsetHistory, updateUpsetHistory } from "./upsets";
+import { commitPlayerToNation, initializeNationalityDecision } from "./nationalityCommitment";
 
 type PlayersById = Map<string, Player>;
 
 /** A nation's matchday squad for a window: the starting XI first, then the substitutes. */
 function getMatchSquad(window: WindowRecord, code: string, playersById: PlayersById): MatchSquad {
-  const players = (window.callUps[code] ?? []).flatMap(id => playersById.get(id) ?? []);
+  const players: Player[] = [];
+  for (const id of window.callUps[code] ?? []) {
+    const player = playersById.get(id);
+    if (player && getSeniorNationCode(player) === code) players.push(player);
+  }
   return { starters: players.slice(0, STARTING_XI_SIZE), bench: players.slice(STARTING_XI_SIZE) };
 }
 
@@ -94,9 +100,13 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
 
   const season = (player: Player) => getSeasonRow(player.progression, world.year);
   for (const side of ["home", "away"] as const) {
+    const nationCode = match[side];
     for (const player of details.appearances[side]) {
+      if (player.secondaryNationality && !player.nationalityDecision?.commitment) {
+        if (!player.nationalityDecision) initializeNationalityDecision(world, player);
+        commitPlayerToNation(world, player, nationCode, "senior-cap", getWindowCalendarYear(window.year, window.windowId));
+      }
       player.caps += 1;
-      const nationCode = match[side];
       player.seniorCapsByNation[nationCode] = (player.seniorCapsByNation[nationCode] ?? 0) + 1;
       const row = season(player);
       if (row) row.caps += 1;

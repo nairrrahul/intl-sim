@@ -2,6 +2,16 @@ import type { InternationalState } from "../international/types";
 import type { Player } from "../players/types";
 import type { YearlyAwards } from "../players/awards";
 
+export interface AssociationChange {
+  playerId: string;
+  playerName: string;
+  age: number;
+  overall: number | null;
+  originalNation: string;
+  newNation: string;
+  year: number;
+}
+
 /** The whole simulated world: the current season year, national teams and competitions, and the player pool. */
 export interface World {
   /** Start year of the current season (2026 = the 2026-27 season). */
@@ -13,4 +23,6 @@ export interface World {
   /** God Mode: unlocks editing (youth ratings, players, formations) and rigging matches. */
   godMode: boolean;
   yearlyAwards: YearlyAwards;
+  /** Switches are retained even if the retired player is later pruned. */
+  associationChanges: AssociationChange[];
 }

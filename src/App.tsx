@@ -30,6 +30,7 @@ import U20WorldCupQualifiersPage from "./ui/pages/competitions/U20WorldCupQualif
 import Upsets from "./ui/pages/frivolities/Upsets";
 import Awards from "./ui/pages/frivolities/Awards";
 import Debuts from "./ui/pages/frivolities/Debuts";
+import ChangeOfAssociation from "./ui/pages/frivolities/ChangeOfAssociation";
 
 const WORLD_CUP_QUALIFYING_CONFEDERATIONS = ["UEFA", "CONCACAF", "CONMEBOL", "OFC", "AFC", "CAF"] as const;
 
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="/upsets" element={<Upsets />} />
         <Route path="/awards" element={<Awards />} />
         <Route path="/debuts" element={<Debuts />} />
+        <Route path="/change-of-association" element={<ChangeOfAssociation />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

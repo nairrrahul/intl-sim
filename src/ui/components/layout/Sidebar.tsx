@@ -96,6 +96,9 @@ export function Sidebar() {
           <NavLink to="/debuts" className={navClass}>
             Debuts
           </NavLink>
+          <NavLink to="/change-of-association" className={navClass}>
+            Change of Association
+          </NavLink>
         </CollapsibleNavGroup>
 
         {game.world.godMode && (

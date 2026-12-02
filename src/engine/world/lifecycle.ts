@@ -28,6 +28,7 @@ export function createWorld(): World {
     nextPlayerSeq: nextSequenceAfter(players),
     godMode: false,
     yearlyAwards: createYearlyAwards(),
+    associationChanges: [],
   };
   schedulePlayerRetirements(world);
   openNextWindow(world);

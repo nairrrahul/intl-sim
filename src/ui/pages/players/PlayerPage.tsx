@@ -126,7 +126,7 @@ function CommitmentMeter({ player, godMode }: { player: Player; godMode: boolean
   const decision: NationalityDecision | null = player.nationalityDecision;
   const secondaryNationality = player.secondaryNationality;
   const hasSecondaryNationality = !!secondaryNationality;
-  const forceControls = godMode && !player.isRetired && secondaryNationality && !decision?.commitment
+  const forceControls = godMode && !player.isRetired && player.caps === 0 && secondaryNationality && !decision?.commitment
     ? <ForceCommitment key={player.id} player={player} secondaryNationality={secondaryNationality} />
     : null;
   if (hasSecondaryNationality && !decision) {

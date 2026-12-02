@@ -2,6 +2,7 @@ import {
   getCountedPrimaryYouthCaps, getNationCaps, getSeniorNationCode, swapPrimaryAndSecondaryNationalities
 } from "../players/nationality";
 import type { CommitmentRule, NationalityDecision, Player } from "../players/types";
+import { getPlayerName } from "../players/display";
 import type { World } from "../world/world";
 import {
   getViableFormations, isPlayerSelectedInNationSquad, rankByOverall, refreshNationSquad, selectBestStartingXI,
@@ -630,10 +631,24 @@ function hasSafePrimaryRoster(
     quotaCounts.MID >= 2 && quotaCounts.FWD >= 2;
 }
 
-export function commitPlayerToNation(world: World, player: Player, nationCode: string, rule: CommitmentRule): void {
+export function commitPlayerToNation(
+  world: World, player: Player, nationCode: string, rule: CommitmentRule, calendarYear: number
+): void {
   const decision = player.nationalityDecision;
   if (!decision || decision.commitment) throw new Error(`Player ${player.id} has no open nationality decision.`);
+  if (player.caps > 0 && (player.seniorCapsByNation[nationCode] ?? 0) !== player.caps) {
+    throw new Error(`Player ${player.id} already has senior caps for another nation.`);
+  }
   if (nationCode === player.secondaryNationality) {
+    world.associationChanges.push({
+      playerId: player.id,
+      playerName: getPlayerName(player),
+      age: player.age,
+      overall: player.overall,
+      originalNation: player.primaryNationality,
+      newNation: nationCode,
+      year: calendarYear
+    });
     swapPrimaryAndSecondaryNationalities(player);
   }
   decision.commitment = {
@@ -645,11 +660,11 @@ export function commitPlayerToNation(world: World, player: Player, nationCode: s
 }
 
 /** Runs persuasion and decisions once per window from a frozen player/squad snapshot. */
-export function processNationalityCommitmentWindow(world: World, windowOrdinal: number): number {
+export function processNationalityCommitmentWindow(world: World, windowOrdinal: number, calendarYear: number): number {
   const pools = buildActiveNationPools(world);
   const snapshots = world.players.flatMap(player => {
     const decision = player.nationalityDecision;
-    if (!decision || decision.commitment || !player.secondaryNationality || player.isRetired) return [];
+    if (!decision || decision.commitment || !player.secondaryNationality || player.isRetired || player.caps > 0) return [];
     const opportunities = getOpportunityDelta(world, pools, player);
     return [{
       player,
@@ -746,7 +761,7 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
   const changedNations = new Set<string>();
   for (const proposal of accepted) {
     const previousNation = getSeniorNationCode(proposal.player);
-    commitPlayerToNation(world, proposal.player, proposal.nationCode, proposal.rule);
+    commitPlayerToNation(world, proposal.player, proposal.nationCode, proposal.rule, calendarYear);
     const nextNation = getSeniorNationCode(proposal.player);
     if (previousNation === nextNation) continue;
     changedNations.add(previousNation);
