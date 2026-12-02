@@ -1,10 +1,10 @@
-import { useGame, useGameStore } from "../../../store/gameStore";
-import { FORMATIONS, getFormationLayoutSlots, getFormationRequirements } from "../../../engine/players/formations";
-import { getPlayerName } from "../../../engine/players/display";
-import { SUBSTITUTE_COUNT, getU20Candidates, getViableFormations } from "../../../engine/international/squads";
-import { getSeniorNationCode } from "../../../engine/players/nationality";
-import type { Player } from "../../../engine/players/types";
-import { Empty, OvrBadge, Panel, PlayerLink, PosBadge } from "../../components/common";
+import { useGame, useGameStore } from "../../../../store/gameStore";
+import { FORMATIONS, getFormationLayoutSlots, getFormationRequirements } from "../../../../engine/players/formations";
+import { getPlayerName } from "../../../../engine/players/display";
+import { SUBSTITUTE_COUNT, getU20Candidates, getViableFormations } from "../../../../engine/international/squads";
+import { getSeniorNationCode } from "../../../../engine/players/nationality";
+import type { Player } from "../../../../engine/players/types";
+import { Empty, OvrBadge, Panel, PlayerLink, PosBadge } from "../../../components/common";
 
 const shortName = (player: Player): string => player.commonName || player.lastName;
 

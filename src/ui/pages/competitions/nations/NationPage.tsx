@@ -1,21 +1,21 @@
-import { signed } from "../../format";
+import { signed } from "../../../format";
 import NationSquad from "./NationSquad";
 import { NationMatches } from "./NationMatches";
 import NationU20Team from "./NationU20Team";
-import { getPlayerName } from "../../../engine/players/display";
+import { getPlayerName } from "../../../../engine/players/display";
 import { useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
-import { useGame } from "../../../store/gameStore";
-import { getConfederation, getNationName } from "../../../engine/nations/nations";
-import { getNationTrophies } from "../../../engine/international/trophies";
-import { getNationRankingHistory } from "../../../engine/international/rankings";
-import { seasonDisplay } from "../../../engine/config";
+import { useGame } from "../../../../store/gameStore";
+import { getConfederation, getNationName } from "../../../../engine/nations/nations";
+import { getNationTrophies } from "../../../../engine/international/trophies";
+import { getNationRankingHistory } from "../../../../engine/international/rankings";
+import { seasonDisplay } from "../../../../engine/config";
 import {
-  Empty, OvrBadge, PageHeader, Panel, PlayerLink, PosBadge, ShortlistButton, Stat, Tabs, RetiringMark } from "../../components/common";
-import { FlagIcon } from "../../components/FlagIcon";
+  Empty, OvrBadge, PageHeader, Panel, PlayerLink, PosBadge, ShortlistButton, Stat, Tabs, RetiringMark } from "../../../components/common";
+import { FlagIcon } from "../../../components/FlagIcon";
 import OverviewTab from "./OverviewTab";
-import type { Player } from "../../../engine/players/types";
-import { isPlayerCommittedToNation } from "../../../engine/players/nationality";
+import type { Player } from "../../../../engine/players/types";
+import { isPlayerCommittedToNation } from "../../../../engine/players/nationality";
 
 type Tab = "overview" | "squad" | "u20" | "players" | "ranking" | "matches" | "history";
 

@@ -1,6 +1,6 @@
 
 import { useMemo } from "react";
-import jerseyColorsRaw from "../../../engine/nations/data/jersey_colors.json";
+import jerseyColorsRaw from "../../../../engine/nations/data/jersey_colors.json";
 
 type JerseyConfig = {
   primary: string;
@@ -18,7 +18,7 @@ type NationJerseyConfig = {
 const jerseyColors = jerseyColorsRaw as Record<string, NationJerseyConfig>;
 
 const jerseyPatterns = import.meta.glob(
-  "../../../images/jersey_patterns/*.svg",
+  "../../../../images/jersey_patterns/*.svg",
   {
     eager: true,
     query: "?raw",
@@ -27,7 +27,7 @@ const jerseyPatterns = import.meta.glob(
 ) as Record<string, string>;
 
 function getJerseySvg(config: JerseyConfig): string | null {
-  const path = `../../../images/jersey_patterns/${config.style}.svg`;
+  const path = `../../../../images/jersey_patterns/${config.style}.svg`;
   const source = jerseyPatterns[path];
 
   if (!source) return null;

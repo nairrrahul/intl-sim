@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NationMatches } from "./NationMatches";
 import NationSquad from "./NationSquad";
-import { Tabs } from "../../components/common";
+import { Tabs } from "../../../components/common";
 
 type U20Tab = "squad" | "schedule";
 

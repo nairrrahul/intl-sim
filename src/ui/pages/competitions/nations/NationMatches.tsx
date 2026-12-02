@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useGame } from "../../../store/gameStore";
-import { seasonDisplay } from "../../../engine/config";
-import { getNationMatches } from "../../../engine/international/nationViews";
-import { getFinals, getPlayoff } from "../../../engine/international/matchInfo";
-import { getCompetitionNameForKind } from "../../competitions";
-import { Empty, NationLink, Panel, SeasonSelect } from "../../components/common";
-import { useMatchInteractions } from "../../components/matchInteractions";
-import { signed } from "../../format";
+import { useGame } from "../../../../store/gameStore";
+import { seasonDisplay } from "../../../../engine/config";
+import { getNationMatches } from "../../../../engine/international/nationViews";
+import { getFinals, getPlayoff } from "../../../../engine/international/matchInfo";
+import { getCompetitionNameForKind } from "../../../competitions";
+import { Empty, NationLink, Panel, SeasonSelect } from "../../../components/common";
+import { useMatchInteractions } from "../../../components/matchInteractions";
+import { signed } from "../../../format";
 
 /** A nation's matches and scheduled fixtures by season, for its senior team or its U20 team. */
 export function NationMatches(props: { code: string; team?: "senior" | "u20" }) {

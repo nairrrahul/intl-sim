@@ -10,7 +10,7 @@ import AddPlayer from "./ui/pages/godmode/AddPlayer";
 import RigTournamentHosts from "./ui/pages/godmode/RigTournamentHosts";
 import Windows from "./ui/pages/competitions/Windows";
 import Rankings from "./ui/pages/competitions/Rankings";
-import NationPage from "./ui/pages/competitions/NationPage";
+import NationPage from "./ui/pages/competitions/nations/NationPage";
 import NationsLeaguePage from "./ui/pages/competitions/NationsLeaguePage";
 import GoldCupPage from "./ui/pages/competitions/GoldCupPage";
 import GoldCupPlayoffPage from "./ui/pages/competitions/GoldCupPlayoffPage";

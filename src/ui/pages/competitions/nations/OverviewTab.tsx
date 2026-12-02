@@ -1,12 +1,12 @@
 
 import { useMemo } from "react";
-import { useGame } from "../../../store/gameStore";
-import { getWorldRankings } from "../../../engine/queries";
-import { getConfederation, getNationCodeByName, getNationName } from "../../../engine/nations/nations";
-import { getNationMatches } from "../../../engine/international/nationViews";
-import { getPlayerName } from "../../../engine/players/display";
-import { getSeniorNationCode, isPlayerCommittedToNation } from "../../../engine/players/nationality";
-import type { Player } from "../../../engine/players/types";
+import { useGame } from "../../../../store/gameStore";
+import { getWorldRankings } from "../../../../engine/queries";
+import { getConfederation, getNationCodeByName, getNationName } from "../../../../engine/nations/nations";
+import { getNationMatches } from "../../../../engine/international/nationViews";
+import { getPlayerName } from "../../../../engine/players/display";
+import { getSeniorNationCode, isPlayerCommittedToNation } from "../../../../engine/players/nationality";
+import type { Player } from "../../../../engine/players/types";
 import {
   Empty,
   NationLink,
@@ -16,15 +16,15 @@ import {
   PosBadge,
   RetiringMark,
   Stat
-} from "../../components/common";
-import { FlagIcon } from "../../components/FlagIcon";
-import { YouthRatingInput } from "../../components/YouthRatingInput";
+} from "../../../components/common";
+import { FlagIcon } from "../../../components/FlagIcon";
+import { YouthRatingInput } from "../../../components/YouthRatingInput";
 import {
   getCompetitionNameForKind,
   getFullCompetitionName
-} from "../../competitions";
+} from "../../../competitions";
 import NationKits from "./NationKits";
-import { getFormationRequirements } from "../../../engine/players/formations";
+import { getFormationRequirements } from "../../../../engine/players/formations";
 
 type Props = {
   code: string;
