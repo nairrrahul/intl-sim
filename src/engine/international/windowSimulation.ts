@@ -58,6 +58,7 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
       if (minutesPlayed <= 0) continue;
       player.recentGames.push({
         opponentNationCode,
+        windowLabel: window.label,
         minutesPlayed,
         category: youth ? "u20" : "senior",
         competitionKind: match.kind

@@ -5,7 +5,7 @@ import {
 } from "../engine/game";
 import type { ActionResult, Game } from "../engine/game";
 import {
-  addPlayer, clearRiggedMatch, resetNationFormation, rigMatch, setGodMode, setNationFormation, setNationYouthRating,
+  addPlayer, clearRiggedMatch, forcePlayerCommitment, resetNationFormation, rigMatch, setGodMode, setNationFormation, setNationYouthRating,
   setPlayerRatings, setCompetitionHosts
 } from "../engine/godMode";
 import type { AddPlayerInput, SquadTeam } from "../engine/godMode";
@@ -56,6 +56,7 @@ interface GameStore {
   godSetFormation: (code: string, formation: string, team: SquadTeam) => ActionResult;
   godResetFormation: (code: string, team: SquadTeam) => ActionResult;
   godSetPlayerRatings: (playerId: string, overall: number, potential: number) => ActionResult;
+  godForcePlayerCommitment: (playerId: string, nationCode: string) => ActionResult;
   /** Forces the result of an unplayed match. */
   godRigMatch: (match: InternationalMatch, homeGoals: number, awayGoals: number) => ActionResult;
   godClearRig: (match: InternationalMatch) => ActionResult;
@@ -140,6 +141,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     godSetFormation: (code, formation, team) => act(game => setNationFormation(game, code, formation, team), true),
     godResetFormation: (code, team) => act(game => resetNationFormation(game, code, team), true),
     godSetPlayerRatings: (playerId, overall, potential) => act(game => setPlayerRatings(game, playerId, overall, potential)),
+    godForcePlayerCommitment: (playerId, nationCode) => act(game => forcePlayerCommitment(game, playerId, nationCode)),
     godRigMatch: (match, homeGoals, awayGoals) => act(game => rigMatch(game, match, homeGoals, awayGoals), true),
     godClearRig: match => act(game => clearRiggedMatch(game, match), true),
     godSetCompetitionHosts: (competition, year, hosts, mode) =>

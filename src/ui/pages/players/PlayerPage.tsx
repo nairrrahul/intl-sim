@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useGame, useGameStore } from "../../../store/gameStore";
 import { getPlayer } from "../../../engine/game";
+import { getNationName } from "../../../engine/nations/nations";
 import type { CSSProperties, ReactNode } from "react";
-import { Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs, TrophyIcon } from "../../components/common";
+import { ConfirmDialog, Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs, TrophyIcon } from "../../components/common";
 import type { NationalityDecision, Player, Position, ProgressionEntry } from "../../../engine/players/types";
 import { getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
 import { getCompetitionNameForKind } from "../../competitions";
@@ -53,14 +54,16 @@ function RecentGames({ player }: { player: Player }) {
       <div className="overflow-x-auto">
         <table className="player-recent-games w-full text-sm">
           <colgroup>
-            <col className="w-[43%]" />
+            <col className="w-[30%]" />
+            <col className="w-[18%]" />
+            <col className="w-[12%]" />
             <col className="w-[15%]" />
-            <col className="w-[17%]" />
             <col className="w-1/4" />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">Against</th>
+              <th scope="col">Window</th>
               <th scope="col" className="num">Minutes</th>
               <th scope="col">Category</th>
               <th scope="col">Competition</th>
@@ -69,13 +72,14 @@ function RecentGames({ player }: { player: Player }) {
           <tbody>
             {player.recentGames.length === 0 ? (
               <tr>
-                <td colSpan={4} className="text-navy-300">
+                <td colSpan={5} className="text-navy-300">
                   {hasLegacyCaps ? "Recent game details are unavailable for this saved game." : "No games played yet."}
                 </td>
               </tr>
             ) : [...player.recentGames].reverse().map((game, index) => (
               <tr key={`${game.competitionKind}-${game.opponentNationCode}-${index}`}>
                 <td><NationTag code={game.opponentNationCode} label="name" /></td>
+                <td className="whitespace-nowrap">{game.windowLabel ?? "—"}</td>
                 <td className="num">{game.minutesPlayed}</td>
                 <td>{game.category === "u20" ? "U20" : "Senior"}</td>
                 <td>{getCompetitionNameForKind(game.competitionKind)}</td>
@@ -88,13 +92,50 @@ function RecentGames({ player }: { player: Player }) {
   );
 }
 
-function CommitmentMeter(props: { player: Player }) {
-  const { player } = props;
+function ForceCommitment({ player, secondaryNationality }: { player: Player; secondaryNationality: string }) {
+  const forceCommitment = useGameStore(s => s.godForcePlayerCommitment);
+  const [pendingNation, setPendingNation] = useState<string | null>(null);
+
+  return (
+    <div className="mt-4 border-t border-navy-700 pt-3">
+      <p className="mb-2 text-sm text-navy-200">Force commitment</p>
+      <div className="flex flex-wrap gap-2">
+        {[player.primaryNationality, secondaryNationality].map(code => (
+          <button key={code} type="button" className="btn-ghost btn-sm" onClick={() => setPendingNation(code)}>
+            Commit to {getNationName(code)}
+          </button>
+        ))}
+      </div>
+      {pendingNation && (
+        <ConfirmDialog
+          title="Force commitment"
+          message={`Permanently commit ${getPlayerName(player)} to ${getNationName(pendingNation)}? This cannot be undone.`}
+          confirmLabel="Commit player"
+          onCancel={() => setPendingNation(null)}
+          onConfirm={() => {
+            setPendingNation(null);
+            forceCommitment(player.id, pendingNation);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CommitmentMeter({ player, godMode }: { player: Player; godMode: boolean }) {
   const decision: NationalityDecision | null = player.nationalityDecision;
   const secondaryNationality = player.secondaryNationality;
   const hasSecondaryNationality = !!secondaryNationality;
+  const forceControls = godMode && !player.isRetired && secondaryNationality && !decision?.commitment
+    ? <ForceCommitment key={player.id} player={player} secondaryNationality={secondaryNationality} />
+    : null;
   if (hasSecondaryNationality && !decision) {
-    return <OverviewCard title="Commitment"><p className="text-sm text-navy-300">Commitment information is unavailable.</p></OverviewCard>;
+    return (
+      <OverviewCard title="Commitment">
+        <p className="text-sm text-navy-300">Commitment information is unavailable.</p>
+        {forceControls}
+      </OverviewCard>
+    );
   }
 
   const committedNation = decision?.commitment?.nationCode ?? (hasSecondaryNationality ? null : player.primaryNationality);
@@ -155,16 +196,12 @@ function CommitmentMeter(props: { player: Player }) {
           );
         })}
       </div>
+      {forceControls}
     </OverviewCard>
   );
 }
 
-function PlayerDetails({ player }: { player: Player }) {
-  const metrics = [
-    { label: "Age", value: player.age },
-    { label: "Overall", value: player.overall },
-    { label: "Potential", value: player.potential }
-  ];
+function PlayerDetails({ player, godMode }: { player: Player; godMode: boolean }) {
   const details = [
     { label: "Primary nationality", value: <NationTag code={player.primaryNationality} label="name" /> },
     { label: "Secondary nationality", value: player.secondaryNationality
@@ -176,14 +213,7 @@ function PlayerDetails({ player }: { player: Player }) {
 
   return (
     <OverviewCard title="Details">
-      <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2 sm:gap-x-10">
-        {metrics.map(({ label, value }) => (
-          <div key={label} className="flex flex-col-reverse gap-1">
-            <dt className="text-sm text-navy-200">{label}</dt>
-            <dd className={`text-3xl font-semibold leading-none tabular-nums sm:text-4xl ${label === "Potential" ? "text-accent-purple-light" : ""}`}>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <PlayerMetrics key={`${player.id}-${player.overall}-${player.potential}`} player={player} editable={godMode} />
       <dl className="divide-y divide-navy-700 border-t border-navy-700 text-sm">
         {details.map(({ label, value }) => (
           <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
@@ -297,36 +327,55 @@ function ProgressionChart(props: { entries: ProgressionEntry[] }) {
   );
 }
 
-/** God Mode: set a player's current overall and potential (growth continues from the new values). */
-function PlayerRatingsEditor(props: { player: Player }) {
+function PlayerMetrics({ player, editable }: { player: Player; editable: boolean }) {
   const setRatings = useGameStore(s => s.godSetPlayerRatings);
-  const [overall, setOverall] = useState(String(props.player.overall));
-  const [potential, setPotential] = useState(String(props.player.potential));
+  const [overall, setOverall] = useState(String(player.overall));
+  const [potential, setPotential] = useState(String(player.potential));
   const [error, setError] = useState<string | null>(null);
-
-  const save = () => {
-    const result = setRatings(props.player.id, Number(overall), Number(potential));
-    setError(result.ok ? null : result.error ?? "Unable to update the player.");
-  };
-  const digits = (value: string) => value.replace(/\D/g, "");
+  const changed = overall !== String(player.overall) || potential !== String(player.potential);
+  const metrics = [
+    { label: "Age", value: player.age },
+    { label: "Overall", value: player.overall, draft: overall, setDraft: setOverall },
+    { label: "Potential", value: player.potential, draft: potential, setDraft: setPotential }
+  ];
+  const fields = (
+    <dl className="flex flex-wrap items-end gap-x-6 gap-y-2 sm:gap-x-10">
+      {metrics.map(({ label, value, draft, setDraft }) => (
+        <div key={label} className="flex flex-col-reverse gap-1">
+          <dt className="text-sm text-navy-200">{label}</dt>
+          <dd className={`text-3xl font-semibold leading-none tabular-nums sm:text-4xl ${label === "Potential" ? "text-accent-purple-light" : ""}`}>
+            {editable && setDraft ? (
+              <input
+                className="input h-12 w-20 px-1 py-0 text-center text-inherit [font-size:inherit] focus:border-accent-purple"
+                aria-label={label}
+                inputMode="numeric"
+                value={draft}
+                onChange={event => {
+                  setDraft(event.target.value.replace(/\D/g, ""));
+                  setError(null);
+                }}
+              />
+            ) : value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (!editable) return <div className="mb-4">{fields}</div>;
 
   return (
-    <Panel title="Edit ratings (God Mode)">
-      <div className="p-4 space-y-3 text-sm">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-navy-200">
-            Overall
-            <input className="input mt-1 w-full" inputMode="numeric" value={overall} onChange={event => setOverall(digits(event.target.value))} />
-          </label>
-          <label className="text-navy-200">
-            Potential
-            <input className="input mt-1 w-full" inputMode="numeric" value={potential} onChange={event => setPotential(digits(event.target.value))} />
-          </label>
-        </div>
-        {error && <p role="alert" className="text-accent-yellow">{error}</p>}
-        <button className="btn-yellow" disabled={overall === "" || potential === ""} onClick={save}>Save ratings</button>
+    <form className="mb-4" onSubmit={event => {
+      event.preventDefault();
+      if (!changed || !overall || !potential) return;
+      const result = setRatings(player.id, Number(overall), Number(potential));
+      setError(result.ok ? null : result.error ?? "Unable to update the player.");
+    }}>
+      <div className="flex flex-wrap items-center gap-3">
+        {fields}
+        <button type="submit" className="btn-yellow btn-sm" disabled={!changed || !overall || !potential}>Save ratings</button>
       </div>
-    </Panel>
+      {error && <p role="alert" className="mt-2 text-sm text-accent-yellow">{error}</p>}
+    </form>
   );
 }
 
@@ -407,12 +456,11 @@ export default function PlayerPage() {
       {tab === "overview" && (
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="grid content-start gap-3 lg:grid-rows-[auto_1fr]">
-            <PlayerDetails player={player} />
-            <CommitmentMeter player={player} />
+            <PlayerDetails player={player} godMode={game.world.godMode} />
+            <CommitmentMeter player={player} godMode={game.world.godMode} />
           </div>
           <PlayerPositions player={player} />
           <RecentGames player={player} />
-          {game.world.godMode && <PlayerRatingsEditor key={`${player.id}-${player.overall}-${player.potential}`} player={player} />}
         </div>
       )}
 

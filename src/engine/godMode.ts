@@ -1,10 +1,11 @@
 import type { ActionResult, Game } from "./game";
-import { isValidNationCode } from "./nations/nations";
+import { getNationName, isValidNationCode } from "./nations/nations";
 import {
   isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
 } from "./international/competitions/fixedHosts";
-import { getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
-import { initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
+import { getMatchdaySquads, getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
+import { commitPlayerToNation, initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
+import { getActiveWindow } from "./international/calendar/windows";
 import type { InternationalMatch } from "./international/types";
 import { allocatePlayerId } from "./world/lifecycle";
 import { MAX_PLAYER_RATING, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
@@ -218,6 +219,41 @@ export function setPlayerRatings(game: Game, playerId: string, overall: number, 
   if (nation && !player.isRetired) refreshNationSquad(game.world, nation);
   invalidateNationalityOpportunityCache(game.world);
   return { ok: true, message: `Updated ${getPlayerName(player)}.` };
+}
+
+/** Permanently commits an active, uncommitted dual-national to either eligible nation. */
+export function forcePlayerCommitment(game: Game, playerId: string, nationCode: string): ActionResult {
+  const blocked = requireGodMode(game);
+  if (blocked) return blocked;
+  const { world } = game;
+  const player = world.players.find(candidate => candidate.id === playerId);
+  if (!player) return fail("Player not found.");
+  if (player.isRetired || !player.secondaryNationality || player.nationalityDecision?.commitment) {
+    return fail("Only active, uncommitted dual-national players can be committed.");
+  }
+  if ((nationCode !== player.primaryNationality && nationCode !== player.secondaryNationality) ||
+      !world.international.nations[nationCode]) {
+    return fail("This player is not eligible for that nation.");
+  }
+
+  const previousNation = getSeniorNationCode(player);
+  if (!player.nationalityDecision) initializeNationalityDecision(world, player);
+  commitPlayerToNation(world, player, nationCode, "manual");
+  if (previousNation !== nationCode) {
+    const activeWindow = getActiveWindow(world.international.windows);
+    for (const code of [previousNation, nationCode]) {
+      const nation = world.international.nations[code];
+      if (!nation) continue;
+      refreshNationSquad(world, nation);
+      if (activeWindow) {
+        const callUp = getMatchdaySquads({ [code]: nation })[code];
+        if (callUp) activeWindow.callUps[code] = callUp;
+        else delete activeWindow.callUps[code];
+      }
+    }
+    invalidateNationalityOpportunityCache(world);
+  }
+  return { ok: true, message: `${getPlayerName(player)} committed to ${getNationName(nationCode)}.` };
 }
 
 export function isMatchPlayed(match: InternationalMatch): boolean {

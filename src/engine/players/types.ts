@@ -57,6 +57,8 @@ export interface InternationalCommitment {
 
 export interface PlayerRecentGame {
   opponentNationCode: string;
+  /** The match window's month and calendar year. Older saves may lack this. */
+  windowLabel?: string;
   minutesPlayed: number;
   category: "senior" | "u20";
   competitionKind: string;

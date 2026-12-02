@@ -556,17 +556,17 @@ function hasSafePrimaryRoster(
     quotaCounts.MID >= 2 && quotaCounts.FWD >= 2;
 }
 
-function applyProposal(world: World, proposal: ProposedCommitment): void {
-  const decision = proposal.player.nationalityDecision;
-  if (!decision) throw new Error(`Player ${proposal.player.id} has no nationality decision state.`);
-  if (proposal.nationCode === proposal.player.secondaryNationality) {
-    swapPrimaryAndSecondaryNationalities(proposal.player);
+export function commitPlayerToNation(world: World, player: Player, nationCode: string, rule: CommitmentRule): void {
+  const decision = player.nationalityDecision;
+  if (!decision || decision.commitment) throw new Error(`Player ${player.id} has no open nationality decision.`);
+  if (nationCode === player.secondaryNationality) {
+    swapPrimaryAndSecondaryNationalities(player);
   }
   decision.commitment = {
-    nationCode: proposal.nationCode,
+    nationCode,
     year: world.year,
-    age: proposal.player.age,
-    rule: proposal.rule
+    age: player.age,
+    rule
   };
 }
 
@@ -665,7 +665,7 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
   const changedNations = new Set<string>();
   for (const proposal of accepted) {
     const previousNation = getSeniorNationCode(proposal.player);
-    applyProposal(world, proposal);
+    commitPlayerToNation(world, proposal.player, proposal.nationCode, proposal.rule);
     const nextNation = getSeniorNationCode(proposal.player);
     if (previousNation === nextNation) continue;
     changedNations.add(previousNation);
