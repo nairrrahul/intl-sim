@@ -1,6 +1,7 @@
 import { computeVirtualWindow } from "../../virtualWindow";
 import { getPlayerName } from "../../../engine/players/display";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
 import { POSITION_ORDER } from "../../../engine/players/positions";
 import { getNationName, nationInfo } from "../../../engine/nations/nations";
 import { useGame, useGameStore } from "../../../store/gameStore";
@@ -33,6 +34,9 @@ const EMPTY_FILTERS: SearchFilters = {
   ageMax: ""
 };
 
+// Keep filters for the current app session even when navigation unmounts this page.
+const usePlayerSearchFilters = create<SearchFilters>(() => EMPTY_FILTERS);
+
 const ROW_HEIGHT = 38;
 const OVERSCAN = 8;
 const VIRTUALIZE_AFTER = 100;
@@ -46,7 +50,7 @@ function withinRange(value: number, min: string, max: string): boolean {
 export default function PlayerSearch() {
   const game = useGame();
   const tick = useGameStore(state => state.tick);
-  const [filters, setFilters] = useState<SearchFilters>(EMPTY_FILTERS);
+  const filters = usePlayerSearchFilters();
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -104,7 +108,7 @@ export default function PlayerSearch() {
   }, [filterKey]);
 
   const updateFilter = (key: keyof SearchFilters, value: string) => {
-    setFilters(current => ({ ...current, [key]: value }));
+    usePlayerSearchFilters.setState({ [key]: value });
   };
   const { virtualized, firstRow, visibleCount } = computeVirtualWindow({
     rowCount: rows.length,
@@ -125,7 +129,7 @@ export default function PlayerSearch() {
       />
 
       <Panel title="Filters" right={
-        <button className="btn-ghost btn-sm" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
+        <button className="btn-ghost btn-sm" onClick={() => usePlayerSearchFilters.setState(EMPTY_FILTERS)}>Clear filters</button>
       }>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 p-4">
           <label className="text-xs text-navy-300">
