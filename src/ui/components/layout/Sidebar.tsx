@@ -93,8 +93,8 @@ export function Sidebar() {
           <NavLink to="/awards" className={navClass}>
             Awards
           </NavLink>
-          <NavLink to="/debuts" className={navClass}>
-            Debuts
+          <NavLink to="/tournament-appearances" className={navClass}>
+            Tournament Appearances
           </NavLink>
           <NavLink to="/change-of-association" className={navClass}>
             Change of Association

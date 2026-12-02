@@ -1,10 +1,13 @@
-
 import { useState } from "react";
-import { useGameStore } from "../../../store/gameStore";
-import historicalDebutsRaw from "../../../engine/international/data/debuts.json";
+import { useGame } from "../../../store/gameStore";
+import historicalDebuts from "../../../engine/international/data/debuts.json";
+import historicalLastAppearances from "../../../engine/international/data/last_appearances.json";
+import { getActiveWindow, getWindowCalendarYear, LAST_WINDOW_ID } from "../../../engine/international/calendar/windows";
+import { CONFED_CUP_INTERVAL } from "../../../engine/international/competitions/confedCup";
+import { getNationName } from "../../../engine/nations/nations";
 import { NationTag, PageHeader, Panel, Empty, Tabs } from "../../components/common";
 
-type HistoricalDebuts = Record<string, Record<string, number>>;
+type HistoricalCompetition = keyof typeof historicalLastAppearances;
 
 interface DebutRow {
   year: string;
@@ -15,14 +18,20 @@ interface DebutRow {
 interface CompetitionDefinition {
   id: string;
   title: string;
-  historical?: Record<string, number>;
+  historyKey: HistoricalCompetition;
+  editionInterval: number;
+  droughtExclusion?: string;
   editions: {
     year: number;
+    windowId?: string;
     teams: string[];
   }[];
 }
 
-const historicalDebuts = historicalDebutsRaw as HistoricalDebuts;
+function appearanceYear(edition: CompetitionDefinition["editions"][number]): number {
+  // World Cup finals have no window ID on the tournament record and are held in June.
+  return getWindowCalendarYear(edition.year, edition.windowId ?? LAST_WINDOW_ID);
+}
 
 function buildHistoricalRows(
   debutData: Record<string, number> | undefined
@@ -67,8 +76,7 @@ function buildSimulatedRows(
     }
 
     rows.push({
-      // Tournament takes place in the ending calendar year of its season.
-      year: String(edition.year + 1),
+      year: String(appearanceYear(edition)),
       nations: debutants,
       none: debutants.length === 0
     });
@@ -92,11 +100,12 @@ function buildSimulatedRows(
 function DebutTable(props: {
   competition: CompetitionDefinition;
 }) {
-  const historical = buildHistoricalRows(props.competition.historical);
+  const debutData = historicalDebuts[props.competition.historyKey];
+  const historical = buildHistoricalRows(debutData);
 
   const simulated = buildSimulatedRows(
     props.competition.editions,
-    props.competition.historical
+    debutData
   );
 
   const rows = [...historical, ...simulated];
@@ -147,20 +156,63 @@ function DebutTable(props: {
   );
 }
 
-export default function Debuts() {
+function DroughtTable({ competition, currentYear }: { competition: CompetitionDefinition; currentYear: number }) {
+  // The saved edition fields already contain each drawn finals field. Combine them with the
+  // historical record so old and new saves use the same source of truth for simulated appearances.
+  const lastAppearances: Record<string, number> = { ...historicalLastAppearances[competition.historyKey] };
+  for (const edition of competition.editions) {
+    const year = appearanceYear(edition);
+    for (const code of edition.teams) {
+      lastAppearances[code] = Math.max(lastAppearances[code] ?? year, year);
+    }
+  }
+  const rows = Object.entries(lastAppearances)
+    .map(([code, year]) => ({ code, year, drought: currentYear - year }))
+    .filter(row => row.code !== competition.droughtExclusion && row.drought > competition.editionInterval)
+    .sort((a, b) => b.drought - a.drought || getNationName(a.code).localeCompare(getNationName(b.code)));
+
+  return (
+    <Panel title={competition.title}>
+      {rows.length === 0 ? <Empty>No current droughts longer than one edition.</Empty> : (
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th scope="col">Country</th>
+                <th scope="col" className="num">Last Appearance Year</th>
+                <th scope="col" className="num">Drought Length</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ code, year, drought }) => (
+                <tr key={code}>
+                  <td><NationTag code={code} label="name" /></td>
+                  <td className="num">{year}</td>
+                  <td className="num">{drought} years</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+export default function TournamentAppearances() {
   const [activeCompetition, setActiveCompetition] = useState("worldCup");
-  const game = useGameStore(state => state.game);
-  useGameStore(state => state.tick);
-
-  if (!game) return null;
-
-  const intl = game.world.international;
+  const [activeTab, setActiveTab] = useState<"debuts" | "droughts">("debuts");
+  const { world } = useGame();
+  const intl = world.international;
+  const window = getActiveWindow(intl.windows) ?? intl.windows.at(-1);
+  const currentYear = window ? getWindowCalendarYear(window.year, window.windowId) : world.year;
 
   const competitions: CompetitionDefinition[] = [
     {
       id: "worldCup",
       title: "World Cup",
-      historical: historicalDebuts.WC,
+      historyKey: "WC",
+      editionInterval: 4,
       editions: intl.worldCup.editions.flatMap(edition =>
         edition.tournament
           ? [{
@@ -173,43 +225,52 @@ export default function Debuts() {
     {
       id: "euro",
       title: "EURO",
-      historical: historicalDebuts.EURO,
+      historyKey: "EURO",
+      editionInterval: 4,
       editions: intl.euro.editions
     },
     {
       id: "copaAmerica",
       title: "Copa América",
-      historical: historicalDebuts.COPA,
+      historyKey: "COPA",
+      editionInterval: 4,
       editions: intl.copaAmerica.editions
     },
     {
       id: "goldCup",
       title: "Gold Cup",
-      historical: historicalDebuts.GC,
+      historyKey: "GC",
+      editionInterval: 2,
       editions: intl.goldCup.editions
     },
     {
       id: "afcon",
       title: "AFCON",
-      historical: historicalDebuts.AFCON,
+      historyKey: "AFCON",
+      editionInterval: 2,
       editions: intl.afcon.editions
     },
     {
       id: "afcCup",
       title: "Asian Cup",
-      historical: historicalDebuts.AFCCUP,
+      historyKey: "AFCCUP",
+      editionInterval: 4,
+      droughtExclusion: "ISR",
       editions: intl.afcCup.editions
     },
     {
       id: "ofcCup",
       title: "OFC Nations Cup",
-      historical: historicalDebuts.OFCCUP,
+      historyKey: "OFCCUP",
+      editionInterval: 4,
+      droughtExclusion: "AUS",
       editions: intl.ofcCup.editions
     },
     {
       id: "confedCup",
       title: "Confederations Cup",
-      historical: historicalDebuts.CONFED,
+      historyKey: "CONFED",
+      editionInterval: CONFED_CUP_INTERVAL,
       editions: intl.confedCup.editions
     }
   ];
@@ -220,10 +281,7 @@ export default function Debuts() {
 
   return (
     <div>
-      <PageHeader
-        title="Tournament Debuts"
-        subtitle="Nations making their first appearance in each tournament."
-      />
+      <PageHeader title="Tournament Appearances" />
 
       <Tabs
         tabs={competitions.map(competition => ({
@@ -234,7 +292,14 @@ export default function Debuts() {
         onChange={setActiveCompetition}
       />
 
-      <DebutTable competition={selectedCompetition} />
+      <Tabs
+        tabs={[{ id: "debuts", label: "Debuts" }, { id: "droughts", label: "Current Droughts" }]}
+        value={activeTab}
+        onChange={setActiveTab}
+      />
+      {activeTab === "debuts"
+        ? <DebutTable competition={selectedCompetition} />
+        : <DroughtTable competition={selectedCompetition} currentYear={currentYear} />}
     </div>
   );
 }
