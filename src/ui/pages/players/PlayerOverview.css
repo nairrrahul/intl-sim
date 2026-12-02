@@ -1,0 +1,68 @@
+.player-positions {
+  container-type: inline-size;
+}
+
+.player-positions-layout {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+@container (min-width: 29rem) {
+  .player-positions-layout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  }
+}
+
+.player-pitch {
+  @apply relative w-full max-w-xl rounded-lg bg-navy-900;
+  aspect-ratio: 1.55;
+  container-type: inline-size;
+}
+
+.player-pitch-boundary {
+  @apply absolute border border-navy-600;
+  inset: 3.5% 2.5%;
+}
+
+.player-pitch-halfway {
+  @apply absolute inset-y-0 left-1/2 border-l border-navy-600;
+}
+
+.player-pitch-circle {
+  @apply absolute left-1/2 top-1/2 aspect-square w-[16%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-navy-600;
+}
+
+.player-pitch-box {
+  @apply absolute top-[23%] h-[54%] w-[15%] border border-navy-600;
+}
+
+.player-pitch-marker {
+  @apply absolute aspect-square w-[8.5%] -translate-x-1/2 -translate-y-1/2;
+  font-size: clamp(0.65rem, 3.6cqw, 1.125rem);
+}
+
+.player-pitch-inactive {
+  @apply grid size-full place-items-center rounded-full border border-navy-500 bg-navy-900 text-navy-300;
+}
+
+.player-pitch-label {
+  @apply absolute left-1/2 top-full mt-0.5 -translate-x-1/2 text-navy-100;
+}
+
+.player-pitch-inactive,
+.player-pitch-label {
+  font-size: clamp(0.55rem, 2.8cqw, 0.875rem);
+}
+
+.player-recent-games {
+  min-width: 28rem;
+}
+
+.player-recent-games th {
+  @apply whitespace-nowrap pb-2 pr-4 text-left text-xs font-medium text-navy-200;
+}
+
+.player-recent-games td {
+  @apply border-t border-navy-700 py-1.5 pr-4;
+}

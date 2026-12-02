@@ -71,7 +71,7 @@ export function PlayerLink(props: { id: string; name: string; className?: string
   );
 }
 
-export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m" | "full"}) {
+export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m" | "full" | "pitch" }) {
   const v = props.value;
   // <=50 red, 51-60 orange, 61-70 yellow, 71-80 light green, 81-90 green, 91+ dark green
   const tone =
@@ -83,6 +83,7 @@ export function OvrBadge(props: { value: number; size?: "sm" | "lg" | "xl" | "m"
     : "bg-red-600 text-white";
   const size =
     props.size === "full" ? "w-24 min-h-[8rem] self-stretch rounded-l-lg text-5xl"
+    : props.size === "pitch" ? "size-full rounded-full [font-size:inherit]"
     : props.size === "xl" ? "w-16 h-16 text-4xl rounded-xl"
     : props.size === "lg" ? "w-12 h-12 text-xl rounded-lg"
     : props.size === "m" ? "w-9 h-9 text-md rounded-md"

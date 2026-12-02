@@ -6,9 +6,10 @@ import { useGame, useGameStore } from "../../../store/gameStore";
 import { getPlayer } from "../../../engine/game";
 import type { CSSProperties, ReactNode } from "react";
 import { Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs, TrophyIcon } from "../../components/common";
-import type { NationalityDecision, Player, ProgressionEntry } from "../../../engine/players/types";
+import type { NationalityDecision, Player, Position, ProgressionEntry } from "../../../engine/players/types";
 import { getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
 import { getCompetitionNameForKind } from "../../competitions";
+import "./PlayerOverview.css";
 
 type Tab = "overview" | "progression" | "history";
 
@@ -35,44 +36,55 @@ function capBreakdown(
   ));
 }
 
-function RecentGames(props: { player: Player }) {
-  const { player } = props;
-  if (player.recentGames.length === 0) {
-    const hasLegacyCaps = player.caps > 0 || player.u20Caps > 0;
-    return (
-      <Panel title="Most Recent Games Played" className="md:col-span-2">
-        <Empty>
-          {hasLegacyCaps
-            ? "Recent game details are unavailable for this saved game."
-            : "No Senior or Youth Caps"}
-        </Empty>
-      </Panel>
-    );
-  }
+function OverviewCard({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`panel min-w-0 p-4 sm:p-5 xl:p-6 ${className}`}>
+      <h2 className="mb-4 text-base font-semibold sm:text-lg">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function RecentGames({ player }: { player: Player }) {
+  const hasLegacyCaps = player.caps > 0 || player.u20Caps > 0;
 
   return (
-    <Panel title="Most Recent Games Played" className="md:col-span-2">
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>Against</th>
-            <th className="num">Minutes</th>
-            <th>Category</th>
-            <th>Competition</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...player.recentGames].reverse().map((game, index) => (
-            <tr key={`${game.competitionKind}-${game.opponentNationCode}-${index}`}>
-              <td><NationTag code={game.opponentNationCode} label="name" /></td>
-              <td className="num">{game.minutesPlayed}</td>
-              <td>{game.category === "u20" ? "U20" : "Senior"}</td>
-              <td>{getCompetitionNameForKind(game.competitionKind)}</td>
+    <OverviewCard title="Most recent games played" className="lg:col-span-2">
+      <div className="overflow-x-auto">
+        <table className="player-recent-games w-full text-sm">
+          <colgroup>
+            <col className="w-[43%]" />
+            <col className="w-[15%]" />
+            <col className="w-[17%]" />
+            <col className="w-1/4" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Against</th>
+              <th scope="col" className="num">Minutes</th>
+              <th scope="col">Category</th>
+              <th scope="col">Competition</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </Panel>
+          </thead>
+          <tbody>
+            {player.recentGames.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="text-navy-300">
+                  {hasLegacyCaps ? "Recent game details are unavailable for this saved game." : "No games played yet."}
+                </td>
+              </tr>
+            ) : [...player.recentGames].reverse().map((game, index) => (
+              <tr key={`${game.competitionKind}-${game.opponentNationCode}-${index}`}>
+                <td><NationTag code={game.opponentNationCode} label="name" /></td>
+                <td className="num">{game.minutesPlayed}</td>
+                <td>{game.category === "u20" ? "U20" : "Senior"}</td>
+                <td>{getCompetitionNameForKind(game.competitionKind)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </OverviewCard>
   );
 }
 
@@ -81,7 +93,9 @@ function CommitmentMeter(props: { player: Player }) {
   const decision: NationalityDecision | null = player.nationalityDecision;
   const secondaryNationality = player.secondaryNationality;
   const hasSecondaryNationality = !!secondaryNationality;
-  if (hasSecondaryNationality && !decision) return null;
+  if (hasSecondaryNationality && !decision) {
+    return <OverviewCard title="Commitment"><p className="text-sm text-navy-300">Commitment information is unavailable.</p></OverviewCard>;
+  }
 
   const committedNation = decision?.commitment?.nationCode ?? (hasSecondaryNationality ? null : player.primaryNationality);
   const rows = secondaryNationality && decision
@@ -92,8 +106,8 @@ function CommitmentMeter(props: { player: Player }) {
     : [{ code: player.primaryNationality, preference: 1 }];
 
   return (
-    <Panel title="Commitment meter">
-      <div className="space-y-4 p-4">
+    <OverviewCard title="Commitment">
+      <div className="space-y-3">
         {rows.map(({ code, preference }) => {
           const percentage = Math.round(preference * 100);
           const committed = committedNation === code;
@@ -128,7 +142,7 @@ function CommitmentMeter(props: { player: Player }) {
                 )}
               </div>
               <div
-                className="h-3 overflow-hidden rounded-full bg-navy-700"
+                className="h-1.5 overflow-hidden rounded-full bg-navy-700"
                 role="progressbar"
                 aria-label={`${code} commitment preference`}
                 aria-valuemin={0}
@@ -141,7 +155,109 @@ function CommitmentMeter(props: { player: Player }) {
           );
         })}
       </div>
-    </Panel>
+    </OverviewCard>
+  );
+}
+
+function PlayerDetails({ player }: { player: Player }) {
+  const metrics = [
+    { label: "Age", value: player.age },
+    { label: "Overall", value: player.overall },
+    { label: "Potential", value: player.potential }
+  ];
+  const details = [
+    { label: "Primary nationality", value: <NationTag code={player.primaryNationality} label="name" /> },
+    { label: "Secondary nationality", value: player.secondaryNationality
+      ? <NationTag code={player.secondaryNationality} label="name" />
+      : "None" },
+    { label: "Senior caps", value: capBreakdown(player.seniorCapsByNation, player.caps, getSeniorNationCode(player), "cap") },
+    { label: "Youth caps", value: capBreakdown(player.youthCapsByNation, player.u20Caps, getYouthNationCode(player), "youth cap") }
+  ];
+
+  return (
+    <OverviewCard title="Details">
+      <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2 sm:gap-x-10">
+        {metrics.map(({ label, value }) => (
+          <div key={label} className="flex flex-col-reverse gap-1">
+            <dt className="text-sm text-navy-200">{label}</dt>
+            <dd className={`text-3xl font-semibold leading-none tabular-nums sm:text-4xl ${label === "Potential" ? "text-accent-purple-light" : ""}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <dl className="divide-y divide-navy-700 border-t border-navy-700 text-sm">
+        {details.map(({ label, value }) => (
+          <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
+            <dt className="text-navy-200">{label}</dt>
+            <dd className={`ml-auto flex min-w-0 flex-col items-end gap-1 text-right ${label === "Youth caps" ? "text-navy-200" : ""}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </OverviewCard>
+  );
+}
+
+const PITCH_POSITIONS: Record<Position, { name: string; x: number; y: number }> = {
+  GK: { name: "Goalkeeper", x: 8, y: 50 },
+  LB: { name: "Left-Back", x: 24, y: 17 },
+  CB: { name: "Center-Back", x: 24, y: 50 },
+  RB: { name: "Right-Back", x: 24, y: 83 },
+  CDM: { name: "Defensive Midfielder", x: 38, y: 50 },
+  LM: { name: "Left Midfielder", x: 50, y: 17 },
+  CM: { name: "Central Midfielder", x: 50, y: 50 },
+  RM: { name: "Right Midfielder", x: 50, y: 83 },
+  CAM: { name: "Attacking Midfielder", x: 63, y: 50 },
+  LW: { name: "Left Winger", x: 77, y: 20 },
+  RW: { name: "Right Winger", x: 77, y: 80 },
+  ST: { name: "Striker", x: 88, y: 50 }
+};
+
+function PlayerPositions({ player }: { player: Player }) {
+  const positions = [{ position: player.position, overall: player.overall }, ...player.secondPositions];
+  const ratings = new Map(positions.map(({ position, overall }) => [position, overall]));
+
+  return (
+    <OverviewCard title="Positions" className="player-positions">
+      <div className="player-positions-layout">
+        <div className="player-pitch" aria-hidden="true">
+          <div className="player-pitch-boundary">
+            <div className="player-pitch-halfway" />
+            <div className="player-pitch-circle" />
+            <div className="player-pitch-box left-0 border-l-0" />
+            <div className="player-pitch-box right-0 border-r-0" />
+          </div>
+          {(Object.keys(PITCH_POSITIONS) as Position[]).map(position => {
+            const { x, y } = PITCH_POSITIONS[position];
+            const rating = ratings.get(position);
+            return (
+              <div key={position} className="player-pitch-marker" style={{ left: `${x}%`, top: `${y}%` }}>
+                {rating === undefined ? (
+                  <span className="player-pitch-inactive">{position}</span>
+                ) : (
+                  <>
+                    <span className={`block size-full rounded-full ${position === player.position ? "ring-2 ring-navy-100" : ""}`}>
+                      <OvrBadge value={rating} size="pitch" />
+                    </span>
+                    <span className="player-pitch-label">{position}</span>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <ul className="min-w-0 divide-y divide-navy-700">
+          {positions.map(({ position, overall }) => (
+            <li key={position} className="flex items-center gap-2.5 py-2.5 first:pt-0">
+              <PosBadge position={position} />
+              <div className="min-w-0 flex-1 text-sm">
+                <div>{PITCH_POSITIONS[position].name}</div>
+                <div className="text-xs text-navy-200">{position === player.position ? "Primary" : "Secondary"}</div>
+              </div>
+              <OvrBadge value={overall} size="sm" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </OverviewCard>
   );
 }
 
@@ -289,62 +405,12 @@ export default function PlayerPage() {
       />
 
       {tab === "overview" && (
-        <div className="grid gap-6 md:grid-cols-2">
-          <Panel title="Details">
-            <dl className="divide-y divide-navy-700/60 text-sm">
-              {([
-                ["Primary nationality", <NationTag key="n1" code={player.primaryNationality} label="name" />],
-                ["Secondary nationality", player.secondaryNationality ? <NationTag key="n2" code={player.secondaryNationality} label="name" /> : "None"],
-                ["Age", player.age],
-                ["Overall", player.overall],
-                ["Potential", player.potential],
-                ["International", (
-                  <div key="intl" className="space-y-2 text-right">
-                    <div className="space-y-0.5">
-                      <div className="text-xs text-navy-300">Senior Caps</div>
-                      <div className="flex flex-col items-end gap-0.5">
-                        {capBreakdown(player.seniorCapsByNation, player.caps, getSeniorNationCode(player), "cap")}
-                      </div>
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="text-xs text-navy-300">Youth Caps</div>
-                      <div className="flex flex-col items-end gap-0.5">
-                        {capBreakdown(player.youthCapsByNation, player.u20Caps, getYouthNationCode(player), "youth cap")}
-                      </div>
-                    </div>
-                  </div>
-                )]
-              ] as [string, ReactNode][]).map(([label, value]) => (
-                <div key={label} className="flex justify-between px-4 py-2">
-                  <dt className="text-navy-300">{label}</dt>
-                  <dd className="font-medium">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
-          <CommitmentMeter player={player} />
-          <Panel title="Positions">
-            <table className="tbl">
-              <tbody>
-                <tr><th colSpan={2}>Primary</th></tr>
-                <tr>
-                  <td><PosBadge position={player.position} /></td>
-                  <td className="num"><OvrBadge value={player.overall} size="sm" /></td>
-                </tr>
-                {player.secondPositions.length > 0 && (
-                  <>
-                    <tr><th colSpan={2}>Secondary positions</th></tr>
-                    {player.secondPositions.map(({ position, overall }) => (
-                      <tr key={position}>
-                        <td><PosBadge position={position} /></td>
-                        <td className="num"><OvrBadge value={overall} size="sm" /></td>
-                      </tr>
-                    ))}
-                  </>
-                )}
-              </tbody>
-            </table>
-          </Panel>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid content-start gap-3 lg:grid-rows-[auto_1fr]">
+            <PlayerDetails player={player} />
+            <CommitmentMeter player={player} />
+          </div>
+          <PlayerPositions player={player} />
           <RecentGames player={player} />
           {game.world.godMode && <PlayerRatingsEditor key={`${player.id}-${player.overall}-${player.potential}`} player={player} />}
         </div>
