@@ -1,5 +1,5 @@
 import {
-  getNationCaps, getSeniorNationCode, swapPrimaryAndSecondaryNationalities
+  getCountedPrimaryYouthCaps, getNationCaps, getSeniorNationCode, swapPrimaryAndSecondaryNationalities
 } from "../players/nationality";
 import type { CommitmentRule, NationalityDecision, Player } from "../players/types";
 import type { World } from "../world/world";
@@ -256,7 +256,7 @@ export function initializeNationalityDecision(
     preferenceHistory: [],
     annualPreferenceLeader: null,
     annualPreferenceLeaderYears: 0,
-    primaryYouthCapsCounted: Math.min(3, getNationCaps(player.youthCapsByNation, player.primaryNationality)),
+    primaryYouthCapsCounted: getCountedPrimaryYouthCaps(player),
     commitment: null
   };
 }
@@ -284,7 +284,7 @@ export function createLegacyPrimaryDecision(player: Player, year: number, window
     preferenceHistory: [],
     annualPreferenceLeader: player.primaryNationality,
     annualPreferenceLeaderYears: 0,
-    primaryYouthCapsCounted: Math.min(3, getNationCaps(player.youthCapsByNation, player.primaryNationality)),
+    primaryYouthCapsCounted: getCountedPrimaryYouthCaps(player),
     commitment: { nationCode: player.primaryNationality, year: null, age: null, rule: "legacy" }
   };
 }
@@ -312,13 +312,13 @@ export function updateAnnualNationalityPreferences(world: World): void {
     if (!decision || decision.commitment || !player.secondaryNationality) continue;
 
     const opportunity = getOpportunityDelta(world, pools, player);
-    const primaryYouthCaps = Math.min(3, getNationCaps(player.youthCapsByNation, player.primaryNationality));
+    const primaryYouthCaps = getCountedPrimaryYouthCaps(player);
     decision.primaryYouthCapsCounted = Math.max(decision.primaryYouthCapsCounted, primaryYouthCaps);
     const targetLogOdds =
       logit(decision.initialPrimaryPreference) +
       2 * (opportunity.delta - decision.initialOpportunityDelta) +
       clamp(decision.persuasionNetLogOdds, -PERSUASION_HISTORY_LIMIT, PERSUASION_HISTORY_LIMIT) +
-      0.25 * decision.primaryYouthCapsCounted;
+      0.45 * decision.primaryYouthCapsCounted;
     const progress = annualUpdateRate(player.age);
     decision.primaryPreference = clamp(
       sigmoid(logit(decision.primaryPreference) * (1 - progress) + targetLogOdds * progress),

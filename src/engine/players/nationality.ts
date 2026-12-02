@@ -24,7 +24,7 @@ export function swapPrimaryAndSecondaryNationalities(player: Player): void {
   decision.primaryPreference = 1 - decision.primaryPreference;
   decision.initialOpportunityDelta = -decision.initialOpportunityDelta;
   decision.persuasionNetLogOdds = -decision.persuasionNetLogOdds;
-  decision.primaryYouthCapsCounted = Math.min(3, player.youthCapsByNation[player.primaryNationality] ?? 0);
+  decision.primaryYouthCapsCounted = getCountedPrimaryYouthCaps(player);
 }
 
 export function isPlayerCommittedToNation(player: Player, nationCode: string): boolean {
@@ -34,4 +34,9 @@ export function isPlayerCommittedToNation(player: Player, nationCode: string): b
 
 export function getNationCaps(capsByNation: Record<string, number>, nationCode: string): number {
   return capsByNation[nationCode] ?? 0;
+}
+
+/** The first eight U20 caps for the primary nation count toward the preference bonus. */
+export function getCountedPrimaryYouthCaps(player: Player): number {
+  return Math.min(8, getNationCaps(player.youthCapsByNation, player.primaryNationality));
 }
