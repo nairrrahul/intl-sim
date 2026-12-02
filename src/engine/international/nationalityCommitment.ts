@@ -19,9 +19,11 @@ const PERSUASION_MIN_SCORE = 0.25;
 const PERSUASION_CREDITS_PER_NATION = 3;
 const PERSUASION_K = 0.04;
 const PERSUASION_HISTORY_LIMIT = 1.2;
+const NO_PERSUASION_PRIMARY_DRIFT = 0.015;
 const GENERATION_PRIMARY_ONLY_WINDOWS = 4;
 const VOLUNTARY_HISTORY_LENGTH = 12;
 const VOLUNTARY_QUALIFYING_WINDOWS = 10;
+const VOLUNTARY_STRONG_WINDOWS = 5;
 
 interface Opportunity {
   currentFit: boolean;
@@ -224,6 +226,51 @@ function getOpportunityDelta(
   return { primary, secondary, delta: primary.score - secondary.score };
 }
 
+function getInitialPrimaryPreference(
+  world: World,
+  player: Player,
+  opportunity: ReturnType<typeof getOpportunityDelta>
+): number {
+  const { primary, secondary, delta } = opportunity;
+  const primaryNation = world.international.nations[player.primaryNationality];
+  const secondaryNation = world.international.nations[player.secondaryNationality!];
+  const cutoff = opportunityCacheByWorld.get(world)?.get(player.primaryNationality)
+    ?.callUpCutoffs[POSITION_GROUP[player.position]];
+  const potentialMargin = cutoff === undefined ? 0 : player.potential - cutoff;
+  const teamStrengthGap = primaryNation && secondaryNation ? primaryNation.overall - secondaryNation.overall : 0;
+  const strengthAdvantage = clamp((teamStrengthGap - 15) / 5, 0, 1);
+
+  // A defender rating can clear the group cutoff without clearing the bar at their own position.
+  const marginalHeadroom = POSITION_GROUP[player.position] === "DEF" ? 2 : 0;
+  const marginalPrimaryFit = cutoff !== undefined && potentialMargin <= marginalHeadroom && player.position !== "ST" &&
+    teamStrengthGap >= 6 && player.potential <= 80;
+  const plausiblePrimaryPath = primary.potentialFit ||
+    (cutoff !== undefined && potentialMargin >= -2 && player.potential >= 83 && strengthAdvantage > 0);
+  if (secondary.potentialFit && (!plausiblePrimaryPath || marginalPrimaryFit)) {
+    // An easier second-team path starts with a lean. Near-call-up prospects retain more
+    // attachment to their primary team, especially goalkeepers with a plausible bench path.
+    const proximity = cutoff === undefined ? 0 : clamp(1 + potentialMargin / 8, 0, 1);
+    const prospectStrength = clamp((player.potential - 68) / 12, 0, 1);
+    const nearCallUpBonus = player.position === "GK" ? 0.30 : 0.16;
+    return sigmoid(logit(0.38) + proximity * prospectStrength * nearCallUpBonus);
+  }
+
+  let basePreference = sigmoid(logit(INITIAL_PRIMARY_PRIOR) + 2 * delta);
+  if (!plausiblePrimaryPath) return basePreference;
+  basePreference = Math.max(basePreference, player.potential >= HIGH_POTENTIAL_PRIMARY_FLOOR_MIN
+    ? HIGH_POTENTIAL_PRIMARY_FLOOR
+    : GENERAL_PRIMARY_FIT_FLOOR);
+  if (!secondary.potentialFit || strengthAdvantage === 0) return basePreference;
+
+  // When both paths are viable, a substantial team-strength gap rewards the stronger primary
+  // team. The bonus grows with room above its call-up cutoff and with elite potential.
+  const callUpHeadroom = clamp((potentialMargin - 7) / 4, 0, 1);
+  const elitePotential = clamp((player.potential - HIGH_POTENTIAL_PRIMARY_FLOOR_MIN) * 0.12, 0, 0.36);
+  const primaryPull = 0.85 + 0.75 * callUpHeadroom + elitePotential;
+  const target = sigmoid(logit(Math.max(basePreference, INITIAL_PRIMARY_PRIOR)) + primaryPull);
+  return basePreference + strengthAdvantage * (target - basePreference);
+}
+
 /** Initializes a newly generated or manually added dual-national after its final generation ratings are set. */
 export function initializeNationalityDecision(
   world: World,
@@ -235,13 +282,7 @@ export function initializeNationalityDecision(
     return;
   }
   const opportunity = getOpportunityDelta(world, pools, player);
-  let initialPreference = sigmoid(logit(INITIAL_PRIMARY_PRIOR) + 2 * opportunity.delta);
-  if (opportunity.primary.potentialFit) {
-    initialPreference = Math.max(initialPreference, GENERAL_PRIMARY_FIT_FLOOR);
-    if (player.potential >= HIGH_POTENTIAL_PRIMARY_FLOOR_MIN) {
-      initialPreference = Math.max(initialPreference, HIGH_POTENTIAL_PRIMARY_FLOOR);
-    }
-  }
+  const initialPreference = getInitialPrimaryPreference(world, player, opportunity);
   player.nationalityDecision = {
     generationYear: world.year,
     generationWindowOrdinal: world.international.windows.length,
@@ -407,7 +448,40 @@ function chooseCurrentLeader(snapshot: PlayerSnapshot): string {
     : snapshot.player.secondaryNationality!;
 }
 
+function updateStrongPreferenceStreak(snapshot: PlayerSnapshot): void {
+  const { player, decision } = snapshot;
+  const share = decision.primaryPreference;
+  const nationCode = share > 0.9 ? player.primaryNationality
+    : share < 0.1 ? player.secondaryNationality
+    : null;
+  if (!nationCode) {
+    delete decision.strongPreferenceStreak;
+    return;
+  }
+  const streak = decision.strongPreferenceStreak;
+  if (streak?.nationCode === nationCode) streak.windows += 1;
+  else decision.strongPreferenceStreak = { nationCode, windows: 1 };
+}
+
+function getStrongVoluntaryProposal(snapshot: PlayerSnapshot): ProposedCommitment | null {
+  const { player, decision, primaryPreference: beforePersuasion } = snapshot;
+  const afterPersuasion = decision.primaryPreference;
+  // An annual update or persuasion can cross the immediate threshold during this window.
+  const primaryPeak = Math.max(beforePersuasion, afterPersuasion);
+  const secondaryPeak = Math.min(beforePersuasion, afterPersuasion);
+  const streak = decision.strongPreferenceStreak;
+  const nationCode = primaryPeak > 0.95 ? player.primaryNationality
+    : secondaryPeak < 0.05 ? player.secondaryNationality
+    : streak && streak.windows >= VOLUNTARY_STRONG_WINDOWS ? streak.nationCode
+    : null;
+  if (!nationCode) return null;
+  const share = nationCode === player.primaryNationality ? primaryPeak : 1 - secondaryPeak;
+  return { player, nationCode, rule: "voluntary", margin: 2 * share - 1, finalDeadline: player.age >= 28 };
+}
+
 function getProposal(snapshot: PlayerSnapshot, world: World): ProposedCommitment | null {
+  const strongVoluntary = getStrongVoluntaryProposal(snapshot);
+  if (strongVoluntary) return strongVoluntary;
   const { player, decision, primary, secondary } = snapshot;
   const primaryCode = player.primaryNationality;
   const secondaryCode = player.secondaryNationality!;
@@ -610,9 +684,9 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
       snapshot.decision.preferenceHistory.shift();
     }
 
-    const byNation = allocations.get(snapshot.player.id) ?? {};
-    const primaryCredits = byNation[snapshot.player.primaryNationality] ?? 0;
-    const secondaryCredits = byNation[snapshot.player.secondaryNationality!] ?? 0;
+    const byNation = allocations.get(snapshot.player.id);
+    const primaryCredits = byNation?.[snapshot.player.primaryNationality] ?? 0;
+    const secondaryCredits = byNation?.[snapshot.player.secondaryNationality!] ?? 0;
     if (primaryCredits + secondaryCredits > 0) {
       const decision = snapshot.decision;
       const previousNet = decision.persuasionNetLogOdds;
@@ -631,7 +705,14 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
         (decision.persuasionAttempts[snapshot.player.primaryNationality] ?? 0) + primaryCredits;
       decision.persuasionAttempts[snapshot.player.secondaryNationality!] =
         (decision.persuasionAttempts[snapshot.player.secondaryNationality!] ?? 0) + secondaryCredits;
+    } else {
+      snapshot.decision.primaryPreference = clamp(
+        sigmoid(logit(snapshot.decision.primaryPreference) + NO_PERSUASION_PRIMARY_DRIFT),
+        0.01,
+        0.99
+      );
     }
+    updateStrongPreferenceStreak(snapshot);
   }
 
   const proposals = snapshots

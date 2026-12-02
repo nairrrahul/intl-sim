@@ -79,6 +79,8 @@ export interface NationalityDecision {
   eligibilityObservations: Record<string, number>;
   /** The nation that met the 78% preference threshold in each of the last 12 windows, or null. */
   preferenceHistory: (string | null)[];
+  /** Consecutive windows above 90% for the same nation. Absent in older saves. */
+  strongPreferenceStreak?: { nationCode: string; windows: number };
   annualPreferenceLeader: string | null;
   annualPreferenceLeaderYears: number;
   primaryYouthCapsCounted: number;
