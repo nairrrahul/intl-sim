@@ -22,6 +22,27 @@ type MatchTimeline = {
 };
 
 const countScored = (kicks: string[] | undefined): number => (kicks ?? []).filter(kick => kick === "O").length;
+const KICKS_PER_ROW = 8;
+
+function PenaltyKicks({ kicks, side }: { kicks: string[]; side: MatchSide }) {
+  const rows = Array.from({ length: Math.ceil(kicks.length / KICKS_PER_ROW) }, (_, row) =>
+    kicks.slice(row * KICKS_PER_ROW, (row + 1) * KICKS_PER_ROW)
+  );
+
+  return (
+    <div>
+      {rows.map((row, rowIndex) => (
+        <div key={rowIndex} className={`flex flex-wrap gap-x-1 ${side === "home" ? "justify-end" : "justify-start"}`}>
+          {row.map((kick, index) => (
+            <span key={index} className={`text-lg font-bold ${kick === "X" ? "text-red-500" : "text-green-500"}`}>
+              {kick === "X" ? "✕" : "○"}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** Goals and the substitutions behind them in minute order (a substitution comes before a goal in the same minute). */
 function buildTimeline(match: InternationalMatch): MatchTimeline {
@@ -187,32 +208,12 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; onClo
           }
           {
             (match.homePenalties && match.awayPenalties) &&
-            <div className="grid grid-cols-[1fr_7.5rem_1fr] items-center gap-3 py-2">
-              <div className="flex justify-end gap-1">
-                {match.homePenalties?.map((value, index) => (
-                  <span
-                    key={index}
-                    className={`text-lg font-bold ${value === "X" ? "text-red-500" : "text-green-500"}`}
-                  >
-                    {value === "X" ? "✕" : "○"}
-                  </span>
-                ))}
-              </div>
-
-              <div className="text-center text-[12px] font-bold uppercase tracking-widest text-navy-400">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
+              <PenaltyKicks kicks={match.homePenalties} side="home" />
+              <div className="text-center text-[12px] font-bold uppercase leading-7 tracking-widest text-navy-400">
                 Penalties
               </div>
-
-              <div className="flex justify-start gap-1">
-                {match.awayPenalties?.map((value, index) => (
-                  <span
-                    key={index}
-                    className={`text-lg font-bold ${value === "X" ? "text-red-500" : "text-green-500"}`}
-                  >
-                    {value === "X" ? "✕" : "○"}
-                  </span>
-                ))}
-              </div>
+              <PenaltyKicks kicks={match.awayPenalties} side="away" />
             </div>
           }
         </div>
