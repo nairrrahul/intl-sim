@@ -1,14 +1,10 @@
-import { parseKOMatchWinner } from "../match/matchEngine";
-import { generateMatchDetails } from "../international/matchEvents";
-import { createGoalInfo } from "../international/matchInfo";
-import { resolveTwoLeggedTie, simulateFixtureScore } from "../international/matchResolution";
 import type { ArenaCompetition, ArenaSquads } from "./imports";
 import type { Arena, ArenaMatch, ArenaStage, ArenaTeam } from "./types";
 import {
   afterPreviousStages, firstKnockoutDay, groupSchedule, nextKnockoutDay, nextPathDay, pathSchedule, pathWinners, seriesSchedule
 } from "./draw";
 import { bestPlaced, finishGroupStage } from "./standings";
-import { getArenaMatchSquad } from "./squads";
+import { playSquadMatch } from "./matches";
 
 function participatingCodes(competition: ArenaCompetition) {
   return new Set(competition.stages.flatMap(stage => [
@@ -68,30 +64,8 @@ function prepareStage(arena: Arena, stage: ArenaStage): void {
 }
 
 function playMatch(arena: Arena, stage: ArenaStage, match: ArenaMatch) {
-  const home = arena.teams.get(match.home);
-  const away = arena.teams.get(match.away);
-  if (!home?.overall || !away?.overall) throw new Error("A fixture is missing a team's rating.");
-  const result = simulateFixtureScore(home, away, match.kind, Boolean(match.decider), match.rigged);
-  const homeGoals = result.homeGoalInfo.homeGoals;
-  const awayGoals = result.awayGoalInfo.awayGoals;
   const firstLeg = match.tie && stage.day === 1 ? stage.days[0].matches.find(first => first.tie === match.tie)?.goalInfo : undefined;
-  if (firstLeg) {
-    const tie = resolveTwoLeggedTie(away, home, firstLeg, { homeGoals, awayGoals });
-    match.winner = tie.winner;
-    match.homePenalties = tie.shootout?.awayGoalInfo.penalties ?? undefined;
-    match.awayPenalties = tie.shootout?.homeGoalInfo.penalties ?? undefined;
-  } else if (match.decider) {
-    match.winner = parseKOMatchWinner(result).code;
-    match.homePenalties = result.homeGoalInfo.penalties ?? undefined;
-    match.awayPenalties = result.awayGoalInfo.penalties ?? undefined;
-  }
-  match.goalInfo = createGoalInfo(homeGoals, awayGoals);
-  if (home.squad && away.squad) {
-    const details = generateMatchDetails(homeGoals, awayGoals,
-      getArenaMatchSquad(home.squad), getArenaMatchSquad(away.squad), Boolean(match.decider));
-    match.goalInfo.goals = details.goals;
-    match.goalInfo.substitutions = details.substitutions;
-  }
+  match.winner = playSquadMatch(match, arena.teams.get(match.home), arena.teams.get(match.away), match.decider, firstLeg);
   if (match.path && match.winner) stage.pathWinners.set(match.id, match.winner);
 }
 

@@ -33,6 +33,7 @@ import Awards from "./ui/pages/frivolities/Awards";
 import TournamentAppearances from "./ui/pages/frivolities/TournamentAppearances";
 import ChangeOfAssociation from "./ui/pages/frivolities/ChangeOfAssociation";
 import CompetitionArena from "./ui/arena/CompetitionArena";
+import StandaloneMatchSimulator from "./ui/standalone/StandaloneMatchSimulator";
 
 const WORLD_CUP_QUALIFYING_CONFEDERATIONS = ["UEFA", "CONCACAF", "CONMEBOL", "OFC", "AFC", "CAF"] as const;
 
@@ -40,9 +41,15 @@ export default function App() {
   useGameStore(state => state.tick);
   const game = useGameStore(state => state.game);
   const arena = useMatch("/competition-arena/*");
+  const standalone = useMatch("/standalone-match-simulator/*");
   const start = useMatch("/start");
 
-  if (arena) return <Routes><Route path="/competition-arena/*" element={<CompetitionArena />} /></Routes>;
+  if (arena || standalone) return (
+    <Routes>
+      <Route path="/competition-arena/*" element={<CompetitionArena />} />
+      <Route path="/standalone-match-simulator/*" element={<StandaloneMatchSimulator />} />
+    </Routes>
+  );
   if (start || !game) return <Start />;
 
   return (

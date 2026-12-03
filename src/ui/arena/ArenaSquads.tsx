@@ -1,17 +1,17 @@
 import { useSearchParams } from "react-router-dom";
-import type { Arena } from "../../engine/arena/types";
+import type { ArenaTeam } from "../../engine/arena/types";
 import { getArenaMatchSquad, setArenaFormation } from "../../engine/arena/squads";
 import { getViableFormations } from "../../engine/international/squads";
 import { Empty, OvrBadge, PageHeader, Panel } from "../components/common";
 import { FlagIcon } from "../components/FlagIcon";
 import { SquadView } from "../components/SquadView";
 
-export function ArenaSquads({ arena, canChangeFormations, onChange }: {
-  arena: Arena; canChangeFormations: boolean; onChange: () => void;
+export function ArenaSquads({ teams, youth, canChangeFormations, onChange }: {
+  teams: ReadonlyMap<string, ArenaTeam>; youth?: boolean; canChangeFormations: boolean; onChange: () => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const teams = [...arena.teams.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const selected = arena.teams.get(params.get("nation") ?? "") ?? teams.find(team => team.squad) ?? teams[0];
+  const sortedTeams = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const selected = teams.get(params.get("nation") ?? "") ?? sortedTeams.find(team => team.squad) ?? sortedTeams[0];
   if (!selected) return <Empty>No teams loaded.</Empty>;
   const squad = selected.squad;
   const imported = selected.importedSquad?.squad ?? squad;
@@ -26,7 +26,7 @@ export function ArenaSquads({ arena, canChangeFormations, onChange }: {
       <PageHeader title="Squads" right={
         <select aria-label="National team" className="input" value={selected.code}
           onChange={event => setParams({ nation: event.target.value }, { replace: true })}>
-          {teams.map(team => <option key={team.code} value={team.code}>{team.name}</option>)}
+          {sortedTeams.map(team => <option key={team.code} value={team.code}>{team.name}</option>)}
         </select>
       } />
       <Panel className="mb-4">
@@ -52,12 +52,12 @@ export function ArenaSquads({ arena, canChangeFormations, onChange }: {
           reset={canChangeFormations && selected.importedSquad
             ? { label: "Restore Imported XI", onClick: () => changeFormation(null) } : undefined}
           formationNote={canChangeFormations
-            ? "Formation changes use players from the uploaded squad and apply to upcoming Arena matches."
+            ? "Formation changes use players from the uploaded squad and apply to upcoming matches."
             : "Enable Can Change Team Formations in Settings to edit this lineup."}
           linkPlayers={false}
         />
       ) : (
-        <Panel><Empty>{arena.competition.teamCategory === "u20"
+        <Panel><Empty>{youth
           ? "This file has no U20 roster for this team. Matches use its rating from the competition export."
           : "This team has no roster in the uploaded file."}</Empty></Panel>
       )}

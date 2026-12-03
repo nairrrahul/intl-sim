@@ -43,12 +43,12 @@ export default function Start() {
             </p>
           </div>
           <button className="btn-yellow shrink-0" onClick={() => hasGame ? setConfirmNewGame(true) : startNewGame()}>
-            Start simulation ▸
+            Start Simulation ▸
           </button>
         </div>
         <Link
           to="/competition-arena"
-          className="panel mt-4 flex flex-col gap-3 p-4 hover:border-navy-500 focus-visible:outline focus-visible:outline-accent-yellow sm:flex-row sm:items-center sm:justify-between"
+          className="panel mt-4 flex flex-col gap-3 p-4 focus-visible:outline focus-visible:outline-accent-yellow sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <h2 className="font-semibold">Competition Arena</h2>
@@ -56,8 +56,15 @@ export default function Start() {
           </div>
           <span className="btn-yellow shrink-0 self-start sm:self-auto">Open Arena ▸</span>
         </Link>
+        <div className="panel mt-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold">Standalone Match Simulator</h2>
+            <p className="text-sm text-navy-300">Enter your own fixtures and play them with your uploaded squads.</p>
+          </div>
+          <Link to="/standalone-match-simulator" className="btn-yellow shrink-0 self-start sm:self-auto">Open Match Simulator ▸</Link>
+        </div>
       </div>
-      {confirmNewGame && <ConfirmDialog title="Start a new simulation?" confirmLabel="Start simulation"
+      {confirmNewGame && <ConfirmDialog title="Start a new simulation?" confirmLabel="Start Simulation"
         secondaryAction={<Link to="/" replace className="btn-ghost">Continue Current Simulation</Link>}
         message="This replaces the simulation currently in memory." onConfirm={startNewGame} onCancel={() => setConfirmNewGame(false)} />}
     </div>
