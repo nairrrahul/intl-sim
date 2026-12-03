@@ -8,14 +8,14 @@ import { commitPlayerToNation, initializeNationalityDecision, invalidateNational
 import { getActiveWindow, getWindowCalendarYear } from "./international/calendar/windows";
 import type { InternationalMatch } from "./international/types";
 import { allocatePlayerId } from "./world/lifecycle";
-import { MAX_PLAYER_RATING, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
+import { MAX_PLAYER_RATING, MAX_SECONDARY_POSITIONS, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
 import { POSITION_ORDER } from "./players/positions";
 import { generateNameForNationalities } from "./players/names/nameGenerator";
 import { getPlayerName } from "./players/display";
 import { getSeniorNationCode } from "./players/nationality";
 import { createSeasonRow, getSeasonRow } from "./players/progression";
 import { capSecondPositionOveralls } from "./players/secondPositions";
-import type { Player, Position } from "./players/types";
+import type { Player, Position, SecondPosition } from "./players/types";
 
 const fail = (error: string): ActionResult => ({ ok: false, error });
 
@@ -80,12 +80,15 @@ export function setNationYouthRating(game: Game, code: string, rating: number): 
 export interface AddPlayerInput {
   firstName?: string;
   lastName?: string;
+  commonName?: string;
   position: Position;
   age: number;
   overall: number;
   potential: number;
   primaryNationality: string;
   secondaryNationality: string | null;
+  commitToPrimary?: boolean;
+  secondPositions?: SecondPosition[];
 }
 
 /** Adds a custom player to the pool and refreshes the nation's squad. */
@@ -102,12 +105,26 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
     }
   }
   if (input.potential < input.overall) return fail("Potential must be greater than or equal to overall.");
+  const secondPositions = input.secondPositions ?? [];
+  if (secondPositions.length > MAX_SECONDARY_POSITIONS) {
+    return fail(`Choose up to ${MAX_SECONDARY_POSITIONS} secondary positions.`);
+  }
+  const usedPositions = new Set([input.position]);
+  for (const { position, overall } of secondPositions) {
+    if (!POSITION_ORDER.includes(position)) return fail("Choose a valid secondary position.");
+    if (usedPositions.has(position)) return fail("Each position must be different.");
+    if (!Number.isInteger(overall) || overall < MIN_PLAYER_RATING || overall > input.overall) {
+      return fail(`Secondary overalls must be whole numbers from ${MIN_PLAYER_RATING} to the primary overall.`);
+    }
+    usedPositions.add(position);
+  }
 
   const primaryNationality = input.primaryNationality?.toUpperCase();
   if (!primaryNationality || !isValidNationCode(primaryNationality)) return fail("Choose a valid primary nationality.");
   const secondaryNationality = input.secondaryNationality?.toUpperCase() ?? null;
   if (secondaryNationality && !isValidNationCode(secondaryNationality)) return fail("Choose a valid secondary nationality.");
   if (secondaryNationality === primaryNationality) return fail("The second nationality must differ from the primary nationality.");
+  if (input.commitToPrimary && !secondaryNationality) return fail("Choose a second nationality to set a commitment.");
 
   const firstName = input.firstName?.trim() ?? "";
   const lastName = input.lastName?.trim() ?? "";
@@ -120,7 +137,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
     id: allocatePlayerId(world),
     firstName: firstName || generated.firstName,
     lastName: lastName || generated.lastName,
-    commonName: null,
+    commonName: input.commonName?.trim() || null,
     primaryNationality,
     secondaryNationality,
     nationalityDecision: null,
@@ -131,7 +148,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
     overall: input.overall,
     potential: input.potential,
     position: input.position,
-    secondPositions: [],
+    secondPositions: secondPositions.map(secondary => ({ ...secondary })),
     playerType: null,
     peakRange: null,
     progression: [createSeasonRow(world.year, input.age, input.overall, input.potential)],
@@ -143,11 +160,12 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
   };
   world.players.push(player);
   initializeNationalityDecision(world, player);
+  if (input.commitToPrimary) commitPlayerToNation(world, player, primaryNationality, "manual", world.year);
   refreshNationSquad(world, world.international.nations[primaryNationality]);
   invalidateNationalityOpportunityCache(world);
   return {
     ok: true,
-    message: `Added ${player.firstName} ${player.lastName}.`,
+    message: `Added ${getPlayerName(player)}.`,
     link: { to: `/player/${player.id}`, label: "View Player" },
     playerID: player.id
   };

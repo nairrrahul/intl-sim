@@ -31,3 +31,4 @@ export const PLAYER_AGE_MIN = 15;
 export const PLAYER_AGE_MAX = 45;
 export const MIN_PLAYER_RATING = 20;
 export const MAX_PLAYER_RATING = 99;
+export const MAX_SECONDARY_POSITIONS = 3;
