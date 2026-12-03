@@ -22,6 +22,7 @@ export default function StandaloneMatchSimulator() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState<ReturnType<typeof parseMatchEntries> | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [skipClearConfirmation, setSkipClearConfirmation] = useState(false);
   const teams = loadedSquads?.teams;
   const remaining = matches.some(match => !match.goalInfo);
 
@@ -75,6 +76,12 @@ export default function StandaloneMatchSimulator() {
     setMatches(current => [...current]);
   }
 
+  function clearMatches() {
+    setMatches([]);
+    setError("");
+    setConfirmClear(false);
+  }
+
   return (
     <SquadSimulatorLayout
       root={root}
@@ -83,6 +90,13 @@ export default function StandaloneMatchSimulator() {
       teams={teams}
       getMatches={() => matches}
       onChange={() => setMatches(current => [...current])}
+      settings={
+        <label className="flex cursor-pointer items-center gap-3 border-t border-navy-700 p-4">
+          <input type="checkbox" className="accent-accent-yellow" checked={skipClearConfirmation}
+            onChange={event => setSkipClearConfirmation(event.target.checked)} />
+          <span className="text-sm font-semibold">No Clear Match Popup</span>
+        </label>
+      }
       main={<>
         <PageHeader title={title} subtitle={loadedSquads?.filename} />
         {!teams ? (
@@ -115,7 +129,9 @@ export default function StandaloneMatchSimulator() {
             {matches.length > 0 && (
               <Panel title="Matches" right={
                 <span className="flex flex-wrap justify-end gap-2">
-                  <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirmClear(true)}>Clear Matches</button>
+                  <button type="button" className="btn-ghost btn-sm" onClick={skipClearConfirmation ? clearMatches : () => setConfirmClear(true)}>
+                    Clear Matches
+                  </button>
                   <button type="button" className="btn-yellow btn-sm" disabled={!remaining} onClick={() => simulate(matches)}>Simulate All</button>
                 </span>
               }>
@@ -129,11 +145,7 @@ export default function StandaloneMatchSimulator() {
           message="This removes the matches in the panel and their results."
           confirmLabel="Clear Matches"
           onCancel={() => setConfirmClear(false)}
-          onConfirm={() => {
-            setMatches([]);
-            setError("");
-            setConfirmClear(false);
-          }}
+          onConfirm={clearMatches}
         />}
         {pending && <ConfirmDialog
           title="Check your match entries"

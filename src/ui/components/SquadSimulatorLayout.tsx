@@ -9,7 +9,7 @@ import { NationLinkDestination, PageHeader, Panel } from "./common";
 import { MatchInteractionsProvider } from "./matchInteractions";
 import { TooltipLayer } from "./layout/TooltipLayer";
 
-export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, youth, getMatches, onChange }: {
+export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, youth, getMatches, onChange, settings }: {
   root: string;
   title: string;
   mainLabel: string;
@@ -18,6 +18,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
   youth?: boolean;
   getMatches: () => InternationalMatch[];
   onChange: () => void;
+  settings?: ReactNode;
 }) {
   const [rigging, setRigging] = useState(false);
   const [canChangeFormations, setCanChangeFormations] = useState(false);
@@ -47,7 +48,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
         </div>
         <nav aria-label={title} className="flex gap-1 px-3 pb-3 sm:flex-col">
           {[
-            { label: "Home", to: "/start" },
+            { label: "Go To Start", to: "/start" },
             { label: "Squads", to: `${root}/squads`, disabled: !teams },
             { label: mainLabel, to: root },
             { label: "Settings", to: `${root}/settings` }
@@ -97,6 +98,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
                       onChange={event => setCanChangeFormations(event.target.checked)} />
                     <span className="text-sm font-semibold">Can Change Team Formations</span>
                   </label>
+                  {settings}
                 </Panel>
               </div>} />
               <Route path="*" element={<Navigate to={root} replace />} />

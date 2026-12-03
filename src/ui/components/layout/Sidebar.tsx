@@ -67,8 +67,8 @@ export function Sidebar() {
         <div className="font-bold leading-tight mt-0.5">International Football</div>
       </div>
       <nav className="py-2 flex-1">
-        <NavLink to="/" end className={navClass}>Home</NavLink>
         <NavLink to="/start" className={navClass}>Go To Start</NavLink>
+        <NavLink to="/" end className={navClass}>Home</NavLink>
 
         <NavGroup title="Players">
           <NavLink to="/player-search" className={navClass}>Player Search</NavLink>
