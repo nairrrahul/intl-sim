@@ -58,6 +58,7 @@ export default function Start() {
         </Link>
       </div>
       {confirmNewGame && <ConfirmDialog title="Start a new simulation?" confirmLabel="Start simulation"
+        secondaryAction={<Link to="/" replace className="btn-ghost">Continue Current Simulation</Link>}
         message="This replaces the simulation currently in memory." onConfirm={startNewGame} onCancel={() => setConfirmNewGame(false)} />}
     </div>
   );

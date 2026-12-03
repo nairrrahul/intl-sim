@@ -210,13 +210,15 @@ export function ConfirmDialog(props: {
   title: string;
   message: ReactNode;
   confirmLabel?: string;
+  secondaryAction?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
     <Modal title={props.title} onClose={props.onCancel}>
       <div className="text-sm text-navy-100">{props.message}</div>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {props.secondaryAction}
         <button className="btn-ghost" onClick={props.onCancel}>Cancel</button>
         <button className="btn-yellow" onClick={props.onConfirm}>{props.confirmLabel ?? "Confirm"}</button>
       </div>
