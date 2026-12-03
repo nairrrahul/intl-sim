@@ -1,7 +1,50 @@
 import { createMatch, getPlayoff, playoffCompetition, windowOptions } from "../../matchInfo";
-import { emptyWorldCupPhase, drawPaths, worldCupTournamentYear } from "./utils";
+import { createKnockoutBracket } from "../../../shared/scheduler";
+import { createInternationalPlayoffPaths } from "../playoffPaths";
+import { emptyWorldCupPhase, worldCupTournamentYear } from "./utils";
 import type { WorldCupEdition, WorldCupPath, WorldCupRegionalQualifying } from "./types";
 import type { InternationalMatch, InternationalRound } from "../../types";
+
+/** Try every seeded draw before allowing a confederation clash. */
+function drawIntercontinentalPaths(
+  entrants: string[], ranks: Record<string, number>, confederations: Map<string, string>
+): WorldCupPath[] {
+  const draw = createInternationalPlayoffPaths(entrants, 2, ranks);
+  const ranked = draw.pots.flat();
+  const paths = draw.paths.map(() => [] as string[]);
+  const usedConfederations = draw.paths.map(() => new Set<string>());
+
+  function assignTeam(index: number): boolean {
+    if (index === ranked.length) return true;
+
+    const team = ranked[index];
+    const confederation = confederations.get(team)!;
+    const preferredPath = draw.paths[0].teams.includes(team) ? 0 : 1;
+    for (const pathIndex of [preferredPath, 1 - preferredPath]) {
+      const path = paths[pathIndex];
+      const groups = usedConfederations[pathIndex];
+      if (path.length === draw.paths[pathIndex].teams.length || groups.has(confederation)) continue;
+      const sharesPot = index % 2 === 1 && path.at(-1) === ranked[index - 1];
+      if (sharesPot) continue;
+
+      path.push(team);
+      groups.add(confederation);
+      if (assignTeam(index + 1)) return true;
+      groups.delete(confederation);
+      path.pop();
+    }
+    return false;
+  }
+
+  const selectedPaths = assignTeam(0)
+    ? paths.map(teams => ({ teams, bracket: createKnockoutBracket(teams) }))
+    : draw.paths;
+  return selectedPaths.map((path, index) => ({
+    ...path,
+    name: String.fromCharCode(65 + index),
+    results: {}
+  }));
+}
 
 export function createIntercontinentalPlayoff(
   edition: WorldCupEdition,
@@ -13,7 +56,10 @@ export function createIntercontinentalPlayoff(
   }
   const phase = emptyWorldCupPhase();
   phase.playoffTeams = entrants;
-  phase.paths = drawPaths(entrants, 2, edition.seedRanks);
+  const confederations = new Map(Object.values(edition.regions).flatMap(region =>
+    region.intercontinental.map(team => [team, region.confederation] as const)
+  ));
+  phase.paths = drawIntercontinentalPaths(entrants, edition.seedRanks, confederations);
   phase.completed = false;
   edition.intercontinental = {
     confederation: "ICPO", teams: entrants, phases: { ICPO: phase },
