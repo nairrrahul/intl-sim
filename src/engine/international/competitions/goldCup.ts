@@ -1,4 +1,5 @@
 import hostOptionsRaw from "../data/tournament_hosts.json";
+import { pairSeededOpponents } from "../../shared/knockout24";
 import { getNationName } from "../../nations/nations";
 import { getNationsLeagueStandings, type NationsLeagueEdition } from "./nationsLeague";
 import { createMatch, playoffCompetition, windowOptions } from "../matchInfo";
@@ -96,9 +97,7 @@ export function createGoldCupPlayoffEdition(
     a.localeCompare(b)
   );
   const id = `GCPO-${year}-${windowId}`;
-  const ties = Array.from({ length: 7 }, (_, index) => {
-    const team1 = seeded[index];
-    const team2 = seeded[seeded.length - 1 - index];
+  const ties = pairSeededOpponents(seeded).map(({ home: team1, away: team2 }, index) => {
     return {
       id: `${id}-T${index + 1}`,
       team1,

@@ -1,4 +1,4 @@
-import { NationLink } from "./common";
+import { NationLink, Panel } from "./common";
 import { useMatchInteractions } from "./matchInteractions";
 import { isPenaltiesOnly } from "../bracketTypes";
 import type { CupMatchSnap, CupSnap, EuroRoundSnap, EuroTieSnap, TeamRef } from "../bracketTypes";
@@ -172,6 +172,32 @@ export function CupBracketTree(props: { cup: CupSnap; highlightID?: number; show
         })}
       </div>
     </div>
+  );
+}
+
+export function SeededPlayoffPath({ title, teams, nationsLeagueSeeds, cup }: {
+  title: string;
+  teams: string[];
+  nationsLeagueSeeds?: string[];
+  cup: CupSnap;
+}) {
+  return (
+    <Panel title={title}>
+      <div className="grid gap-3 p-3 lg:grid-cols-[minmax(190px,1fr)_minmax(0,2fr)]">
+        <div className="flex h-full flex-col rounded-md border border-navy-600/70 bg-navy-900/40 px-2">
+          {teams.map((code, index) => (
+            <div key={code} className={`flex min-h-0 flex-1 items-center justify-between gap-3 px-1 text-sm ${index > 0 ? "border-t border-navy-700/60" : ""}`}>
+              <span><span className="mr-2 text-navy-300">Seed {index + 1}</span><NationLink code={code} /></span>
+              {nationsLeagueSeeds?.includes(code) &&
+                <span className="rounded bg-navy-600 px-2 py-0.5 text-xs font-bold text-white">NL</span>}
+            </div>
+          ))}
+        </div>
+        <div className="min-w-0 rounded-md border border-navy-600/70 bg-navy-900/40 p-2">
+          <CupBracketTree cup={cup} showFlag />
+        </div>
+      </div>
+    </Panel>
   );
 }
 

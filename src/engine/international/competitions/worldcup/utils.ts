@@ -1,4 +1,5 @@
 import { shuffledCopy } from "../../../shared/random";
+import { pairSeededOpponents } from "../../../shared/knockout24";
 import { createInternationalPlayoffPaths } from "../playoffPaths";
 import type { InternationalCompetitionGroup } from "../cupCommon";
 import {
@@ -69,7 +70,8 @@ export function createBalancedGroups(
   teams: string[],
   groupCount: number,
   seedRanks: Record<string, number>,
-  nameOffset = 0
+  nameOffset = 0,
+  homeAndAway = true
 ): InternationalCompetitionGroup[] {
   if (groupCount < 1 || teams.length < groupCount) {
     throw new Error(`World Cup qualifying cannot distribute ${teams.length} teams into ${groupCount} groups.`);
@@ -94,7 +96,7 @@ export function createBalancedGroups(
     teamIndex += pot.length;
     pot.forEach((groupIndex, index) => groups[groupIndex].teams.push(drawn[index]));
   }
-  return groups.map(group => ({ ...group, matches: createGroupFixtures(group.teams) }));
+  return groups.map(group => ({ ...group, matches: createGroupFixtures(group.teams, homeAndAway) }));
 }
 
 /** World Cup edition IDs are `WCQ-<tournament year>`. */
@@ -251,10 +253,7 @@ export function rankGroupPlaces(
 
 export function makeTies(teams: string[], idPrefix: string, year: number, windowId: string): WorldCupTie[] {
   if (teams.length % 2 !== 0) throw new Error(`${idPrefix} needs an even number of teams to form ties.`);
-  const ranked = [...teams];
-  return Array.from({ length: ranked.length / 2 }, (_, index) => {
-    const team1 = ranked[index];
-    const team2 = ranked[ranked.length - 1 - index];
+  return pairSeededOpponents(teams).map(({ home: team1, away: team2 }, index) => {
     const tieId = `${idPrefix}-${index + 1}`;
     // The tie ID prefix is `<phase>-<tournament year>`, which identifies the phase before the ties are scheduled.
     const [stage, tournamentYear] = idPrefix.split("-");

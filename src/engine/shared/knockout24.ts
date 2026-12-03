@@ -21,24 +21,39 @@ export interface KnockoutPair {
 
 const thirdPlaceAssignments = thirdPlaceAssignmentsRaw as ThirdPlaceAssignmentMap;
 
+export const ROUND_OF_16_PAIRINGS = [
+  ["2A", "2C"], ["1D", "T3"], ["1B", "T1"], ["1F", "2E"],
+  ["1C", "T2"], ["1E", "2D"], ["1A", "T0"], ["2B", "2F"]
+];
+export const QUARTERFINAL_PAIRINGS = [["1A", "2B"], ["1C", "2D"], ["1B", "2A"], ["1D", "2C"]];
+export const SEMIFINAL_PAIRINGS = [["1A", "2B"], ["1B", "2A"]];
+
+/** Resolves group places and indexed third-place assignments into a knockout draw. */
+export function resolveGroupKnockoutPairings(
+  groups: { code: string; group: string; position: number }[][],
+  pairings: readonly (readonly string[])[],
+  thirdPlaceAssignment = ""
+): KnockoutPair[] {
+  const slots = new Map<string, string>(groups.flatMap(group => group.map(row => [`${row.position}${row.group}`, row.code] as const)));
+  for (const [index, group] of [...thirdPlaceAssignment].entries()) {
+    const code = slots.get(`3${group}`);
+    if (code) slots.set(`T${index}`, code);
+  }
+  return pairings.map(([homeSlot, awaySlot]) => {
+    const home = slots.get(homeSlot);
+    const away = slots.get(awaySlot);
+    if (!home || !away) throw new Error(`Missing group-stage qualifier for ${homeSlot} vs ${awaySlot}.`);
+    return { home, away };
+  });
+}
+
 /** Builds the fixed 24-team round of 16, including the configured third-place matchups. */
 export function createTwentyFourTeamRoundOf16(groups: TwentyFourTeamStanding[][]): KnockoutPair[] {
   if (groups.length !== 6 || groups.some(group => group.length !== 4)) {
     throw new Error("A 24-team knockout draw requires six completed groups of four teams.");
   }
 
-  const winners = new Map<string, string>();
-  const runnersUp = new Map<string, string>();
-  const thirdPlaceTeams: TwentyFourTeamStanding[] = [];
-  for (const group of groups) {
-    const standings = [...group].sort((a, b) => a.position - b.position);
-    const name = standings[0].group;
-    winners.set(name, standings[0].code);
-    runnersUp.set(name, standings[1].code);
-    thirdPlaceTeams.push(standings[2]);
-  }
-
-  const bestThirds = thirdPlaceTeams
+  const bestThirds = groups.flatMap(group => group.filter(row => row.position === 3))
     .sort((a, b) =>
       b.points - a.points ||
       b.goalDifference - a.goalDifference ||
@@ -52,34 +67,13 @@ export function createTwentyFourTeamRoundOf16(groups: TwentyFourTeamStanding[][]
     throw new Error(`No round-of-16 third-place assignment is configured for groups "${qualifiedGroups}".`);
   }
 
-  const thirdByGroup = new Map(bestThirds.map(team => [team.group, team.code]));
-  const thirdForWinner = (group: string): string => {
-    const opponentGroup = assignment[group.charCodeAt(0) - "A".charCodeAt(0)];
-    const opponent = thirdByGroup.get(opponentGroup);
-    if (!opponent) throw new Error(`Invalid third-place assignment: Group ${group} cannot face Group ${opponentGroup}.`);
-    return opponent;
-  };
-  const winner = (group: string) => {
-    const team = winners.get(group);
-    if (!team) throw new Error(`Missing Group ${group} winner in 24-team bracket.`);
-    return team;
-  };
-  const runner = (group: string) => {
-    const team = runnersUp.get(group);
-    if (!team) throw new Error(`Missing Group ${group} runner-up in 24-team bracket.`);
-    return team;
-  };
+  return resolveGroupKnockoutPairings(groups, ROUND_OF_16_PAIRINGS, assignment);
+}
 
-  return [
-    { home: runner("A"), away: runner("C") },
-    { home: winner("D"), away: thirdForWinner("D") },
-    { home: winner("B"), away: thirdForWinner("B") },
-    { home: winner("F"), away: runner("E") },
-    { home: winner("C"), away: thirdForWinner("C") },
-    { home: winner("E"), away: runner("D") },
-    { home: winner("A"), away: thirdForWinner("A") },
-    { home: runner("B"), away: runner("F") }
-  ];
+/** Matches the highest remaining seed with the lowest for each two-legged tie. */
+export function pairSeededOpponents(teams: readonly string[]): KnockoutPair[] {
+  if (teams.length % 2 !== 0) throw new Error("An even number of teams is required to form ties.");
+  return teams.slice(0, teams.length / 2).map((home, index) => ({ home, away: teams[teams.length - 1 - index] }));
 }
 
 /** Pairs adjacent winners to create the next single-elimination round. */

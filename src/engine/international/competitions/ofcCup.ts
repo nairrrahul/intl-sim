@@ -1,13 +1,14 @@
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
 import { shuffledCopy } from "../../shared/random";
+import { SEMIFINAL_PAIRINGS } from "../../shared/knockout24";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
 import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
 import type { FixedCompetitionHosts } from "./fixedHosts";
 import {
   THIRD_PLACE_MATCH_ID, createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings,
-  getKnockoutLosers
+  getCupKnockoutPairings, getKnockoutLosers
 } from "./cupCommon";
 import type { InternationalCompetitionEdition, InternationalCompetitionGroup, InternationalCompetitionKnockoutMatch } from "./cupCommon";
 import { createMatch, finalsCompetition, qualifyingCompetition, setWindow, windowOptions } from "../matchInfo";
@@ -280,12 +281,9 @@ export function startOfcCupSemiFinals(edition: InternationalCompetitionEdition):
   if (edition.groups.some(group => group.matches.flat().some(match =>
     match.goalInfo === null
   ))) return null;
-  const groupA = getInternationalCupStandings(edition, edition.groups.find(group => group.name === "A")!).map(row => row.code);
-  const groupB = getInternationalCupStandings(edition, edition.groups.find(group => group.name === "B")!).map(row => row.code);
-  const matches = [
-    makeKnockoutMatch(edition, "SF-1", groupA[0], groupB[1]),
-    makeKnockoutMatch(edition, "SF-2", groupB[0], groupA[1])
-  ];
+  const matches = getCupKnockoutPairings(edition, SEMIFINAL_PAIRINGS).map(({ home, away }, index) =>
+    makeKnockoutMatch(edition, `SF-${index + 1}`, home, away)
+  );
   edition.knockout = [{ label: "Semi-Finals", matches }];
   return { kind: "ofcCup", label: "OFC Cup · Semi-Finals", leftOut: null, matches: matches.map(match => match.fixture) };
 }

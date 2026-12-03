@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useMatch } from "react-router-dom";
 import { useGameStore } from "./store/gameStore";
 import { Layout } from "./ui/components/layout/Layout";
 import Start from "./ui/pages/Start";
@@ -32,14 +32,18 @@ import Upsets from "./ui/pages/frivolities/Upsets";
 import Awards from "./ui/pages/frivolities/Awards";
 import TournamentAppearances from "./ui/pages/frivolities/TournamentAppearances";
 import ChangeOfAssociation from "./ui/pages/frivolities/ChangeOfAssociation";
+import CompetitionArena from "./ui/arena/CompetitionArena";
 
 const WORLD_CUP_QUALIFYING_CONFEDERATIONS = ["UEFA", "CONCACAF", "CONMEBOL", "OFC", "AFC", "CAF"] as const;
 
 export default function App() {
   useGameStore(state => state.tick);
   const game = useGameStore(state => state.game);
+  const arena = useMatch("/competition-arena/*");
+  const start = useMatch("/start");
 
-  if (!game) return <Start />;
+  if (arena) return <Routes><Route path="/competition-arena/*" element={<CompetitionArena />} /></Routes>;
+  if (start || !game) return <Start />;
 
   return (
     <Layout>

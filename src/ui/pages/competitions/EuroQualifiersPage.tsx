@@ -9,8 +9,8 @@ import { getEuroQualifierStandings } from "../../../engine/international/competi
 import type { EuroQualifyingEdition } from "../../../engine/international/competitions/euroQualifiers";
 import type { CupSnap, TeamRef } from "../../bracketTypes";
 import { useGame } from "../../../store/gameStore";
-import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
-import { CupBracketTree } from "../../components/brackets";
+import { Empty, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
+import { SeededPlayoffPath } from "../../components/brackets";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
 
@@ -122,22 +122,8 @@ function Playoffs(props: {
       </Panel>
       <div className="space-y-4">
         {paths.map(({ path, bracket }) => (
-          <Panel key={path.name} title={`Path ${path.name}`}>
-            <div className="grid gap-3 p-3 lg:grid-cols-[minmax(190px,1fr)_minmax(0,2fr)]">
-              <div className="flex h-full flex-col rounded-md border border-navy-600/70 bg-navy-900/40 px-2">
-                {path.teams.map((code, index) => (
-                  <div key={code} className={`flex min-h-0 flex-1 items-center justify-between gap-3 px-1 text-sm ${index > 0 ? "border-t border-navy-700/60" : ""}`}>
-                    <span><span className="mr-2 text-navy-300">Seed {index + 1}</span><NationLink code={code} /></span>
-                    {edition.playoffBottomSeeds.includes(code) &&
-                      <span className="rounded bg-navy-600 px-2 py-0.5 text-xs font-bold text-white">NL</span>}
-                  </div>
-                ))}
-              </div>
-              <div className="min-w-0 rounded-md border border-navy-600/70 bg-navy-900/40 p-2">
-                <CupBracketTree cup={bracket} showFlag />
-              </div>
-            </div>
-          </Panel>
+          <SeededPlayoffPath key={path.name} title={`Path ${path.name}`} teams={path.teams}
+            nationsLeagueSeeds={edition.playoffBottomSeeds} cup={bracket} />
         ))}
       </div>
     </div>

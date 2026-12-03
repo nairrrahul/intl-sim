@@ -17,6 +17,7 @@ import type { CompetitionName, InternationalMatch, InternationalState } from "./
 import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
+type Scoreline = { homeGoals: number; awayGoals: number };
 
 /** U20 tournament matches are played by the nations' U20 teams. */
 export const isYouthMatch = (match: InternationalMatch): boolean => match.kind.startsWith("u20");
@@ -58,15 +59,23 @@ interface TieRef {
   firstLeg: InternationalMatch;
 }
 
+/** Resolves the aggregate in the first leg's home/away order. */
+export function resolveTwoLeggedTie(
+  firstHome: MatchTeam, firstAway: MatchTeam, firstLeg: Scoreline, secondLeg: Scoreline
+) {
+  const firstHomeAggregate = firstLeg.homeGoals + secondLeg.awayGoals;
+  const firstAwayAggregate = firstLeg.awayGoals + secondLeg.homeGoals;
+  if (firstHomeAggregate !== firstAwayAggregate) {
+    return { winner: firstHomeAggregate > firstAwayAggregate ? firstHome.code : firstAway.code, shootout: null };
+  }
+  const shootout = simulatePenaltyShootoutOnly(firstHome, firstAway);
+  return { winner: parseKOMatchWinner(shootout).code, shootout };
+}
+
 /** Winner by aggregate over two legs, or by a penalty shootout when level. */
 function decideTie(state: InternationalState, tie: TieRef, secondLegHomeGoals: number, secondLegAwayGoals: number, youth = false) {
-  const aggregateTeam1 = tie.firstLeg.goalInfo!.homeGoals + secondLegAwayGoals;
-  const aggregateTeam2 = tie.firstLeg.goalInfo!.awayGoals + secondLegHomeGoals;
-  if (aggregateTeam1 !== aggregateTeam2) {
-    return { winner: aggregateTeam1 > aggregateTeam2 ? tie.team1 : tie.team2, shootout: null };
-  }
-  const shootout = simulatePenaltyShootoutOnly(toMatchTeam(state, tie.team1, youth), toMatchTeam(state, tie.team2, youth));
-  return { winner: parseKOMatchWinner(shootout).code, shootout };
+  return resolveTwoLeggedTie(toMatchTeam(state, tie.team1, youth), toMatchTeam(state, tie.team2, youth),
+    tie.firstLeg.goalInfo!, { homeGoals: secondLegHomeGoals, awayGoals: secondLegAwayGoals });
 }
 
 function assertFirstLegPlayed(tie: TieRef | undefined | null, description: string): asserts tie is TieRef {
@@ -212,19 +221,14 @@ function recordKnockoutWinner(state: InternationalState, match: InternationalMat
 // Playing a match
 // ---------------------------------------------------------------------------
 
-/** God Mode: the forced scoreline as a match result (a drawn knockout goes to a randomized shootout). */
-function createRiggedResult(
-  rigged: NonNullable<InternationalMatch["rigged"]>,
-  homeTeam: MatchTeam,
-  awayTeam: MatchTeam,
-  isKnockout: boolean
+export function simulateFixtureScore(
+  home: MatchTeam, away: MatchTeam, kind: string, knockout: boolean, forced?: Scoreline
 ): MatchResult {
-  const shootout = isKnockout && rigged.homeGoals === rigged.awayGoals
-    ? simulatePenaltyShootoutOnly(homeTeam, awayTeam)
-    : null;
+  if (!forced) return simulateMatch(home, away, knockout, kind);
+  const shootout = knockout && forced.homeGoals === forced.awayGoals ? simulatePenaltyShootoutOnly(home, away) : null;
   return {
-    homeGoalInfo: { homeTeam, homeGoals: rigged.homeGoals, penalties: shootout?.homeGoalInfo.penalties ?? null },
-    awayGoalInfo: { awayTeam, awayGoals: rigged.awayGoals, penalties: shootout?.awayGoalInfo.penalties ?? null }
+    homeGoalInfo: { homeTeam: home, homeGoals: forced.homeGoals, penalties: shootout?.homeGoalInfo.penalties ?? null },
+    awayGoalInfo: { awayTeam: away, awayGoals: forced.awayGoals, penalties: shootout?.awayGoalInfo.penalties ?? null }
   };
 }
 
@@ -236,9 +240,7 @@ export function playMatch(state: InternationalState, match: InternationalMatch):
   const homeTeam = toMatchTeam(state, match.home, youth);
   const awayTeam = toMatchTeam(state, match.away, youth);
 
-  const result = match.rigged
-    ? createRiggedResult(match.rigged, homeTeam, awayTeam, isKnockoutMatch(match))
-    : simulateMatch(homeTeam, awayTeam, isKnockoutMatch(match), match.kind);
+  const result = simulateFixtureScore(homeTeam, awayTeam, match.kind, isKnockoutMatch(match), match.rigged);
   const homeGoals = result.homeGoalInfo.homeGoals;
   const awayGoals = result.awayGoalInfo.awayGoals;
   const tie = resolveSecondLeg(state, match, homeGoals, awayGoals);

@@ -1,6 +1,6 @@
 import thirdPlaceAssignmentsRaw from "../../data/p3_48.json";
 import { getConfederation } from "../../../nations/nations";
-import { pairKnockoutWinners } from "../../../shared/knockout24";
+import { pairKnockoutWinners, resolveGroupKnockoutPairings } from "../../../shared/knockout24";
 import { shuffledCopy } from "../../../shared/random";
 import { THIRD_PLACE_MATCH_ID, assignHostsToGroups, getKnockoutLosers } from "../cupCommon";
 import { createGroupFixtures, getStandings, worldCupTournamentYear } from "./utils";
@@ -10,6 +10,11 @@ import type { InternationalMatch, InternationalRound } from "../../types";
 
 const groupNames = [..."ABCDEFGHIJKL"];
 const thirdPlaceAssignments = thirdPlaceAssignmentsRaw as Record<string, string>;
+
+export const WORLD_CUP_ROUND_OF_32_PAIRINGS = [
+  ["1E", "T3"], ["1I", "T5"], ["2A", "2B"], ["1F", "2C"], ["2K", "2L"], ["1H", "2J"], ["1D", "T2"], ["1G", "T4"],
+  ["1C", "2F"], ["2E", "2I"], ["1A", "T0"], ["1L", "T7"], ["1J", "2H"], ["2D", "2G"], ["1B", "T1"], ["1K", "T6"]
+];
 
 function confederation(code: string): string {
   const value = getConfederation(code);
@@ -164,35 +169,10 @@ export function startWorldCupRoundOf32(tournament: WorldCupTournament): Internat
   if (!assignment || assignment.length !== 8) {
     throw new Error(`World Cup third-place assignment is missing for groups "${assignmentKey}".`);
   }
-  const thirdByGroup = new Map(bestThirds.map(row => [row.group, row.code]));
-  const winnerByGroup = new Map(rows.map(group => [group[0].group, group[0].code]));
-  const runnerByGroup = new Map(rows.map(group => [group[1].group, group[1].code]));
-  const matchups: [string, string][] = [
-    [winnerByGroup.get("E")!, thirdByGroup.get(assignment[0])!],
-    [winnerByGroup.get("I")!, thirdByGroup.get(assignment[5])!],
-    [runnerByGroup.get("A")!, runnerByGroup.get("B")!],
-    [winnerByGroup.get("F")!, runnerByGroup.get("C")!],
-    [runnerByGroup.get("K")!, runnerByGroup.get("L")!],
-    [winnerByGroup.get("H")!, runnerByGroup.get("J")!],
-    [winnerByGroup.get("D")!, thirdByGroup.get(assignment[2])!],
-    [winnerByGroup.get("G")!, thirdByGroup.get(assignment[4])!],
-    [winnerByGroup.get("C")!, runnerByGroup.get("F")!],
-    [runnerByGroup.get("E")!, runnerByGroup.get("I")!],
-    [winnerByGroup.get("A")!, thirdByGroup.get(assignment[0])!],
-    [winnerByGroup.get("L")!, thirdByGroup.get(assignment[7])!],
-    [winnerByGroup.get("J")!, runnerByGroup.get("H")!],
-    [runnerByGroup.get("D")!, runnerByGroup.get("G")!],
-    [winnerByGroup.get("B")!, thirdByGroup.get(assignment[1])!],
-    [winnerByGroup.get("K")!, thirdByGroup.get(assignment[6])!]
-  ];
-  // The documented assignment is ordered for winners 1A, 1B, 1D, 1E, 1G, 1I, 1K, 1L.
-  matchups[0][1] = thirdByGroup.get(assignment[3])!;
-  matchups[1][1] = thirdByGroup.get(assignment[5])!;
-  matchups[10][1] = thirdByGroup.get(assignment[0])!;
-  matchups[11][1] = thirdByGroup.get(assignment[7])!;
+  const matchups = resolveGroupKnockoutPairings(rows, WORLD_CUP_ROUND_OF_32_PAIRINGS, assignment);
   tournament.knockout = [{
     label: "Round of 32",
-    matches: matchups.map(([home, away], index) => ({
+    matches: matchups.map(({ home, away }, index) => ({
       id: `R32-${index + 1}`, home, away,
       fixture: fixture(tournament, `R32-${index + 1}`, home, away), winner: null
     }))

@@ -74,6 +74,15 @@ export type PlayedMatch = InternationalMatch & { goalInfo: MatchGoalInfo };
 
 export const isPlayed = (match: InternationalMatch): match is PlayedMatch => match.goalInfo !== null;
 
+export function setMatchRig(match: InternationalMatch, homeGoals: number, awayGoals: number): string | null {
+  if (isPlayed(match)) return "This match has already been played.";
+  for (const goals of [homeGoals, awayGoals]) {
+    if (!Number.isInteger(goals) || goals < 0 || goals > 99) return "Goals must be whole numbers from 0 to 99.";
+  }
+  match.rigged = { homeGoals, awayGoals };
+  return null;
+}
+
 export const getCompetitionName = (match: InternationalMatch): CompetitionName | null =>
   match.competitionInformation?.competitionName ?? null;
 

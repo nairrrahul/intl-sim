@@ -1,8 +1,9 @@
 import type { InternationalRound, InternationalState } from "../types";
+import { SEMIFINAL_PAIRINGS } from "../../shared/knockout24";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
 import {
   THIRD_PLACE_MATCH_ID, createInternationalCupGroupMatches, drawInternationalCupGroups,
-  getInternationalCupStandings, getKnockoutLosers, makeKnockoutMatch
+  getCupKnockoutPairings, getKnockoutLosers, makeKnockoutMatch
 } from "./cupCommon";
 import type { InternationalCompetitionEdition } from "./cupCommon";
 
@@ -143,14 +144,9 @@ export function advanceConfedCupRound(edition: ConfedCupEdition, roundIndex: num
     if (edition.groups.some(group => group.matches.flat().some(match => match.goalInfo === null))) {
       return null;
     }
-    const placed = Object.fromEntries(edition.groups.map(group => [
-      group.name,
-      getInternationalCupStandings(edition, group).slice(0, 2).map(row => row.code)
-    ])) as Record<"A" | "B", string[]>;
-    const semiFinals = [
-      makeKnockoutMatch(edition, "SF1", placed.A[0], placed.B[1], "confedCup"),
-      makeKnockoutMatch(edition, "SF2", placed.B[0], placed.A[1], "confedCup")
-    ];
+    const semiFinals = getCupKnockoutPairings(edition, SEMIFINAL_PAIRINGS).map(({ home, away }, index) =>
+      makeKnockoutMatch(edition, `SF${index + 1}`, home, away, "confedCup")
+    );
     edition.knockout = [{ label: "Semi-Finals", matches: semiFinals }];
     return roundOf("Semi-Finals", semiFinals);
   }

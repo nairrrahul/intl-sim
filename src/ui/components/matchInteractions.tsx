@@ -6,6 +6,13 @@ import { getNationName } from "../../engine/nations/nations";
 import type { InternationalMatch } from "../../engine/international/types";
 import { Modal } from "./common";
 import { MatchModal } from "./MatchModal";
+import type { ActionResult } from "../../engine/game";
+
+interface MatchActions {
+  rig: (match: InternationalMatch, homeGoals: number, awayGoals: number) => ActionResult;
+  clearRig: (match: InternationalMatch) => void;
+  renderPlayer?: (id: string) => ReactNode;
+}
 
 /** Red outline marking a rigged match (an outline, not a fill, so it never reads as a highlight). */
 const RIGGED_CLASS = "outline outline-2 -outline-offset-2 outline-red-500 rounded-sm";
@@ -45,15 +52,14 @@ interface MenuState {
   y: number;
 }
 
-function RigDialog(props: { match: InternationalMatch; onClose: () => void }) {
+function RigDialog(props: { match: InternationalMatch; rig: MatchActions["rig"]; onClose: () => void }) {
   const { match } = props;
-  const rig = useGameStore(s => s.godRigMatch);
   const [home, setHome] = useState(String(match.rigged?.homeGoals ?? 1));
   const [away, setAway] = useState(String(match.rigged?.awayGoals ?? 0));
   const [error, setError] = useState<string | null>(null);
 
   const save = () => {
-    const result = rig(match, Number(home), Number(away));
+    const result = props.rig(match, Number(home), Number(away));
     if (result.ok) props.onClose();
     else setError(result.error ?? "Unable to rig this match.");
   };
@@ -79,9 +85,9 @@ function RigDialog(props: { match: InternationalMatch; onClose: () => void }) {
 }
 
 /** Provides match details (click) and God Mode rigging (right-click) to every fixture rendered beneath it. */
-export function MatchInteractionsProvider(props: { godMode: boolean; children: ReactNode }) {
-  const clearRig = useGameStore(s => s.godClearRig);
-  const initializeGoalDisplayMinutes = useGameStore(s => s.initializeGoalDisplayMinutes);
+export function MatchInteractionsProvider(props: { godMode: boolean; actions?: MatchActions; children: ReactNode }) {
+  const gameRig = useGameStore(s => s.godRigMatch);
+  const gameClearRig = useGameStore(s => s.godClearRig);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialogMatch, setDialogMatch] = useState<InternationalMatch | null>(null);
   const [detailsMatches, setDetailsMatches] = useState<InternationalMatch[]>([]);
@@ -131,10 +137,11 @@ export function MatchInteractionsProvider(props: { godMode: boolean; children: R
         return {
           // Links inside a fixture (nations, players) keep their own behaviour.
           onClick: event => {
-            if (!(event.target as HTMLElement).closest("a")) setDetailsMatches(played);
+            if ((event.target as HTMLElement).closest("a")) return;
+            setDetailsMatches(played);
           },
           ...(rigMenu ? { onContextMenu: rigMenu } : {}),
-          "data-tooltip": "Click for match details"
+          "data-tooltip": rigMenu ? "Click for match details · Right-click to rig the next leg" : "Click for match details"
         };
       }
       if (!rigMenu || !unplayedLeg) return {};
@@ -159,14 +166,17 @@ export function MatchInteractionsProvider(props: { godMode: boolean; children: R
             Rig match…
           </button>
           {menu.match.rigged && (
-            <button className="block w-full px-3 py-1.5 text-left hover:bg-navy-700" onClick={() => { clearRig(menu.match); setMenu(null); }}>
+            <button className="block w-full px-3 py-1.5 text-left hover:bg-navy-700" onClick={() => {
+              (props.actions?.clearRig ?? gameClearRig)(menu.match);
+              setMenu(null);
+            }}>
               Clear rig
             </button>
           )}
         </div>
       )}
-      {dialogMatch && <RigDialog match={dialogMatch} onClose={() => setDialogMatch(null)} />}
-      {detailsMatches.length > 0 && <MatchModal matches={detailsMatches} onClose={() => setDetailsMatches([])} />}
+      {dialogMatch && <RigDialog match={dialogMatch} rig={props.actions?.rig ?? gameRig} onClose={() => setDialogMatch(null)} />}
+      {detailsMatches.length > 0 && <MatchModal matches={detailsMatches} renderPlayer={props.actions?.renderPlayer} onClose={() => setDetailsMatches([])} />}
     </MatchInteractionContext.Provider>
   );
 }

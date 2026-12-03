@@ -13,6 +13,7 @@ import type { CompetitionKey, CupEditionLike } from "../../../engine/internation
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
 import type { CupSnap, TeamRef } from "../../bracketTypes";
+import { scoreSnapshot } from "../../competitionSnapshots";
 
 type Tab = "draw" | "predictions" | "groups" | "knockout" | "stats" | "history";
 
@@ -213,18 +214,7 @@ function toCupSnap(edition: InternationalCompetitionEdition): CupSnap {
         id: match.id,
         home: toTeamRef(match.home, edition),
         away: toTeamRef(match.away, edition),
-        score: match.fixture.goalInfo === null
-          ? null
-          : {
-              h: match.fixture.goalInfo.homeGoals,
-              a: match.fixture.goalInfo.awayGoals,
-              ...(match.fixture.homePenalties && match.fixture.awayPenalties
-                ? {
-                    ph: match.fixture.homePenalties.filter(kick => kick === "O").length,
-                    pa: match.fixture.awayPenalties.filter(kick => kick === "O").length
-                  }
-                : {})
-            },
+        score: scoreSnapshot(match.fixture),
         winner: match.winner ? toTeamRef(match.winner, edition) : null,
         bye: false,
         fixture: match.fixture

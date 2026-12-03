@@ -1,8 +1,22 @@
+import { useState } from "react";
+import { Link, useMatch, useNavigate } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import { LoadGameButton } from "../components/SaveLoad";
+import { ConfirmDialog } from "../components/common";
 
 export default function Start() {
   const startGame = useGameStore(s => s.startGame);
+  const hasGame = useGameStore(s => s.game !== null);
+  const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const startRoute = useMatch("/start");
+  const navigate = useNavigate();
+
+  const enterSimulation = () => { if (startRoute) navigate("/", { replace: true }); };
+  const startNewGame = () => {
+    setConfirmNewGame(false);
+    startGame();
+    enterSimulation();
+  };
 
   return (
     <div className="min-h-full bg-navy-950">
@@ -10,7 +24,10 @@ export default function Start() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="text-xs font-bold uppercase tracking-widest text-accent-yellow">FA.SIM</div>
-            <LoadGameButton className="btn-ghost" label="Load saved game" />
+            <div className="flex flex-wrap justify-end gap-2">
+              {hasGame && <Link to="/" className="btn-ghost">Resume simulation</Link>}
+              <LoadGameButton className="btn-ghost" label="Load saved game" confirmReplace={hasGame} onLoaded={enterSimulation} />
+            </div>
           </div>
           <h1 className="text-4xl font-bold mt-1">International Soccer Simulator</h1>
           <p className="text-navy-200 mt-2 max-w-2xl">
@@ -25,9 +42,23 @@ export default function Start() {
               Starts in the 2026-27 season
             </p>
           </div>
-          <button className="btn-yellow shrink-0" onClick={startGame}>Start simulation ▸</button>
+          <button className="btn-yellow shrink-0" onClick={() => hasGame ? setConfirmNewGame(true) : startNewGame()}>
+            Start simulation ▸
+          </button>
         </div>
+        <Link
+          to="/competition-arena"
+          className="panel mt-4 flex flex-col gap-3 p-4 hover:border-navy-500 focus-visible:outline focus-visible:outline-accent-yellow sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <h2 className="font-semibold">Competition Arena</h2>
+            <p className="text-sm text-navy-300">Simulate an exported competition or stage with your squads.</p>
+          </div>
+          <span className="btn-yellow shrink-0 self-start sm:self-auto">Open Arena ▸</span>
+        </Link>
       </div>
+      {confirmNewGame && <ConfirmDialog title="Start a new simulation?" confirmLabel="Start simulation"
+        message="This replaces the simulation currently in memory." onConfirm={startNewGame} onCancel={() => setConfirmNewGame(false)} />}
     </div>
   );
 }

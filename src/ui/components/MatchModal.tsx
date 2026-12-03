@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { useGame } from "../../store/gameStore";
+import { useGameStore } from "../../store/gameStore";
+import type { ReactNode } from "react";
 import { formatWindowLabel } from "../../engine/international/calendar/windows";
 import { getMatchStage } from "../../engine/international/nationViews";
 import { getPlayersById } from "../../engine/players/lookup";
@@ -72,17 +73,9 @@ function renderMinute(event: TimelineEvent): string {
 }
 
 /** One match's report: team names either side, events running down the page by minute. */
-function MatchReport(props: { match: InternationalMatch; heading?: string; onClose: () => void }) {
+function MatchReport(props: { match: InternationalMatch; heading?: string; renderPlayer: (id: string) => ReactNode }) {
   const { match } = props;
-  const game = useGame();
-  const playersById = getPlayersById(game.world.players);
-
-  const playerLink = (id: string) => {
-    const player = playersById.get(id);
-    return player
-      ? <Link to={`/player/${id}`} className="link" onClick={props.onClose}>{getPlayerName(player)}</Link>
-      : <span className="text-navy-300">Unknown player</span>;
-  };
+  const playerLink = props.renderPlayer;
 
   const {firstHalf, secondHalf, firstExtraTime, secondExtraTime, hasExtraTime, totalEvents} = buildTimeline(match);
   // Matches from saves that predate goal recording have a score but no goal events.
@@ -206,16 +199,13 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; onClo
             </div>
           </>
           }
-          {
-            (match.homePenalties && match.awayPenalties) &&
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
-              <PenaltyKicks kicks={match.homePenalties} side="home" />
-              <div className="text-center text-[12px] font-bold uppercase leading-7 tracking-widest text-navy-400">
-                Penalties
-              </div>
-              <PenaltyKicks kicks={match.awayPenalties} side="away" />
-            </div>
-          }
+        </div>
+      )}
+      {match.homePenalties && match.awayPenalties && (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
+          <PenaltyKicks kicks={match.homePenalties} side="home" />
+          <div className="text-center text-[12px] font-bold uppercase leading-7 tracking-widest text-navy-400">Penalties</div>
+          <PenaltyKicks kicks={match.awayPenalties} side="away" />
         </div>
       )}
     </section>
@@ -225,14 +215,22 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; onClo
 const LEG_HEADINGS = ["First leg", "Second leg"];
 
 /** The report for a match, or for each leg of a two-legged tie. */
-export function MatchModal(props: { matches: InternationalMatch[]; onClose: () => void }) {
+export function MatchModal(props: { matches: InternationalMatch[]; renderPlayer?: (id: string) => ReactNode; onClose: () => void }) {
   const [first] = props.matches;
   const multiple = props.matches.length > 1;
+  const players = useGameStore(state => props.renderPlayer ? undefined : state.game?.world.players);
+  const playersById = players && getPlayersById(players);
+  const renderPlayer = props.renderPlayer ?? (id => {
+    const player = playersById?.get(id);
+    return player
+      ? <Link to={`/player/${id}`} className="link" onClick={props.onClose}>{getPlayerName(player)}</Link>
+      : <span className="text-navy-300">Unknown player</span>;
+  });
   return (
     <Modal title={getCompetitionNameForKind(first.kind)} onClose={props.onClose} wide>
       <div className="space-y-8">
         {props.matches.map((match, index) => (
-          <MatchReport key={index} match={match} heading={multiple ? LEG_HEADINGS[index] ?? `Leg ${index + 1}` : undefined} onClose={props.onClose} />
+          <MatchReport key={index} match={match} heading={multiple ? LEG_HEADINGS[index] ?? `Leg ${index + 1}` : undefined} renderPlayer={renderPlayer} />
         ))}
       </div>
     </Modal>

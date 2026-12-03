@@ -10,13 +10,14 @@ import type { WorldCupConfederation, WorldCupEdition, WorldCupPhase } from "../.
 import { getStandings, rankGroupPlaces } from "../../../../engine/international/competitions/worldcup/utils";
 import { useGame } from "../../../../store/gameStore";
 import InternationalCupPage from "../InternationalCupPage";
-import { CupBracketTree, EuroTieCard } from "../../../components/brackets";
-import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../../components/common";
+import { CupBracketTree, EuroTieCard, SeededPlayoffPath } from "../../../components/brackets";
+import { Empty, PageHeader, Panel, SeasonSelect, Tabs } from "../../../components/common";
 import { InternationalGroupMatchdays } from "../../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../../components/tables";
 import { getAsiaThirdRoundProgression } from "../../../../engine/international/competitions/worldcup/asia";
 import { getConcacafThirdRoundProgression } from "../../../../engine/international/competitions/worldcup/concacaf";
 import { getPlayoff } from "../../../../engine/international/matchInfo";
+import { twoLeggedTieSnapshot } from "../../../competitionSnapshots";
 import type { InternationalMatch } from "../../../../engine/international/types";
 
 type PhaseConfig = { id: string; label: string };
@@ -50,34 +51,8 @@ function teamRef(code: string, teams: string[]): TeamRef {
 }
 
 function toTie(tie: WorldCupPhase["ties"][number], teams: string[]): EuroTieSnap {
-  const home = teamRef(tie.team1, teams);
-  const away = teamRef(tie.team2, teams);
-  const firstPlayed = tie.firstLeg.goalInfo !== null;
-  const secondPlayed = tie.secondLeg.goalInfo !== null;
-  const penalties = tie.secondLeg.homePenalties && tie.secondLeg.awayPenalties
-    ? {
-        h: 0,
-        a: 0,
-        ph: tie.secondLeg.awayPenalties.filter(kick => kick === "O").length,
-        pa: tie.secondLeg.homePenalties.filter(kick => kick === "O").length
-      }
-    : null;
-  return {
-    id: tie.id,
-    fixtures: [tie.firstLeg, tie.secondLeg],
-    home,
-    away,
-    bye: false,
-    legs: [
-      ...(firstPlayed ? [{ matchday: 1, score: { h: tie.firstLeg.goalInfo!.homeGoals, a: tie.firstLeg.goalInfo!.awayGoals } }] : []),
-      ...(secondPlayed ? [{ matchday: 2, score: { h: tie.secondLeg.goalInfo!.awayGoals, a: tie.secondLeg.goalInfo!.homeGoals } }] : [])
-    ],
-    aggregate: firstPlayed && secondPlayed
-      ? { h: tie.firstLeg.goalInfo!.homeGoals + tie.secondLeg.goalInfo!.awayGoals, a: tie.firstLeg.goalInfo!.awayGoals + tie.secondLeg.goalInfo!.homeGoals }
-      : null,
-    tiebreak: penalties,
-    winner: tie.winner ? tie.winner === tie.team1 ? home : away : null
-  };
+  return twoLeggedTieSnapshot(tie.id, tie.firstLeg, tie.secondLeg,
+    teamRef(tie.team1, teams), teamRef(tie.team2, teams), tie.winner);
 }
 
 function bracketSnapshot(phase: WorldCupPhase, pathIndex: number, fixtures: InternationalMatch[]): CupSnap {
@@ -173,26 +148,13 @@ function PhaseContent(props: {
           })}
         </div>
       )}
-      {phase.paths.map((path, index) => (
-        <Panel key={path.name} title={props.phaseName === "UEFAWCQP" ? `Path ${String.fromCharCode(65 + index)}` : path.name}>
-          <div className={props.phaseName === "UEFAWCQP" ? "grid gap-3 p-3 lg:grid-cols-[minmax(190px,1fr)_minmax(0,2fr)]" : ""}>
-            {props.phaseName === "UEFAWCQP" && (
-              <div className="flex h-full flex-col rounded-md border border-navy-600/70 bg-navy-900/40 px-2">
-                {path.teams.map((code, seedIndex) => (
-                  <div key={code} className={`flex min-h-0 flex-1 items-center justify-between gap-3 px-1 text-sm ${seedIndex > 0 ? "border-t border-navy-700/60" : ""}`}>
-                    <span><span className="mr-2 text-navy-300">Seed {seedIndex + 1}</span><NationLink code={code} /></span>
-                    {phase.bottomSeeds.includes(code) &&
-                      <span className="rounded bg-navy-600 px-2 py-0.5 text-xs font-bold text-white">NL</span>}
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className={props.phaseName === "UEFAWCQP" ? "min-w-0 rounded-md border border-navy-600/70 bg-navy-900/40 p-2" : ""}>
-              <CupBracketTree cup={bracketSnapshot(phase, index, props.fixtures)} showFlag />
-            </div>
-          </div>
-        </Panel>
-      ))}
+      {phase.paths.map((path, index) => {
+        const cup = bracketSnapshot(phase, index, props.fixtures);
+        return props.phaseName === "UEFAWCQP"
+          ? <SeededPlayoffPath key={path.name} title={`Path ${path.name}`} teams={path.teams}
+              nationsLeagueSeeds={phase.bottomSeeds} cup={cup} />
+          : <Panel key={path.name} title={path.name}><CupBracketTree cup={cup} showFlag /></Panel>;
+      })}
       {props.phaseName === "CAFWCQ" && (
         <InternationalNthPlacedTeamsTable
           place={2}

@@ -12,6 +12,8 @@ import type { WorldCupConfederation, WorldCupEdition } from "../international/co
 import type { CompetitionKey } from "../international/editionInsights";
 import type { Bracket } from "../shared/bracketTypes";
 import { getWorldCupAllocation } from "../international/competitions/worldcup/allocations";
+import { WORLD_CUP_ROUND_OF_32_PAIRINGS } from "../international/competitions/worldcup/tournament";
+import { QUARTERFINAL_PAIRINGS, ROUND_OF_16_PAIRINGS, SEMIFINAL_PAIRINGS } from "../shared/knockout24";
 import { computeRankings, MATCH_IMPORTANCE } from "../international/rankings";
 import { getConfederation, getNationName } from "../nations/nations";
 import thirdPlace24 from "../international/data/p3_24.json";
@@ -158,11 +160,9 @@ const FINALS_CODES: Record<CompetitionKey, string> = {
 export function exportFinals(key: CompetitionKey, edition: InternationalCompetitionEdition): CompetitionExport {
   const bestThirds = key === "worldCup" ? 8 : edition.groups.length === 6 ? 4 : 0;
   const firstRoundPairings = key === "worldCup"
-    ? [["1E","T3"],["1I","T5"],["2A","2B"],["1F","2C"],["2K","2L"],["1H","2J"],["1D","T2"],["1G","T4"],
-        ["1C","2F"],["2E","2I"],["1A","T0"],["1L","T7"],["1J","2H"],["2D","2G"],["1B","T1"],["1K","T6"]]
-    : bestThirds ? [["2A","2C"],["1D","T3"],["1B","T1"],["1F","2E"],["1C","T2"],["1E","2D"],["1A","T0"],["2B","2F"]]
-    : edition.groups.length === 2 ? [["1A","2B"],["1B","2A"]]
-    : [["1A","2B"],["1C","2D"],["1B","2A"],["1D","2C"]];
+    ? WORLD_CUP_ROUND_OF_32_PAIRINGS
+    : bestThirds ? ROUND_OF_16_PAIRINGS
+    : edition.groups.length === 2 ? SEMIFINAL_PAIRINGS : QUARTERFINAL_PAIRINGS;
   return {
     code: FINALS_CODES[key], editionId: edition.id, seasonYear: edition.year,
     tournamentYear: edition.year + (key === "confedCup" ? 0 : 1), hosts: edition.hosts, teams: edition.teams,

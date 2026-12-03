@@ -13,6 +13,7 @@ const BENCH_QUOTAS = {
 export const SENIOR_SUBSTITUTE_COUNT = Object.values(BENCH_QUOTAS.senior).reduce<number>((total, count) => total + count, 0);
 export const U20_SUBSTITUTE_COUNT = Object.values(BENCH_QUOTAS.u20).reduce<number>((total, count) => total + count, 0);
 const STARTERS = 11;
+type RatedPlayer = Pick<Player, "overall" | "position">;
 
 /** U20 team members must be this age or younger. */
 export const U20_MAX_AGE = 20;
@@ -37,12 +38,12 @@ function getFillOrder(requirements: Position[]): number[] {
 }
 
 /** Players best-first. The sort is stable, so equal overalls keep their original order. */
-export function rankByOverall(players: Player[]): Player[] {
-  const buckets: Player[][] = [];
+export function rankByOverall<P extends Pick<Player, "overall">>(players: P[]): P[] {
+  const buckets: P[][] = [];
   for (const player of players) {
     (buckets[player.overall] ??= []).push(player);
   }
-  const ranked: Player[] = [];
+  const ranked: P[] = [];
   for (let rating = RATING_MAX; rating >= 0; rating -= 1) {
     const bucket = buckets[rating];
     if (bucket) ranked.push(...bucket);
@@ -55,14 +56,14 @@ export function rankByOverall(players: Player[]): Player[] {
  * player for slot i). Returns null when the squad cannot fill every position. `ranked` is the squad sorted
  * best-first (pass it when trying several formations to avoid re-sorting).
  */
-export function selectBestStartingXI(players: Player[], formation: string, ranked = rankByOverall(players)): Player[] | null {
+export function selectBestStartingXI<P extends RatedPlayer>(players: P[], formation: string, ranked = rankByOverall(players)): P[] | null {
   const requirements = getFormationRequirements(formation);
-  const used = new Set<Player>();
-  const selected: Player[] = new Array(requirements.length);
+  const used = new Set<P>();
+  const selected: P[] = new Array(requirements.length);
 
   for (const slotIndex of getFillOrder(requirements)) {
     const required = requirements[slotIndex];
-    let best: Player | undefined;
+    let best: P | undefined;
     for (const player of ranked) {
       if (!used.has(player) && canPlayPosition(player.position, required)) {
         best = player;
@@ -100,7 +101,7 @@ function selectFallbackXI(players: Player[], formation: string): (Player | null)
   return selected;
 }
 
-export function averageOverall(xi: (Player | null)[]): number {
+export function averageOverall(xi: (Pick<Player, "overall"> | null)[]): number {
   return Math.round(xi.reduce((sum, player) => sum + (player ? player.overall : RATING_MIN), 0) / STARTERS);
 }
 
@@ -110,7 +111,7 @@ export interface FormationOption {
 }
 
 /** Every formation the squad can fill, best first. */
-export function getViableFormations(players: Player[], ranked = rankByOverall(players)): FormationOption[] {
+export function getViableFormations<P extends RatedPlayer>(players: P[], ranked = rankByOverall(players)): FormationOption[] {
   const options: FormationOption[] = [];
   for (const formation of Object.keys(FORMATIONS)) {
     const xi = selectBestStartingXI(players, formation, ranked);

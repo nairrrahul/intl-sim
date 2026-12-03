@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
 import { Link } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import { getConfederation, getNationName } from "../../engine/nations/nations";
@@ -6,6 +7,8 @@ import { FlagIcon } from "./FlagIcon";
 import { POSITION_GROUP } from "../format";
 import type { Position } from "../../engine/players/types";
 import { isGoldenBoot } from "../../engine/players/trophies";
+
+export const NationLinkDestination = createContext((code: string) => `/nation/${code}`);
 
 export function Panel(props: {
   title?: ReactNode;
@@ -119,6 +122,7 @@ export function PosBadge(props: { position: Position; size?: "default" | "large"
  * to it. `muted` is used for secondary nationalities; `noLink` renders it as plain text.
  */
 export function NationTag(props: { code: string | null; muted?: boolean; label?: "code" | "name"; noLink?: boolean; alignBaseline?: boolean }) {
+  const nationDestination = useContext(NationLinkDestination);
   if (!props.code) return <span className="text-navy-400">–</span>;
   const className = `${props.alignBaseline ? "inline" : "inline-flex items-center gap-[0.4em]"} whitespace-nowrap ${props.muted ? "text-navy-300" : ""}`;
   const content = (
@@ -131,7 +135,7 @@ export function NationTag(props: { code: string | null; muted?: boolean; label?:
     return <span data-tooltip={getNationName(props.code)} className={className}>{content}</span>;
   }
   return (
-    <Link to={`/nation/${props.code}`} data-tooltip={getNationName(props.code)} className={`${className} link`}>
+    <Link to={nationDestination(props.code)} data-tooltip={getNationName(props.code)} className={`${className} link`}>
       {content}
     </Link>
   );
@@ -269,10 +273,11 @@ export function compareSortValues(a: string | number | null, b: string | number 
 
 /** Flag + country name linking to the nation's page. */
 export function NationLink(props: { code: string; className?: string; hasExtraTime?: boolean; hasFlag?: boolean }) {
+  const nationDestination = useContext(NationLinkDestination);
   return (
     <span className="inline-flex items-end gap-[0.4em] whitespace-nowrap">
       <Link
-        to={`/nation/${props.code}`}
+        to={nationDestination(props.code)}
         className={`link inline-flex items-center gap-[0.4em] ${props.className ?? ""}`}
       >
         {props.hasFlag !== false && <FlagIcon code={props.code} />}

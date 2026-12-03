@@ -1,6 +1,6 @@
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
-import { createTwentyFourTeamRoundOf16, pairKnockoutWinners } from "../../shared/knockout24";
+import { createTwentyFourTeamRoundOf16, pairKnockoutWinners, pairSeededOpponents } from "../../shared/knockout24";
 import { shuffledCopy } from "../../shared/random";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
@@ -139,9 +139,7 @@ export function createAfcCupQualifierEdition(
   const preliminaryTeams = preliminaryCount > 0 ? nonHosts.slice(-preliminaryCount) : [];
   const preliminarySet = new Set(preliminaryTeams);
   const id = `AFCQ-${year}`;
-  const ties: GoldCupPlayoffTie[] = Array.from({ length: preliminaryTeams.length / 2 }, (_, index) => {
-    const team1 = preliminaryTeams[index];
-    const team2 = preliminaryTeams[preliminaryTeams.length - 1 - index];
+  const ties: GoldCupPlayoffTie[] = pairSeededOpponents(preliminaryTeams).map(({ home: team1, away: team2 }, index) => {
     const tieId = `${id}-T${index + 1}`;
     return {
       id: tieId,

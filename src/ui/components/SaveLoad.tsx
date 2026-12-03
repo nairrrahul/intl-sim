@@ -26,7 +26,7 @@ export function SaveGameButton(props: { className?: string }) {
   );
 }
 
-export function LoadGameButton(props: { className?: string; label?: string; confirmReplace?: boolean }) {
+export function LoadGameButton(props: { className?: string; label?: string; confirmReplace?: boolean; onLoaded?: () => void }) {
   const loadSave = useGameStore(s => s.loadSave);
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<SaveFile | null>(null);
@@ -36,6 +36,7 @@ export function LoadGameButton(props: { className?: string; label?: string; conf
     const problem = loadSave(file);
     if (problem) setError(problem);
     setPending(null);
+    if (!problem) props.onLoaded?.();
   };
 
   const handleFile = async (file: File | undefined) => {

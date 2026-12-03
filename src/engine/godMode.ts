@@ -7,6 +7,7 @@ import { getMatchdaySquads, getU20Candidates, getViableFormations, refreshNation
 import { commitPlayerToNation, initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
 import { getActiveWindow, getWindowCalendarYear } from "./international/calendar/windows";
 import type { InternationalMatch } from "./international/types";
+import { setMatchRig } from "./international/matchInfo";
 import { allocatePlayerId } from "./world/lifecycle";
 import { MAX_PLAYER_RATING, MAX_SECONDARY_POSITIONS, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
 import { POSITION_ORDER } from "./players/positions";
@@ -284,12 +285,8 @@ export function isMatchPlayed(match: InternationalMatch): boolean {
 export function rigMatch(game: Game, match: InternationalMatch, homeGoals: number, awayGoals: number): ActionResult {
   const blocked = requireGodMode(game);
   if (blocked) return blocked;
-  if (isMatchPlayed(match)) return fail("This match has already been played.");
-  for (const goals of [homeGoals, awayGoals]) {
-    if (!Number.isInteger(goals) || goals < 0 || goals > 99) return fail("Goals must be whole numbers from 0 to 99.");
-  }
-  match.rigged = { homeGoals, awayGoals };
-  return { ok: true };
+  const error = setMatchRig(match, homeGoals, awayGoals);
+  return error ? fail(error) : { ok: true };
 }
 
 export function clearRiggedMatch(game: Game, match: InternationalMatch): ActionResult {

@@ -1,0 +1,79 @@
+import { tallyGroupStandings } from "../international/competitions/cupCommon";
+import type { ArenaStage } from "./types";
+
+type Standing = ReturnType<typeof tallyGroupStandings>[number] & { drawOrder: number };
+
+const defaultOrder = ["points", "goalDifference", "goalsFor", "seedRank", "drawOrder"];
+
+export function compareStandings(stage: ArenaStage, a: Standing, b: Standing, criteria = defaultOrder): number {
+  const ranks = stage.definition.seeding?.standingsRanks ?? stage.definition.seeding?.ranks;
+  for (const criterion of criteria) {
+    switch (criterion) {
+      case "points": if (a.points !== b.points) return b.points - a.points; break;
+      case "goalDifference": if (a.goalDifference !== b.goalDifference) return b.goalDifference - a.goalDifference; break;
+      case "goalsFor": if (a.goalsFor !== b.goalsFor) return b.goalsFor - a.goalsFor; break;
+      case "seedRank": {
+        const diff = (ranks?.[a.code] ?? Number.MAX_SAFE_INTEGER) - (ranks?.[b.code] ?? Number.MAX_SAFE_INTEGER);
+        if (diff) return diff;
+        break;
+      }
+      case "countryCode": if (a.code !== b.code) return a.code.localeCompare(b.code); break;
+      case "drawOrder": if (a.drawOrder !== b.drawOrder) return a.drawOrder - b.drawOrder; break;
+    }
+  }
+  return 0;
+}
+
+export function arenaTables(stage: ArenaStage) {
+  const rules = stage.definition.rules;
+  const criteria = Array.isArray(rules?.tieBreakers) ? rules.tieBreakers : defaultOrder;
+  const points = rules?.points as Record<"win" | "draw" | "loss", number> | undefined;
+  return stage.groups.map(group => ({
+    name: group.name,
+    rows: tallyGroupStandings({
+      ...group, matches: stage.days.map(day => day.matches.filter(match => match.group === group.name))
+    }, points).map((row, drawOrder) => ({ ...row, drawOrder }))
+      .sort((a, b) => compareStandings(stage, a, b, criteria))
+  }));
+}
+
+export function bestPlaced(stage: ArenaStage, place: number, criteria?: string[]) {
+  return arenaTables(stage).flatMap(table => table.rows[place - 1] ? [{ ...table.rows[place - 1], group: table.name }] : [])
+    .sort((a, b) => compareStandings(stage, a, b, criteria));
+}
+
+export function finishGroupStage(stage: ArenaStage): void {
+  const rules = stage.definition.rules ?? {};
+  const places = rules.qualifies as {
+    perGroup?: number; groupWinners?: boolean; runnersUp?: number; bestRunnersUp?: number; bestThirds?: number;
+    bestFourthPlaces?: number; autoQualified?: string[]; top?: number; nextToIntercontinental?: number;
+  } | undefined;
+  const tables = arenaTables(stage);
+  const groupOrder = tables.flatMap(group => group.rows.map((row, index) => ({ row, index })))
+    .sort((a, b) => a.index - b.index || compareStandings(stage, a.row, b.row));
+  stage.winners = tables.map(group => group.rows[0].code);
+  stage.runnersUp = bestPlaced(stage, 2).map(row => row.code);
+  if (places) {
+    if (places.top !== undefined) {
+      stage.qualified = groupOrder.slice(0, places.top).map(entry => entry.row.code);
+      stage.playoffs = groupOrder.slice(places.top, places.top + (places.nextToIntercontinental ?? 0)).map(entry => entry.row.code);
+    } else {
+      stage.qualified = [
+        ...(places.autoQualified ?? []),
+        ...tables.flatMap(group => group.rows.slice(0, places.perGroup ?? Number(places.groupWinners ?? false)).map(row => row.code)),
+        ...stage.runnersUp.slice(0, places.runnersUp ?? places.bestRunnersUp ?? 0),
+        ...bestPlaced(stage, 3).slice(0, places.bestThirds ?? 0).map(row => row.code),
+        ...bestPlaced(stage, 4).slice(0, places.bestFourthPlaces ?? 0).map(row => row.code)
+      ];
+    }
+  }
+  if (rules.bestRunnerUpTo) {
+    stage.playoffs = bestPlaced(stage, 2, ["points", "goalsFor", "goalDifference", "countryCode"]).slice(0, 1).map(row => row.code);
+  }
+  if (typeof rules.promotion === "number" && rules.promotion > 0) {
+    stage.promoted = groupOrder.slice(0, rules.promotion).map(entry => entry.row.code);
+  }
+  if (typeof rules.relegation === "number" && rules.relegation > 0) {
+    stage.relegated = groupOrder.slice(-rules.relegation).map(entry => entry.row.code);
+  }
+}

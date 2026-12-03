@@ -1,4 +1,5 @@
 import { shuffledCopy } from "../../shared/random";
+import { QUARTERFINAL_PAIRINGS, resolveGroupKnockoutPairings } from "../../shared/knockout24";
 import hostGroupAllocationRaw from "../data/host_group_allocation.json";
 import { createMatch, finalsCompetition, windowOptions } from "../matchInfo";
 import type { InternationalMatch, InternationalRound, PredictedTier, StatLeaders } from "../types";
@@ -178,6 +179,25 @@ export function getInternationalCupStandings(
   edition: Pick<InternationalCompetitionEdition, "seedRanks">,
   group: InternationalCompetitionGroup
 ) {
+  return tallyGroupStandings(group).sort((a, b) =>
+    b.points - a.points ||
+    b.goalDifference - a.goalDifference ||
+    b.goalsFor - a.goalsFor ||
+    (edition.seedRanks[a.code] ?? Number.MAX_SAFE_INTEGER) -
+      (edition.seedRanks[b.code] ?? Number.MAX_SAFE_INTEGER)
+  );
+}
+
+export function getCupKnockoutPairings(edition: InternationalCompetitionEdition, pairings: readonly (readonly string[])[]) {
+  const groups = edition.groups.map(group => getInternationalCupStandings(edition, group).map((row, index) => ({
+    code: row.code, group: group.name, position: index + 1
+  })));
+  return resolveGroupKnockoutPairings(groups, pairings);
+}
+
+const standardGroupPoints = { win: 3, draw: 1, loss: 0 };
+
+export function tallyGroupStandings(group: InternationalCompetitionGroup, points = standardGroupPoints) {
   const rows = new Map(group.teams.map(code => [code, {
     code, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0
   }]));
@@ -196,28 +216,24 @@ export function getInternationalCupStandings(
     if (homeGoals > awayGoals) {
       home.won++;
       away.lost++;
-      home.points += 3;
+      home.points += points.win;
+      away.points += points.loss;
     } else if (homeGoals < awayGoals) {
       away.won++;
       home.lost++;
-      away.points += 3;
+      away.points += points.win;
+      home.points += points.loss;
     } else {
       home.drawn++;
       away.drawn++;
-      home.points++;
-      away.points++;
+      home.points += points.draw;
+      away.points += points.draw;
     }
   }
   return [...rows.values()].map(row => ({
     ...row,
     goalDifference: row.goalsFor - row.goalsAgainst
-  })).sort((a, b) =>
-    b.points - a.points ||
-    b.goalDifference - a.goalDifference ||
-    b.goalsFor - a.goalsFor ||
-    (edition.seedRanks[a.code] ?? Number.MAX_SAFE_INTEGER) -
-      (edition.seedRanks[b.code] ?? Number.MAX_SAFE_INTEGER)
-  );
+  }));
 }
 
 export function makeKnockoutMatch(
@@ -246,18 +262,8 @@ export function advanceInternationalCupRound(
     if (edition.groups.some(group => group.matches.flat().some(match => match.goalInfo === null))) {
       return null;
     }
-    const topTwo = Object.fromEntries(edition.groups.map(group => [
-      group.name,
-      getInternationalCupStandings(edition, group).slice(0, 2).map(row => row.code)
-    ])) as Record<"A" | "B" | "C" | "D", string[]>;
-    const quarterFinals = [
-      ["A", 0, "B", 1],
-      ["C", 0, "D", 1],
-      ["B", 0, "A", 1],
-      ["D", 0, "C", 1]
-    ] as const;
-    const matches = quarterFinals.map(([group1, place1, group2, place2], index) =>
-      makeKnockoutMatch(edition, `QF${index + 1}`, topTwo[group1][place1], topTwo[group2][place2], competition)
+    const matches = getCupKnockoutPairings(edition, QUARTERFINAL_PAIRINGS).map(({ home, away }, index) =>
+      makeKnockoutMatch(edition, `QF${index + 1}`, home, away, competition)
     );
     edition.knockout = [{ label: "Quarter-Finals", matches }];
     return { kind: competition, label: `${competitionLabel} · Quarter-Finals`, leftOut: null, matches: matches.map(match => match.fixture) };
