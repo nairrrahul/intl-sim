@@ -6,7 +6,12 @@ import type { Player, Position } from "../players/types";
 import type { World } from "../world/world";
 import type { NationTeam, SquadState } from "./types";
 
-export const SUBSTITUTE_COUNT = 7;
+const BENCH_QUOTAS = {
+  senior: { GK: 1, DEF: 3, MID: 3, FWD: 3 },
+  u20: { GK: 1, DEF: 2, MID: 2, FWD: 2 }
+} as const;
+export const SENIOR_SUBSTITUTE_COUNT = Object.values(BENCH_QUOTAS.senior).reduce<number>((total, count) => total + count, 0);
+export const U20_SUBSTITUTE_COUNT = Object.values(BENCH_QUOTAS.u20).reduce<number>((total, count) => total + count, 0);
 const STARTERS = 11;
 
 /** U20 team members must be this age or younger. */
@@ -118,10 +123,11 @@ export function getViableFormations(players: Player[], ranked = rankByOverall(pl
 export function selectSubstitutes(
   players: Player[],
   startingXI: (Player | null)[],
-  ranked = rankByOverall(players)
+  ranked = rankByOverall(players),
+  team: keyof typeof BENCH_QUOTAS = "senior"
 ): Player[] {
   const starters = new Set(startingXI);
-  const quotas = { GK: 1, DEF: 2, MID: 2, FWD: 2 } as const;
+  const quotas = BENCH_QUOTAS[team];
   const selected: Player[] = [];
 
   for (const [group, quota] of Object.entries(quotas) as [keyof typeof quotas, number][]) {
@@ -216,15 +222,16 @@ export function createEmptySquadState(): SquadState {
  * formation selection as the senior team. It cannot be formed without a viable formation and a full bench.
  */
 export function buildU20SquadState(candidates: Player[], previous: SquadState): SquadState {
-  const viableFormations = getViableFormations(candidates);
-  if (candidates.length < STARTERS + SUBSTITUTE_COUNT || viableFormations.length === 0) {
+  const ranked = rankByOverall(candidates);
+  const viableFormations = getViableFormations(candidates, ranked);
+  if (candidates.length < STARTERS + U20_SUBSTITUTE_COUNT || viableFormations.length === 0) {
     return { ...createEmptySquadState(), formation: previous.formation };
   }
   const keepLocked = previous.formationLocked && viableFormations.some(option => option.formation === previous.formation);
   const formation = keepLocked ? previous.formation : viableFormations[0].formation;
-  const startingXI = selectBestStartingXI(candidates, formation) as Player[];
-  const substitutes = selectSubstitutes(candidates, startingXI);
-  if (substitutes.length < SUBSTITUTE_COUNT) {
+  const startingXI = selectBestStartingXI(candidates, formation, ranked) as Player[];
+  const substitutes = selectSubstitutes(candidates, startingXI, ranked, "u20");
+  if (substitutes.length < U20_SUBSTITUTE_COUNT) {
     return { ...createEmptySquadState(), formation: previous.formation };
   }
   return {

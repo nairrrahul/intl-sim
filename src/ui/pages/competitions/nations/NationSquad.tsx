@@ -1,12 +1,19 @@
 import { useGame, useGameStore } from "../../../../store/gameStore";
 import { FORMATIONS, getFormationLayoutSlots, getFormationRequirements } from "../../../../engine/players/formations";
 import { getPlayerName } from "../../../../engine/players/display";
-import { SUBSTITUTE_COUNT, getU20Candidates, getViableFormations } from "../../../../engine/international/squads";
+import { U20_SUBSTITUTE_COUNT, getU20Candidates, getViableFormations } from "../../../../engine/international/squads";
 import { getSeniorNationCode } from "../../../../engine/players/nationality";
+import { POSITION_GROUP } from "../../../../engine/players/positions";
 import type { Player } from "../../../../engine/players/types";
 import { Empty, OvrBadge, Panel, PlayerLink, PosBadge } from "../../../components/common";
 
 const shortName = (player: Player): string => player.commonName || player.lastName;
+const BENCH_SECTIONS = [
+  { group: "GK", label: "GK" },
+  { group: "DEF", label: "DEF" },
+  { group: "MID", label: "MID" },
+  { group: "FWD", label: "ATK" }
+] as const;
 
 function Pitch(props: { formation: string; slots: (Player | null)[] }) {
   const requirements = getFormationRequirements(props.formation);
@@ -68,7 +75,7 @@ export default function NationSquad(props: { code: string; team?: "senior" | "u2
         <Empty>
           <span className="font-semibold">U20 Squad Cannot be Formed</span>
           <span className="block text-sm text-navy-300 mt-1">
-            It needs players aged 20 or under, outside the senior squad, who can fill a full formation and a bench of {SUBSTITUTE_COUNT}.
+            It needs players aged 20 or under, outside the senior squad, who can fill a full formation and a bench of {U20_SUBSTITUTE_COUNT}.
           </span>
         </Empty>
       </Panel>
@@ -127,13 +134,26 @@ export default function NationSquad(props: { code: string; team?: "senior" | "u2
       </div>
 
       <Panel title={`Substitutes (${substitutes.length})`}>
-        {substitutes.length === 0 ? <Empty>No substitutes available.</Empty> : substitutes.map(player => (
-          <div key={player.id} className="flex items-center gap-3 px-3 py-1.5 border-b border-navy-700/60 text-sm">
-            <OvrBadge value={player.overall} />
-            <span className="flex-1 truncate"><PlayerLink id={player.id} name={getPlayerName(player)} /></span>
-            <PosBadge position={player.position} />
-          </div>
-        ))}
+        {substitutes.length === 0 ? <Empty>No substitutes available.</Empty> : BENCH_SECTIONS.map(({ group, label }) => {
+          const players = substitutes.filter(player => POSITION_GROUP[player.position] === group);
+          if (players.length === 0) return null;
+          return (
+            <div key={group}>
+              <h3 className="bg-navy-900/40 px-3 py-1 text-[10px] font-semibold tracking-widest text-navy-300">
+                {label}
+              </h3>
+              <ul>
+                {players.map(player => (
+                  <li key={player.id} className="flex items-center gap-3 border-b border-navy-700/60 px-3 py-1.5 text-sm">
+                    <OvrBadge value={player.overall} />
+                    <span className="flex-1 truncate"><PlayerLink id={player.id} name={getPlayerName(player)} /></span>
+                    <PosBadge position={player.position} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </Panel>
     </div>
   );

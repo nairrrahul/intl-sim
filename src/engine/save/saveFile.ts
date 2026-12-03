@@ -35,8 +35,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v8: players store their five most recent senior or U20 match appearances.
  * v9: the world retains a history of changes of association.
  * v10: senior caps permanently lock national-team eligibility.
+ * v11: senior national teams have ten substitutes.
  */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {
@@ -275,8 +276,12 @@ export function gameFromSave(file: SaveFile): Game {
       }
     }
   }
-  if (missingU20) refreshAllNationSquads(world);
   if (file.version < 10) restoreSeniorCapCommitments(world);
+  if (missingU20 || file.version < 11) refreshAllNationSquads(world);
+  if (file.version < 11) {
+    const activeWindow = getActiveWindow(world.international.windows);
+    if (activeWindow) activeWindow.callUps = getMatchdaySquads(world.international.nations);
+  }
   for (const player of world.players) {
     for (const season of player.progression) {
       season.caps ??= 0;

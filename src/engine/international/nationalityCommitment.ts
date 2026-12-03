@@ -6,7 +6,7 @@ import type { CommitmentRule, NationalityDecision, Player } from "../players/typ
 import { getPlayerName } from "../players/display";
 import type { World } from "../world/world";
 import {
-  getViableFormations, isPlayerSelectedInNationSquad, rankByOverall, refreshNationSquad, selectBestStartingXI,
+  getViableFormations, isPlayerSelectedInNationSquad, rankByOverall, refreshNationSquad, SENIOR_SUBSTITUTE_COUNT, selectBestStartingXI,
   selectSubstitutes
 } from "./squads";
 import { POSITION_GROUP } from "../players/positions";
@@ -624,12 +624,7 @@ function hasSafePrimaryRoster(
     : viable[0].formation;
   const startingXI = selectBestStartingXI(players, formation);
   if (!startingXI) return false;
-  const substitutes = selectSubstitutes(players, startingXI);
-  if (substitutes.length !== 7) return false;
-  const quotaCounts = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
-  for (const player of substitutes) quotaCounts[POSITION_GROUP[player.position]] += 1;
-  return quotaCounts.GK >= 1 && quotaCounts.DEF >= 2 &&
-    quotaCounts.MID >= 2 && quotaCounts.FWD >= 2;
+  return selectSubstitutes(players, startingXI).length === SENIOR_SUBSTITUTE_COUNT;
 }
 
 export function commitPlayerToNation(
