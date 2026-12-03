@@ -219,7 +219,9 @@ function playedRows(state: InternationalState, code: string, youth: boolean): Na
         const shootoutAgainst = isHome ? match.awayPenalties : match.homePenalties;
 
         let outcome: MatchOutcome;
-        if (shootoutFor && shootoutAgainst) outcome = countScored(shootoutFor) > countScored(shootoutAgainst) ? "win" : "loss";
+        if (goalsFor === goalsAgainst && shootoutFor && shootoutAgainst) {
+          outcome = countScored(shootoutFor) > countScored(shootoutAgainst) ? "win" : "loss";
+        }
         else outcome = goalsFor > goalsAgainst ? "win" : goalsFor < goalsAgainst ? "loss" : "draw";
 
         rows.push({

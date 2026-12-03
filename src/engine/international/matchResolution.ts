@@ -243,14 +243,15 @@ export function playMatch(state: InternationalState, match: InternationalMatch):
   const awayGoals = result.awayGoalInfo.awayGoals;
   const tie = resolveSecondLeg(state, match, homeGoals, awayGoals);
 
-  // A tie shootout only decides this match when the second leg itself finished level.
-  const tieShootout = tie?.shootout && homeGoals === awayGoals ? tie.shootout : null;
-  const hasShootout = Boolean((result.homeGoalInfo.penalties && result.awayGoalInfo.penalties) || tieShootout);
+  const tieShootout = tie?.shootout;
+  // A shootout on aggregate does not change the ranking result of a decisive second leg.
+  const shootoutDecidesMatch = Boolean((result.homeGoalInfo.penalties && result.awayGoalInfo.penalties) ||
+    (tieShootout && homeGoals === awayGoals));
 
   const homeWon = tieShootout
     ? tie!.winner === match.home
     : parseKOMatchWinner(result).code === homeTeam.code;
-  const homeOutcome: MatchOutcome = hasShootout
+  const homeOutcome: MatchOutcome = shootoutDecidesMatch
     ? (homeWon ? "win" : "loss")
     : homeGoals > awayGoals ? "win" : homeGoals < awayGoals ? "loss" : "draw";
   const awayOutcome: MatchOutcome = homeOutcome === "win" ? "loss" : homeOutcome === "loss" ? "win" : "draw";
@@ -260,8 +261,8 @@ export function playMatch(state: InternationalState, match: InternationalMatch):
   // Youth matches do not affect the senior world rankings (their changes stay 0).
   if (!youth) {
     const importance = MATCH_IMPORTANCE[match.kind];
-    const homeChange = rankingPointChange(home.points, away.points, importance, homeOutcome, { shootout: hasShootout });
-    const awayChange = rankingPointChange(away.points, home.points, importance, awayOutcome, { shootout: hasShootout });
+    const homeChange = rankingPointChange(home.points, away.points, importance, homeOutcome, { shootout: shootoutDecidesMatch });
+    const awayChange = rankingPointChange(away.points, home.points, importance, awayOutcome, { shootout: shootoutDecidesMatch });
     home.points = round2(home.points + homeChange);
     away.points = round2(away.points + awayChange);
     goalInfo.homeChange = round2(homeChange);
@@ -275,6 +276,5 @@ export function playMatch(state: InternationalState, match: InternationalMatch):
 
   tie?.commit();
 
-  const winner = hasShootout ? parseKOMatchWinner(result).code : homeGoals > awayGoals ? match.home : match.away;
-  recordKnockoutWinner(state, match, winner);
+  recordKnockoutWinner(state, match, tie?.winner ?? parseKOMatchWinner(result).code);
 }
