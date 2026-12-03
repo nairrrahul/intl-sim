@@ -27,6 +27,7 @@ export function createWorld(): World {
     players,
     nextPlayerSeq: nextSequenceAfter(players),
     godMode: false,
+    superstarRegens: true,
     yearlyAwards: createYearlyAwards(),
     associationChanges: [],
   };
@@ -64,7 +65,7 @@ function generateSeasonNewgens(world: World): void {
   });
   const intake = [...groups.high, ...groups.mid, ...groups.low];
   
-  applyWonderkids(intake);          // still picks from the whole intake
+  if (world.superstarRegens) applyWonderkids(intake);
   world.players.push(...intake);
 }
 

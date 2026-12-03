@@ -48,6 +48,7 @@ interface GameStore {
   toggleShortlist: (playerId: string) => void;
   /** Stores random stoppage-time labels for a match's goals on first open. */
   initializeGoalDisplayMinutes: (matches: InternationalMatch[]) => void;
+  setSuperstarRegens: (enabled: boolean) => void;
 
   /** God Mode. */
   setGodMode: (enabled: boolean) => void;
@@ -135,6 +136,12 @@ export const useGameStore = create<GameStore>()((set, get) => {
       if (needsInitialization) act(game => initializeGoalDisplayMinutesAction(game, matches), true);
     },
 
+    setSuperstarRegens: enabled => {
+      act(game => {
+        game.world.superstarRegens = enabled;
+        return { ok: true };
+      }, true);
+    },
     setGodMode: enabled => { act(game => setGodMode(game, enabled), true); },
     godSetYouthRating: (code, rating) => act(game => setNationYouthRating(game, code, rating), true),
     godAddPlayer: input => act(game => addPlayer(game, input)),

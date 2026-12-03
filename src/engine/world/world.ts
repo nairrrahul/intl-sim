@@ -22,6 +22,8 @@ export interface World {
   nextPlayerSeq: number;
   /** God Mode: unlocks editing (youth ratings, players, formations) and rigging matches. */
   godMode: boolean;
+  /** Whether future newgen intakes receive randomly selected superstar boosts. */
+  superstarRegens: boolean;
   yearlyAwards: YearlyAwards;
   /** Switches are retained even if the retired player is later pruned. */
   associationChanges: AssociationChange[];

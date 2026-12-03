@@ -109,6 +109,9 @@ export function Sidebar() {
         )}
       </nav>
       <div className="p-3 border-t border-navy-700 grid grid-cols-2 gap-2">
+        <NavLink to="/settings" className={state => `col-span-2 rounded-md ${navClass(state)}`}>
+          Settings
+        </NavLink>
         <SaveGameButton className="btn-ghost btn-sm" />
         <LoadGameButton className="btn-ghost btn-sm" confirmReplace />
       </div>

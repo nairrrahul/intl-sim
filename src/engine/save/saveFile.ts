@@ -36,8 +36,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v9: the world retains a history of changes of association.
  * v10: senior caps permanently lock national-team eligibility.
  * v11: senior national teams have ten substitutes.
+ * v12: saves store whether superstar regens are enabled.
  */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {
@@ -164,6 +165,7 @@ function restoreSeniorCapCommitments(world: World): void {
 export function gameFromSave(file: SaveFile): Game {
   const world = validateWorld(deserializeGraph(file.root, file.nodes));
   world.associationChanges ??= [];
+  world.superstarRegens ??= true;
   if (file.version < 3) migrateLegacyMatches(world.international);
   world.international.fixedCompetitionHosts ??= createFixedCompetitionHosts();
   for (const edition of world.international.afcon.qualifyingEditions) {

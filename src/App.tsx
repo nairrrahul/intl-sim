@@ -3,6 +3,7 @@ import { useGameStore } from "./store/gameStore";
 import { Layout } from "./ui/components/layout/Layout";
 import Start from "./ui/pages/Start";
 import Home from "./ui/pages/Home";
+import Settings from "./ui/pages/Settings";
 import PlayerSearch from "./ui/pages/players/PlayerSearch";
 import Shortlist from "./ui/pages/players/Shortlist";
 import PlayerPage from "./ui/pages/players/PlayerPage";
@@ -44,6 +45,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/settings" element={<Settings />} />
 
         {/* Players */}
         <Route path="/player-search" element={<PlayerSearch />} />
