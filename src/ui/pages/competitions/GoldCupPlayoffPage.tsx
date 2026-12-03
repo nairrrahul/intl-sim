@@ -1,3 +1,5 @@
+import { exportGoldCupPlayoff } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { useState } from "react";
 import { useGame } from "../../../store/gameStore";
 import { findLatestGoldCupPlayoff, playoffAggregate } from "../../../engine/international/competitions/goldCup";
@@ -93,7 +95,9 @@ export default function GoldCupPlayoffPage() {
         subtitle={selected
           ? `${seasonDisplay(selected.year)} · ${selected.completed ? `${selected.qualifiers.length} teams qualified` : "Home-and-away qualification ties"}`
           : "Home-and-away qualification ties for the Gold Cup"}
-        right={years.length > 1 ? <SeasonSelect years={years.map(value => ({ year: value, label: String(value) }))} value={year} onChange={setSelectedYear} /> : undefined}
+        right={<CompetitionExportActions competition={selected ? exportGoldCupPlayoff(selected) : null} stageId={"current"}>
+          {years.length > 1 ? <SeasonSelect years={years.map(value => ({ year: value, label: String(value) }))} value={year} onChange={setSelectedYear} /> : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs
         tabs={[

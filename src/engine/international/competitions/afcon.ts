@@ -49,6 +49,7 @@ export interface AfconQualifyingEdition {
   mainQualifiers: string[];
   completed: boolean;
   seedRanks: Record<string, number>;
+  initialSeedRanks?: Record<string, number>;
 }
 
 export interface AfconState {
@@ -191,7 +192,8 @@ export function createAfconQualifierEdition(
     mainRoundsPlayed: 0,
     mainQualifiers: [],
     completed: false,
-    seedRanks: {}
+    seedRanks: {},
+    initialSeedRanks: { ...worldRanks }
   };
   state.qualifyingEditions.push(edition);
   recordInternationalCompetitionHosts(fixedCompetitionHosts, "AFCON", tournamentWindow.year + 1, hosts);

@@ -26,7 +26,8 @@ export function createEuropeQualifying(
   ]));
   const groups = createBalancedGroups(teams, 12 - hostCount, potSeedRanks);
   edition.regions.UEFA = {
-    confederation: "UEFA", teams, phases: { UEFAWCQM: emptyWorldCupPhase(groups) },
+    confederation: "UEFA", teams,
+    phases: { UEFAWCQM: { ...emptyWorldCupPhase(groups, potSeedRanks), nationsLeagueRanks: aggregateRanks } },
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []
   };
 }
@@ -59,7 +60,8 @@ export function completeEuropeQualifying(edition: WorldCupEdition, nationsLeague
   phase.playoffTeams = playoffTeams;
   phase.bottomSeeds = bottomSeeds;
   phase.completed = true;
-  const playoff = emptyWorldCupPhase();
+  const playoff = emptyWorldCupPhase([], edition.seedRanks);
+  playoff.nationsLeagueRanks = Object.fromEntries(aggregate.map(row => [row.code, row.aggregateRank]));
   playoff.playoffTeams = playoffTeams;
   playoff.bottomSeeds = bottomSeeds;
   playoff.paths = drawPaths(playoffTeams, 4, edition.seedRanks, bottomSeeds);

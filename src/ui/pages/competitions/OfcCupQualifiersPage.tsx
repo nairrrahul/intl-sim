@@ -1,3 +1,5 @@
+import { exportOfcQualifiers } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
 import { getOfcCupQualifierStandings } from "../../../engine/international/competitions/ofcCup";
@@ -81,9 +83,11 @@ export default function OfcCupQualifiersPage() {
         subtitle={selected
           ? `${selected.year + 1} · Host: ${selected.hosts.map(getNationName).join(" / ")}`
           : "Two-group qualification for the OFC Cup"}
-        right={selected && years.length > 1
-          ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.year} onChange={setSelectedYear} />
-          : undefined}
+        right={<CompetitionExportActions competition={selected ? exportOfcQualifiers(selected) : null} stageId={tab}>
+          {selected && years.length > 1
+            ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.year} onChange={setSelectedYear} />
+            : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs
         tabs={[

@@ -1,3 +1,5 @@
+import { exportFinals } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { RowHighlights } from "../../styles";
 import { useState } from "react";
@@ -321,7 +323,9 @@ export default function InternationalCupPage(props: InternationalCupPageProps) {
         subtitle={selected
           ? `${selected.year+1}· ${selected.completed ? `Champions: ${getNationName(selected.winner)}` : selected.knockout ? "Knockout stage" : "Group stage"} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}`
           : subtitle}
-        right={years.length > 1 ? <SeasonSelect years={years.map(value => ({ year: value, label: String(value+1) }))} value={year} onChange={setSelectedYear} /> : undefined}
+        right={<CompetitionExportActions competition={selected ? exportFinals(props.competition, selected) : null} stageId={tab === "draw" ? "groups" : tab}>
+          {years.length > 1 ? <SeasonSelect years={years.map(value => ({ year: value, label: String(value+1) }))} value={year} onChange={setSelectedYear} /> : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs
         tabs={[

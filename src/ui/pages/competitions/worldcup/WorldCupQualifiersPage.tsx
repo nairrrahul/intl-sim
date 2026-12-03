@@ -1,4 +1,6 @@
 ﻿import type { CupEditionLike } from "../../../../engine/international/editionInsights";
+import { exportWorldCupQualifiers } from "../../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../../components/CompetitionExportActions";
 import { ROW_HIGHLIGHT } from "../../../styles";
 import type { RowHighlights } from "../../../styles";
 import { useState } from "react";
@@ -306,9 +308,11 @@ export default function WorldCupQualifiersPage(props: { confederation: WorldCupC
       <PageHeader
         title={`${CONFEDERATION_LABELS[props.confederation]} World Cup Qualifiers`}
         subtitle={selected ? `${selected.year + 1} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}` : "Qualification for the FIFA World Cup"}
-        right={selected && editions.length > 1
-          ? <SeasonSelect years={editions.map(edition => ({ year: edition.year, label: String(edition.year + 1) }))} value={selected.year} onChange={setSelectedYear} />
-          : undefined}
+        right={<CompetitionExportActions competition={selected ? exportWorldCupQualifiers(selected, props.confederation, phases, game.world.international) : null} stageId={activeTab}>
+          {selected && editions.length > 1
+            ? <SeasonSelect years={editions.map(edition => ({ year: edition.year, label: String(edition.year + 1) }))} value={selected.year} onChange={setSelectedYear} />
+            : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
       {activeTab === "history"

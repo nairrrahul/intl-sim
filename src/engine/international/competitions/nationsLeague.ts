@@ -51,6 +51,7 @@ export interface NationsLeagueEdition {
   year: number;
   status: "scheduled" | "active" | "complete";
   divisions: Record<string, NationsLeagueGroup[]>;
+  drawPots?: Record<string, string[][]>;
   matches: InternationalMatch[];
   promoted: Record<string, string[]>;
   relegated: Record<string, string[]>;
@@ -64,6 +65,11 @@ export interface NationsLeagueState {
 
 const initialAllocations = initialAllocationsRaw as NationsLeagueInitialAllocations;
 assertInternationalWindowCoverage(Object.keys(initialAllocations));
+
+export function getNationsLeagueMovement(confederation: string, division: string) {
+  const allocation = initialAllocations[confederation]?.[division];
+  return allocation ? { promotion: allocation.numUp, relegation: allocation.numDown } : undefined;
+}
 function competitionWindowCount(confederation: string, startWindowIndex: number, competition: NationsLeagueCompetition): number {
   let count = 0;
   while (count < INTERNATIONAL_CYCLE_WINDOW_COUNT &&
@@ -92,7 +98,7 @@ export function createNationsLeagueState(): NationsLeagueState {
   return { divisions, pots, editions: [] };
 }
 
-function buildGroups(pots: Record<string, string[]>, seasonYear: number): NationsLeagueGroup[] {
+function buildGroups(pots: Record<string, string[]>, seasonYear: number) {
   const potEntries = Object.entries(pots).sort(([a], [b]) => Number(a) - Number(b));
   const eligiblePots = potEntries.map(([pot, teams]) => [
     pot,
@@ -108,7 +114,7 @@ function buildGroups(pots: Record<string, string[]>, seasonYear: number): Nation
     const drawnTeams = shuffledCopy(potTeams);
     drawnTeams.forEach((team, index) => groups[index].teams.push(team));
   }
-  return groups;
+  return { groups, pots: eligiblePots.map(([, teams]) => teams) };
 }
 
 function createEdition(
@@ -118,6 +124,7 @@ function createEdition(
   startWindowIndex: number
 ): NationsLeagueEdition {
   const divisionGroups: Record<string, NationsLeagueGroup[]> = {};
+  const drawPots: Record<string, string[][]> = {};
   const matches: InternationalMatch[] = [];
   const currentDivisions = state.divisions[confederation];
   const currentPots = state.pots[confederation];
@@ -128,8 +135,9 @@ function createEdition(
   }
 
   for (const division of Object.keys(currentDivisions).sort()) {
-    const groups = buildGroups(currentPots[division], seasonYear);
+    const { groups, pots } = buildGroups(currentPots[division], seasonYear);
     divisionGroups[division] = groups;
+    drawPots[division] = pots;
     for (const group of groups) {
       const schedule = scheduleLeague(group.teams);
       const rounds = Object.entries(schedule).sort(([a], [b]) => Number(a) - Number(b));
@@ -166,6 +174,7 @@ function createEdition(
     year: getInternationalWindowLocation(startWindowIndex).year,
     status: "scheduled",
     divisions: divisionGroups,
+    drawPots,
     matches,
     promoted: {},
     relegated: {}

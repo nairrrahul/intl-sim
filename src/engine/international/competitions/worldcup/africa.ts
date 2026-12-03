@@ -23,7 +23,7 @@ export function createAfricaPreliminary(edition: WorldCupEdition, year: number, 
     confederation: "CAF", teams, phases: {},
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []
   };
-  const preliminary = emptyWorldCupPhase();
+  const preliminary = emptyWorldCupPhase([], edition.seedRanks);
   region.phases.CAFWCQ1 = preliminary;
   edition.regions.CAF = region;
 
@@ -32,7 +32,7 @@ export function createAfricaPreliminary(edition: WorldCupEdition, year: number, 
       throw new Error(`CAF qualifying needs ${mainRoundTeamCount} teams for nine groups of six; received ${teams.length}.`);
     }
     preliminary.completed = true;
-    region.phases.CAFWCQ = emptyWorldCupPhase(createBalancedGroups(teams, groupCount, edition.seedRanks));
+    region.phases.CAFWCQ = emptyWorldCupPhase(createBalancedGroups(teams, groupCount, edition.seedRanks), edition.seedRanks);
     return;
   }
   if (preliminaryTeamCount < 2 || preliminaryTeamCount > teams.length || preliminaryTeamCount % 2 !== 0) {
@@ -59,7 +59,7 @@ export function completeAfricaPreliminary(edition: WorldCupEdition): void {
     throw new Error(`CAF preliminary round produced ${mainRoundTeams.length} main-round teams; expected ${groupCount * 6}.`);
   }
   region.phases.CAFWCQ = emptyWorldCupPhase(
-    createBalancedGroups(mainRoundTeams, groupCount, edition.seedRanks)
+    createBalancedGroups(mainRoundTeams, groupCount, edition.seedRanks), edition.seedRanks
   );
   preliminary.completed = true;
   preliminary.qualifiers = winners;
@@ -79,13 +79,13 @@ export function completeAfricaQualifying(edition: WorldCupEdition, year: number,
   phase.playoffTeams = runners.map(row => row.code);
   phase.completed = true;
   if (edition.hosts.some(code => getCountriesByRegion("CAF").some(nation => nation.code === code))) {
-    region.phases.CAFWCQP = emptyWorldCupPhase();
+    region.phases.CAFWCQP = emptyWorldCupPhase([], edition.seedRanks);
     region.phases.CAFWCQP.ties = makeTies(
       runners.map(row => row.code).sort((a, b) =>
         (edition.seedRanks[a] ?? Number.MAX_SAFE_INTEGER) - (edition.seedRanks[b] ?? Number.MAX_SAFE_INTEGER)),
       `CAFWCQP-${edition.year}`, year, windowId);
   } else {
-    region.phases.CAFWCQP = emptyWorldCupPhase();
+    region.phases.CAFWCQP = emptyWorldCupPhase([], edition.seedRanks);
     region.phases.CAFWCQP.paths = drawPaths(runners.map(row => row.code), 1, edition.seedRanks);
   }
 }

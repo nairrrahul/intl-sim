@@ -17,7 +17,7 @@ export function createOceaniaQualifying(edition: WorldCupEdition): void {
   );
   const hostCount = edition.hosts.filter(code => getCountriesByRegion("OFC").some(nation => nation.code === code)).length;
   const preliminaryTeams = teams.slice(-Math.max(0, 4 - hostCount));
-  const phase = emptyWorldCupPhase();
+  const phase = emptyWorldCupPhase([], edition.seedRanks);
   phase.paths = drawPaths(preliminaryTeams, 1, edition.seedRanks);
   phase.playoffTeams = preliminaryTeams;
   edition.regions.OFC = {
@@ -36,7 +36,7 @@ export function completeOceaniaPreliminary(edition: WorldCupEdition): void {
     edition.seedRanks
   ).slice(0, 7);
   const groups = createBalancedGroups([...autoQualifiers, winner], 2, edition.seedRanks);
-  region.phases.OFCWCQ2 = emptyWorldCupPhase(groups);
+  region.phases.OFCWCQ2 = emptyWorldCupPhase(groups, edition.seedRanks);
   phase.completed = true;
   phase.qualifiers = [winner];
 }
@@ -47,7 +47,7 @@ export function completeOceaniaSecondRound(edition: WorldCupEdition, year: numbe
   if (!phase) throw new Error("OFC second qualifying round was not initialized.");
   const teams = phase.groups.flatMap(group => getStandings(group, edition.seedRanks).slice(0, 2).map(row => row.code));
   if (teams.length !== 4) throw new Error(`OFC second round produced ${teams.length} third-round qualifiers.`);
-  const third = emptyWorldCupPhase();
+  const third = emptyWorldCupPhase([], edition.seedRanks);
   const hasHost = edition.hosts.some(code => getCountriesByRegion("OFC").some(nation => nation.code === code));
   if (hasHost) {
     third.ties = makeTies(rankedTeams(teams, edition.seedRanks), `OFCWCQ3-${edition.year}`, year, windowId);

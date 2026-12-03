@@ -54,7 +54,7 @@ export function createIntercontinentalPlayoff(
   if (entrants.length < 5) {
     throw new Error(`Intercontinental playoff requires at least five teams; received ${entrants.length}.`);
   }
-  const phase = emptyWorldCupPhase();
+  const phase = emptyWorldCupPhase([], edition.seedRanks);
   phase.playoffTeams = entrants;
   const confederations = new Map(Object.values(edition.regions).flatMap(region =>
     region.intercontinental.map(team => [team, region.confederation] as const)

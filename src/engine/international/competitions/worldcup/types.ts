@@ -21,6 +21,9 @@ export interface WorldCupPath {
 }
 
 export interface WorldCupPhase {
+  /** Rank snapshot used for this stage's draw, when recorded. */
+  seedRanks?: Record<string, number>;
+  nationsLeagueRanks?: Record<string, number>;
   groups: InternationalCompetitionGroup[];
   roundsPlayed: number;
   completed: boolean;

@@ -9,8 +9,12 @@ import type { CompetitionOptions, InternationalMatch, InternationalRound } from 
 import { WORLD_CUP_PLAYOFF_ONLY_PHASES } from "./phases";
 import type { WorldCupEdition, WorldCupPath, WorldCupPhase, WorldCupTie } from "./types";
 
-export function emptyWorldCupPhase(groups: InternationalCompetitionGroup[] = []): WorldCupPhase {
+export function emptyWorldCupPhase(
+  groups: InternationalCompetitionGroup[] = [],
+  seedRanks?: Record<string, number>
+): WorldCupPhase {
   return {
+    seedRanks,
     groups,
     roundsPlayed: 0,
     completed: false,

@@ -9,6 +9,8 @@ import { seasonDisplay } from "../../../engine/config";
 import { computeRankings } from "../../../engine/international/rankings";
 import { useGame } from "../../../store/gameStore";
 import { Empty, NationLink, PageHeader, Panel, Tabs } from "../../components/common";
+import { exportNationsLeague } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
 import { ROW_HIGHLIGHT } from "../../styles";
@@ -241,12 +243,14 @@ export default function NationsLeaguePage() {
   const history = editions.filter(edition => edition.status === "complete");
   const historyEdition = history.find(edition => edition.id === historyEditionId) ?? history[0] ?? null;
   const historyIndex = historyEdition ? history.findIndex(edition => edition.id === historyEdition.id) : -1;
+  const selectedEdition = tab === "history" ? historyEdition : tab === "current" ? current : null;
 
   return (
     <div>
       <PageHeader
         title={`${confederation} Nations League`}
         subtitle="Home-and-away group stage played during designated international windows"
+        right={<CompetitionExportActions competition={selectedEdition ? exportNationsLeague(selectedEdition) : null} selectStage />}
       />
       <Tabs
         tabs={[

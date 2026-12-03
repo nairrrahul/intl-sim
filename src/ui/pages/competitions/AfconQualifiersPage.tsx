@@ -1,3 +1,5 @@
+import { exportTwoRoundQualifiers, currentExportSeedRanks } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { ROW_HIGHLIGHT } from "../../styles";
 import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
@@ -145,7 +147,8 @@ function EditionHistory(props: { editions: AfconQualifyingEdition[]; onSelect: (
 }
 
 export default function AfconQualifiersPage() {
-  const editions = useGame().world.international.afcon.qualifyingEditions;
+  const { international } = useGame().world;
+  const editions = international.afcon.qualifyingEditions;
   const latest = [...editions].sort((a, b) => b.year - a.year)[0] ?? null;
   const [tab, setTab] = useState<Tab>("preliminary");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
@@ -163,9 +166,11 @@ export default function AfconQualifiersPage() {
         subtitle={selected
           ? `${selected.year+1} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}`
           : "Two-round qualification for the Africa Cup of Nations"}
-        right={selected && uniqueYears.length > 1
-          ? <SeasonSelect years={uniqueYears} value={selected.year} onChange={setSelectedYear} />
-          : undefined}
+        right={<CompetitionExportActions competition={selected ? exportTwoRoundQualifiers("AFCONQ", selected, currentExportSeedRanks(international)) : null} stageId={tab}>
+          {selected && uniqueYears.length > 1
+            ? <SeasonSelect years={uniqueYears} value={selected.year} onChange={setSelectedYear} />
+            : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs
         tabs={[

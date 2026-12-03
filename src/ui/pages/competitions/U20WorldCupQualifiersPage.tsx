@@ -1,3 +1,5 @@
+import { exportYouthQualifiers } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { useState } from "react";
 import { useGame } from "../../../store/gameStore";
 import { seasonDisplay } from "../../../engine/config";
@@ -251,7 +253,9 @@ export default function U20WorldCupQualifiersPage() {
       <PageHeader
         title="U20 World Cup Qualifiers"
         subtitle={selected ? `${seasonDisplay(selected.year)} · ${selected.completed ? "24 teams qualified" : "September to November windows"}` : "Played in the three windows before the tournament"}
-        right={years.length > 1 ? <SeasonSelect years={years.map(year => ({ year, label: seasonDisplay(year) }))} value={selected?.year ?? years[0]} onChange={setSelectedYear} /> : undefined}
+        right={<CompetitionExportActions competition={selected ? exportYouthQualifiers(selected) : null} stageId={tab}>
+          {years.length > 1 ? <SeasonSelect years={years.map(year => ({ year, label: seasonDisplay(year) }))} value={selected?.year ?? years[0]} onChange={setSelectedYear} /> : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === "history" && <HistoryView editions={editions} onSelect={year => { setSelectedYear(year); setTab("UEFA"); }} />}

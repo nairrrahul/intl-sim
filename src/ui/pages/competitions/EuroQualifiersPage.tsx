@@ -1,3 +1,5 @@
+import { exportEuroQualifiers } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { getPlayoff } from "../../../engine/international/matchInfo";
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { WindowRecord } from "../../../engine/international/types";
@@ -185,9 +187,11 @@ export default function EuroQualifiersPage() {
         subtitle={selected
           ? `${selected.tournamentYear + 1} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}`
           : "Main round and qualifying play-offs for the UEFA EURO"}
-        right={selected && years.length > 1
-          ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.tournamentYear} onChange={setSelectedYear} />
-          : undefined}
+        right={<CompetitionExportActions competition={selected ? exportEuroQualifiers(selected, game.world.international) : null} stageId={tab}>
+          {selected && years.length > 1
+            ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.tournamentYear} onChange={setSelectedYear} />
+            : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs
         tabs={[

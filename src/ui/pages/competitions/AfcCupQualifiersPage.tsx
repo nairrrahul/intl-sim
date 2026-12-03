@@ -1,3 +1,5 @@
+import { exportTwoRoundQualifiers, currentExportSeedRanks } from "../../../engine/save/competitionExport";
+import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { ROW_HIGHLIGHT } from "../../styles";
 import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
@@ -144,7 +146,8 @@ function EditionHistory(props: { editions: AfcCupQualifyingEdition[]; onSelect: 
 }
 
 export default function AfcCupQualifiersPage() {
-  const editions = useGame().world.international.afcCup.qualifyingEditions;
+  const { international } = useGame().world;
+  const editions = international.afcCup.qualifyingEditions;
   const latest = [...editions].sort((a, b) => b.year - a.year)[0] ?? null;
   const [tab, setTab] = useState<Tab>("preliminary");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
@@ -158,9 +161,11 @@ export default function AfcCupQualifiersPage() {
         subtitle={selected
           ? `${selected.year + 1} · Hosts: ${selected.hosts.map(getNationName).join(" / ")}`
           : "Preliminary and group qualification for the Asian Cup"}
-        right={selected && years.length > 1
-          ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.year} onChange={setSelectedYear} />
-          : undefined}
+        right={<CompetitionExportActions competition={selected ? exportTwoRoundQualifiers("AFCCUPQ", selected, currentExportSeedRanks(international)) : null} stageId={tab}>
+          {selected && years.length > 1
+            ? <SeasonSelect years={years.map(year => ({ year, label: String(year + 1) }))} value={selected.year} onChange={setSelectedYear} />
+            : undefined}
+        </CompetitionExportActions>}
       />
       <Tabs
         tabs={[

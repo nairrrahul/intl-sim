@@ -23,6 +23,9 @@ export interface EuroQualifyingEdition {
   hosts: string[];
   groups: InternationalCompetitionGroup[];
   seedRanks: Record<string, number>;
+  nationsLeagueRanks?: Record<string, number>;
+  playoffNationsLeagueRanks?: Record<string, number>;
+  playoffSeedRanks?: Record<string, number>;
   groupCount: number;
   roundsPlayed: number;
   directQualifiers: string[];
@@ -157,6 +160,7 @@ export function createEuroQualifyingEdition(
     hosts,
     groups: groupRecords,
     seedRanks: Object.fromEntries(qualifyingTeams.map(code => [code, nlAggregateRanks[code] ?? Number.MAX_SAFE_INTEGER])),
+    nationsLeagueRanks: nlAggregateRanks,
     groupCount,
     roundsPlayed: 0,
     directQualifiers: [],
@@ -283,6 +287,8 @@ export function completeEuroMainQualifying(
   edition.directQualifiers = direct;
   edition.playoffTeams = playoff;
   edition.playoffBottomSeeds = bottomSeeds;
+  edition.playoffNationsLeagueRanks = Object.fromEntries(aggregate.map(row => [row.code, row.aggregateRank]));
+  edition.playoffSeedRanks = { ...worldRanks };
   const playoffDraw = createInternationalPlayoffPaths(playoff, 3, worldRanks, bottomSeeds);
   edition.playoffPots = playoffDraw.pots;
   edition.playoffPaths = playoffDraw.paths

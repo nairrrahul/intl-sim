@@ -15,7 +15,7 @@ export function createSouthAmericaQualifying(edition: WorldCupEdition): void {
   edition.regions.CONMEBOL = {
     confederation: "CONMEBOL",
     teams,
-    phases: { SAWCQ: emptyWorldCupPhase([group]) },
+    phases: { SAWCQ: emptyWorldCupPhase([group], edition.seedRanks) },
     qualified: [],
     intercontinental: [],
     playoffQualifiers: [],
