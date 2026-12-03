@@ -1,5 +1,30 @@
 import type { Player } from "./types";
 
+const RESTRICTED_SECONDARY_WEIGHT = 0.05;
+const RECIPROCAL_RESTRICTED_PAIRS = [
+  ["KVX", "SRB"], ["ALB", "SRB"], ["UKR", "RUS"],
+  ["ARM", "AZE"], ["ARM", "TUR"], ["KVX", "BIH"], ["KOR", "PRK"],
+  ["ISR", "PLE"], ["ISR", "IRN"], ["ISR", "IRQ"], ["ISR", "KSA"], ["ISR", "UAE"],
+  ["ISR", "SYR"], ["ISR", "JOR"], ["ISR", "QAT"], ["ISR", "BHR"], ["ISR", "KUW"],
+  ["IND", "PAK"]
+] as const;
+const RESTRICTED_SWITCH_ROUTES = new Set([
+  "UKR:BLR",
+  ...RECIPROCAL_RESTRICTED_PAIRS.flatMap(([a, b]) => [`${a}:${b}`, `${b}:${a}`])
+]);
+
+/** Preference used by the UI and decision rules. Apply the weighting once to the evolving ratio. */
+export function getPrimaryNationalityPreference(player: Player): number {
+  const decision = player.nationalityDecision;
+  if (!decision) return 1;
+  const primary = decision.primaryPreference;
+  if (decision.commitment || !player.secondaryNationality ||
+      !RESTRICTED_SWITCH_ROUTES.has(`${player.primaryNationality}:${player.secondaryNationality}`)) return primary;
+
+  const secondary = (1 - primary) * RESTRICTED_SECONDARY_WEIGHT;
+  return primary / (primary + secondary);
+}
+
 /** The senior team a player represents; an undecided dual-national remains with their primary nation. */
 export function getSeniorNationCode(player: Player): string {
   return player.nationalityDecision?.commitment?.nationCode ?? player.primaryNationality;

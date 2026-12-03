@@ -1,5 +1,6 @@
 import {
-  getCountedPrimaryYouthCaps, getNationCaps, getSeniorNationCode, swapPrimaryAndSecondaryNationalities
+  getCountedPrimaryYouthCaps, getNationCaps, getPrimaryNationalityPreference, getSeniorNationCode,
+  swapPrimaryAndSecondaryNationalities
 } from "../players/nationality";
 import type { CommitmentRule, NationalityDecision, Player } from "../players/types";
 import { getPlayerName } from "../players/display";
@@ -368,7 +369,7 @@ export function updateAnnualNationalityPreferences(world: World): void {
       0.99
     );
 
-    const leader = decision.primaryPreference >= 0.5 ? player.primaryNationality : player.secondaryNationality;
+    const leader = getPrimaryNationalityPreference(player) >= 0.5 ? player.primaryNationality : player.secondaryNationality;
     if (leader === decision.annualPreferenceLeader) {
       decision.annualPreferenceLeaderYears += 1;
     } else {
@@ -451,7 +452,7 @@ function chooseCurrentLeader(snapshot: PlayerSnapshot): string {
 
 function updateStrongPreferenceStreak(snapshot: PlayerSnapshot): void {
   const { player, decision } = snapshot;
-  const share = decision.primaryPreference;
+  const share = getPrimaryNationalityPreference(player);
   const nationCode = share > 0.9 ? player.primaryNationality
     : share < 0.1 ? player.secondaryNationality
     : null;
@@ -466,7 +467,7 @@ function updateStrongPreferenceStreak(snapshot: PlayerSnapshot): void {
 
 function getStrongVoluntaryProposal(snapshot: PlayerSnapshot): ProposedCommitment | null {
   const { player, decision, primaryPreference: beforePersuasion } = snapshot;
-  const afterPersuasion = decision.primaryPreference;
+  const afterPersuasion = getPrimaryNationalityPreference(player);
   // An annual update or persuasion can cross the immediate threshold during this window.
   const primaryPeak = Math.max(beforePersuasion, afterPersuasion);
   const secondaryPeak = Math.min(beforePersuasion, afterPersuasion);
@@ -639,6 +640,8 @@ export function commitPlayerToNation(
   if (player.caps > 0 && (player.seniorCapsByNation[nationCode] ?? 0) !== player.caps) {
     throw new Error(`Player ${player.id} already has senior caps for another nation.`);
   }
+  // Preserve the displayed split at commitment, before the country fields can change order.
+  decision.primaryPreference = getPrimaryNationalityPreference(player);
   if (nationCode === player.secondaryNationality) {
     world.associationChanges.push({
       playerId: player.id,
@@ -669,7 +672,7 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
     return [{
       player,
       decision,
-      primaryPreference: decision.primaryPreference,
+      primaryPreference: getPrimaryNationalityPreference(player),
       primary: opportunities.primary,
       secondary: opportunities.secondary
     }];

@@ -8,7 +8,7 @@ import { getNationName } from "../../../engine/nations/nations";
 import type { CSSProperties, ReactNode } from "react";
 import { ConfirmDialog, Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs, TrophyIcon } from "../../components/common";
 import type { NationalityDecision, Player, Position, ProgressionEntry } from "../../../engine/players/types";
-import { getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
+import { getPrimaryNationalityPreference, getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
 import { getCompetitionNameForKind } from "../../competitions";
 import "./PlayerOverview.css";
 
@@ -139,10 +139,11 @@ function CommitmentMeter({ player, godMode }: { player: Player; godMode: boolean
   }
 
   const committedNation = decision?.commitment?.nationCode ?? (hasSecondaryNationality ? null : player.primaryNationality);
+  const primaryPreference = getPrimaryNationalityPreference(player);
   const rows = secondaryNationality && decision
     ? [
-      { code: player.primaryNationality, preference: decision.primaryPreference },
-      { code: secondaryNationality, preference: 1 - decision.primaryPreference }
+      { code: player.primaryNationality, preference: primaryPreference },
+      { code: secondaryNationality, preference: 1 - primaryPreference }
     ]
     : [{ code: player.primaryNationality, preference: 1 }];
 

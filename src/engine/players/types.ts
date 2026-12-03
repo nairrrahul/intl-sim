@@ -73,6 +73,7 @@ export interface NationalityDecision {
   generationOverall: number;
   generationPotential: number;
   initialPrimaryPreference: number;
+  /** Base share while undecided, then the final adjusted share once committed. */
   primaryPreference: number;
   initialOpportunityDelta: number;
   persuasionNetLogOdds: number;
