@@ -4,6 +4,7 @@ import { compressText, readSaveText } from "../../engine/save/compression";
 import { parseSaveText } from "../../engine/save/saveFile";
 import type { SaveFile } from "../../engine/save/saveFile";
 import { ConfirmDialog, Modal } from "./common";
+import { downloadFile } from "../download";
 
 export function SaveGameButton(props: { className?: string }) {
   const exportSave = useGameStore(s => s.exportSave);
@@ -14,14 +15,7 @@ export function SaveGameButton(props: { className?: string }) {
     if (!result) return;
     const filename = `${result.filename}.gz`;
     const blob = new Blob([await compressText(result.json) as unknown as BlobPart], { type: "application/gzip" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    downloadFile(blob, filename);
     notify("success", `Game saved as ${filename} (${(blob.size / 1048576).toFixed(2)} MB).`);
   };
 

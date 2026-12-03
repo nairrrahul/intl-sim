@@ -1,11 +1,18 @@
 import { useGame, useGameStore } from "../../store/gameStore";
+import { exportSeniorSquads, seniorSquadsFilename } from "../../engine/save/squadExport";
 import { LoadGameButton, SaveGameButton } from "../components/SaveLoad";
 import { PageHeader, Panel } from "../components/common";
+import { downloadFile } from "../download";
 
 export default function Settings() {
   const { world } = useGame();
   const setGodMode = useGameStore(state => state.setGodMode);
   const setSuperstarRegens = useGameStore(state => state.setSuperstarRegens);
+
+  const saveSquads = () => {
+    const json = JSON.stringify(exportSeniorSquads(world), null, 2);
+    downloadFile(new Blob([json], { type: "application/json" }), seniorSquadsFilename());
+  };
 
   return (
     <div className="max-w-3xl">
@@ -15,6 +22,11 @@ export default function Settings() {
           <div className="flex flex-wrap gap-2 p-4">
             <LoadGameButton label="Load a save" confirmReplace />
             <SaveGameButton />
+          </div>
+        </Panel>
+        <Panel title="Squad export">
+          <div className="p-4">
+            <button type="button" className="btn-ghost" onClick={saveSquads}>Export senior squads</button>
           </div>
         </Panel>
         <Panel title="Simulation">
