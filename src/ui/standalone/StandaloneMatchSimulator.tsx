@@ -1,12 +1,14 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { playSquadMatch } from "../../engine/arena/matches";
 import type { ArenaTeam } from "../../engine/arena/types";
+import { getInternationalCupStandings } from "../../engine/international/competitions/cupCommon";
 import { createMatch } from "../../engine/international/matchInfo";
 import type { InternationalMatch } from "../../engine/international/types";
 import { getConfederation } from "../../engine/nations/nations";
 import { ConfirmDialog, PageHeader, Panel } from "../components/common";
 import { readSimulatorSquads, SimulatorSquadInput } from "../components/SimulatorFileInput";
 import { SquadSimulatorLayout } from "../components/SquadSimulatorLayout";
+import { InternationalGroupTable } from "../components/tables";
 import { parseMatchEntries } from "./matchEntries";
 import { StandaloneMatch } from "./StandaloneMatch";
 
@@ -23,8 +25,20 @@ export default function StandaloneMatchSimulator() {
   const [pending, setPending] = useState<ReturnType<typeof parseMatchEntries> | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [skipClearConfirmation, setSkipClearConfirmation] = useState(false);
+  const [generateStandings, setGenerateStandings] = useState(false);
   const teams = loadedSquads?.teams;
-  const remaining = matches.some(match => !match.goalInfo);
+  const unplayedMatches = matches.filter(match => !match.goalInfo);
+  const standings = useMemo(() => {
+    if (!generateStandings) return null;
+    const groupMatches = matches.filter(match => match.home !== match.away);
+    if (!groupMatches.some(match => match.goalInfo)) return null;
+    const groupTeams = [...new Set(groupMatches.flatMap(match => [match.home, match.away]))].sort();
+    return getInternationalCupStandings({ seedRanks: {} }, {
+      name: "Standings",
+      teams: groupTeams,
+      matches: [groupMatches]
+    });
+  }, [generateStandings, matches]);
 
   async function upload(event: React.FormEvent) {
     event.preventDefault();
@@ -68,7 +82,9 @@ export default function StandaloneMatchSimulator() {
     setError("");
     try {
       for (const match of fixtures) {
-        if (!match.goalInfo) playSquadMatch(match, teams?.get(match.home), teams?.get(match.away));
+        const simulated = { ...match };
+        playSquadMatch(simulated, teams?.get(match.home), teams?.get(match.away));
+        match.goalInfo = simulated.goalInfo;
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to simulate the match.");
@@ -90,13 +106,18 @@ export default function StandaloneMatchSimulator() {
       teams={teams}
       getMatches={() => matches}
       onChange={() => setMatches(current => [...current])}
-      settings={
+      settings={<>
         <label className="flex cursor-pointer items-center gap-3 border-t border-navy-700 p-4">
           <input type="checkbox" className="accent-accent-yellow" checked={skipClearConfirmation}
             onChange={event => setSkipClearConfirmation(event.target.checked)} />
           <span className="text-sm font-semibold">No Clear Match Popup</span>
         </label>
-      }
+        <label className="flex cursor-pointer items-center gap-3 border-t border-navy-700 p-4">
+          <input type="checkbox" className="accent-accent-yellow" checked={generateStandings}
+            onChange={event => setGenerateStandings(event.target.checked)} />
+          <span className="text-sm font-semibold">Generate Group Standings From Matches</span>
+        </label>
+      </>}
       main={<>
         <PageHeader title={title} subtitle={loadedSquads?.filename} />
         {!teams ? (
@@ -132,10 +153,18 @@ export default function StandaloneMatchSimulator() {
                   <button type="button" className="btn-ghost btn-sm" onClick={skipClearConfirmation ? clearMatches : () => setConfirmClear(true)}>
                     Clear Matches
                   </button>
-                  <button type="button" className="btn-yellow btn-sm" disabled={!remaining} onClick={() => simulate(matches)}>Simulate All</button>
+                  <button type="button" className="btn-yellow btn-sm"
+                    onClick={() => simulate(unplayedMatches.length ? unplayedMatches : matches)}>
+                    {unplayedMatches.length ? "Simulate All" : "Resimulate All"}
+                  </button>
                 </span>
               }>
                 {matches.map((match, index) => <StandaloneMatch key={index} match={match} onSimulate={() => simulate([match])} />)}
+              </Panel>
+            )}
+            {standings && (
+              <Panel title="Group Standings">
+                <InternationalGroupTable rows={standings} />
               </Panel>
             )}
           </div>

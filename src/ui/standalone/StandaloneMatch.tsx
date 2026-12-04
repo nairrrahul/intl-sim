@@ -16,7 +16,9 @@ export function StandaloneMatch({ match, onSimulate }: { match: InternationalMat
         <div><NationLink code={match.away} className="whitespace-normal" /></div>
       </div>
       <div className="flex min-h-6 items-center justify-end lg:absolute lg:inset-y-0 lg:right-2">
-        {!score && <button type="button" className="btn-ghost btn-sm" onClick={onSimulate}>Simulate Match</button>}
+        <button type="button" className="btn-ghost btn-sm w-[7.5rem] whitespace-nowrap" onClick={onSimulate}>
+          {score ? "Resimulate Match" : "Simulate Match"}
+        </button>
       </div>
     </div>
   );
