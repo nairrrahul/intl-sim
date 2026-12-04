@@ -29,6 +29,12 @@
   .btn-danger { @apply btn bg-navy-700 text-white hover:bg-navy-600 border border-navy-500; }
   .btn-sm { @apply px-2 py-1 text-xs; }
   .input { @apply bg-navy-900 border border-navy-600 rounded-md px-2.5 py-1.5 text-sm text-white placeholder-navy-300 focus:border-accent-purple; }
+  .color-picker-hue {
+    @apply h-2 cursor-pointer appearance-none rounded-full;
+    background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
+  }
+  .color-picker-hue::-webkit-slider-thumb { @apply h-3.5 w-3.5 appearance-none rounded-full border-2 border-white bg-navy-900; }
+  .color-picker-hue::-moz-range-thumb { @apply h-3.5 w-3.5 rounded-full border-2 border-white bg-navy-900; }
   .tbl { @apply w-full text-sm; }
   .tbl th { @apply text-left text-[11px] font-semibold uppercase tracking-wider text-navy-300 px-2 py-2 border-b border-navy-700 whitespace-nowrap; }
   .tbl td { @apply px-2 py-1.5 border-b border-navy-700/60 whitespace-nowrap; }

@@ -1,6 +1,7 @@
 import type { InternationalState } from "../international/types";
 import type { Player } from "../players/types";
 import type { YearlyAwards } from "../players/awards";
+import type { NationKitOverrides } from "../nations/jerseys";
 
 export interface AssociationChange {
   playerId: string;
@@ -27,4 +28,6 @@ export interface World {
   yearlyAwards: YearlyAwards;
   /** Switches are retained even if the retired player is later pruned. */
   associationChanges: AssociationChange[];
+  /** Custom kits by nation code. Unedited nations use the bundled kits. */
+  nationKitOverrides: NationKitOverrides;
 }

@@ -1,4 +1,5 @@
 import type { InternationalMatch, InternationalState } from "../international/types";
+import { exportTimestamp } from "./exportTimestamp";
 import type { InternationalCompetitionEdition } from "../international/competitions/cupCommon";
 import type { AfconQualifyingEdition } from "../international/competitions/afcon";
 import type { AfcCupQualifyingEdition } from "../international/competitions/afcCup";
@@ -451,8 +452,6 @@ export function competitionExportPayload(competition: CompetitionExport, state: 
 }
 
 export function competitionExportFilename(competition: CompetitionExport, stage?: CompetitionExportStage, date = new Date()): string {
-  const time = [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds()]
-    .map((value, index) => String(value).padStart(index === 0 ? 4 : 2, "0")).join("");
   const stageSuffix = stage ? `_${competition.stages.indexOf(stage) + 1}` : "";
-  return `${competition.code}${stageSuffix}_${time}.comp.json`;
+  return `${competition.code}${stageSuffix}_${exportTimestamp(date)}.comp.json`;
 }

@@ -6,11 +6,13 @@ import {
 import type { ActionResult, Game } from "../engine/game";
 import {
   addPlayer, clearRiggedMatch, forcePlayerCommitment, resetNationFormation, rigMatch, setGodMode, setNationFormation, setNationYouthRating,
-  setPlayerRatings, setCompetitionHosts
+  setPlayerRatings, setCompetitionHosts, setNationKits
 } from "../engine/godMode";
 import type { AddPlayerInput, SquadTeam } from "../engine/godMode";
 import type { InternationalMatch } from "../engine/international/types";
+import type { NationKitsConfig } from "../engine/nations/jerseys";
 import { gameFromSave, gameToSave, saveFileName, verifySave } from "../engine/save/saveFile";
+import { importNationKits } from "../engine/save/kitFiles";
 import type { SaveFile } from "../engine/save/saveFile";
 
 export interface Toast {
@@ -49,10 +51,12 @@ interface GameStore {
   /** Stores random stoppage-time labels for a match's goals on first open. */
   initializeGoalDisplayMinutes: (matches: InternationalMatch[]) => void;
   setSuperstarRegens: (enabled: boolean) => void;
+  importKits: (data: unknown) => ActionResult;
 
   /** God Mode. */
   setGodMode: (enabled: boolean) => void;
   godSetYouthRating: (code: string, rating: number) => ActionResult;
+  godSetNationKits: (code: string, kits: NationKitsConfig) => ActionResult;
   godAddPlayer: (input: AddPlayerInput) => ActionResult;
   godSetFormation: (code: string, formation: string, team: SquadTeam) => ActionResult;
   godResetFormation: (code: string, team: SquadTeam) => ActionResult;
@@ -142,8 +146,17 @@ export const useGameStore = create<GameStore>()((set, get) => {
         return { ok: true };
       }, true);
     },
+    importKits: data => act(game => {
+      try {
+        const count = importNationKits(game.world, data);
+        return { ok: true, message: `Imported kits for ${count} ${count === 1 ? "nation" : "nations"}.` };
+      } catch (error) {
+        return { ok: false, error: (error as Error).message };
+      }
+    }),
     setGodMode: enabled => { act(game => setGodMode(game, enabled), true); },
     godSetYouthRating: (code, rating) => act(game => setNationYouthRating(game, code, rating), true),
+    godSetNationKits: (code, kits) => act(game => setNationKits(game, code, kits)),
     godAddPlayer: input => act(game => addPlayer(game, input)),
     godSetFormation: (code, formation, team) => act(game => setNationFormation(game, code, formation, team), true),
     godResetFormation: (code, team) => act(game => resetNationFormation(game, code, team), true),

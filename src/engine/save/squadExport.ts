@@ -5,6 +5,7 @@ import { getFormationRequirements } from "../players/formations";
 import { getPlayersById } from "../players/lookup";
 import type { SquadState } from "../international/types";
 import type { World } from "../world/world";
+import { exportTimestamp } from "./exportTimestamp";
 
 export function exportSeniorSquads(world: World) {
   const playersById = getPlayersById(world.players);
@@ -43,10 +44,5 @@ export function exportSeniorSquads(world: World) {
 }
 
 export function seniorSquadsFilename(date = new Date()): string {
-  const timestamp = [
-    date.getFullYear().toString().padStart(4, "0"),
-    ...[date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds()]
-      .map(value => String(value).padStart(2, "0"))
-  ].join("");
-  return `squads_${timestamp}.squads.json`;
+  return `squads_${exportTimestamp(date)}.squads.json`;
 }

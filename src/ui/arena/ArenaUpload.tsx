@@ -3,7 +3,8 @@ import { readArenaCompetition } from "../../engine/arena/imports";
 import { createArena } from "../../engine/arena/simulate";
 import type { Arena } from "../../engine/arena/types";
 import { PageHeader, Panel } from "../components/common";
-import { readSimulatorJson, readSimulatorSquads, SimulatorSquadInput, simulatorFileInputClass } from "../components/SimulatorFileInput";
+import { readSimulatorSquads, SimulatorSquadInput, simulatorFileInputClass } from "../components/SimulatorFileInput";
+import { readJsonFile } from "../readJsonFile";
 import type { LoadedSquads } from "../components/SimulatorFileInput";
 
 export function ArenaUpload({ retainedSquads, onClearSquads, onLoad }: {
@@ -30,7 +31,7 @@ export function ArenaUpload({ retainedSquads, onClearSquads, onLoad }: {
     try {
       const [loadedSquads, format] = await Promise.all([
         squadFile ? readSimulatorSquads(squadFile) : retainedSquads,
-        readSimulatorJson(competitionFile).then(readArenaCompetition)
+        readJsonFile(competitionFile).then(readArenaCompetition)
       ]);
       if (loadedSquads) onLoad(createArena(format, loadedSquads.data), loadedSquads);
     } catch (error) {

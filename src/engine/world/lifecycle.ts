@@ -30,6 +30,7 @@ export function createWorld(): World {
     superstarRegens: true,
     yearlyAwards: createYearlyAwards(),
     associationChanges: [],
+    nationKitOverrides: {},
   };
   schedulePlayerRetirements(world);
   openNextWindow(world);

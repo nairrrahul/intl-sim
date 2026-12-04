@@ -387,7 +387,7 @@ export default function OverviewTab({ code }: Props) {
 
         <div className="lg:col-span-5">
           <Panel title="Kits" className="h-full">
-            <NationKits code={code} />
+            <NationKits key={code} code={code} />
           </Panel>
         </div>
 

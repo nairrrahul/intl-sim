@@ -1,0 +1,82 @@
+import jerseyColors from "./data/jersey_colors.json";
+
+export interface JerseyConfig {
+  primary: string;
+  secondary: string;
+  text: string;
+  style: string;
+}
+
+export interface NationKitsConfig {
+  home: JerseyConfig;
+  away: JerseyConfig;
+  third?: JerseyConfig;
+}
+
+export type NationKitOverrides = Partial<Record<string, NationKitsConfig>>;
+
+export const JERSEY_PRESETS = {
+  plain: "Plain",
+  bar: "Vertical Bar",
+  "horiz-bar": "Horizontal Bar",
+  stripes: "Stripes",
+  pinstripe: "Pinstripes",
+  hoops: "Hoops",
+  sleeves: "Contrast Sleeves",
+  half: "Halves",
+  checker: "Checkerboard",
+  cross: "Cross",
+  sash: "Sash",
+  diag: "Diagonal",
+  gradient: "Gradient",
+  "top-gradient": "Top Gradient",
+  quarters: "Quarters",
+  "off-center": "Off-Center Stripe",
+  chevron: "Chevron",
+  "top-panel": "Top Panel"
+};
+
+const defaultKits: Partial<Record<string, NationKitsConfig>> = jerseyColors;
+
+export function getNationKits(overrides: NationKitOverrides, code: string): NationKitsConfig | undefined {
+  return overrides[code] ?? defaultKits[code];
+}
+
+function sameJersey(a: JerseyConfig | undefined, b: JerseyConfig | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.style === b.style && a.primary === b.primary && a.secondary === b.secondary && a.text === b.text;
+}
+
+function copyJersey({ style, primary, secondary, text }: JerseyConfig): JerseyConfig {
+  return { style, primary, secondary, text };
+}
+
+export function storeNationKits(overrides: NationKitOverrides, code: string, kits: NationKitsConfig): void {
+  const defaults = defaultKits[code];
+  if (defaults && sameJersey(kits.home, defaults.home) && sameJersey(kits.away, defaults.away)
+      && sameJersey(kits.third, defaults.third)) {
+    delete overrides[code];
+    return;
+  }
+  overrides[code] = {
+    home: copyJersey(kits.home),
+    away: copyJersey(kits.away),
+    ...(kits.third ? { third: copyJersey(kits.third) } : {})
+  };
+}
+
+function isValidJersey(value: unknown): value is JerseyConfig {
+  if (!value || typeof value !== "object") return false;
+  const config = value as Partial<JerseyConfig>;
+  return typeof config.style === "string" && Object.hasOwn(JERSEY_PRESETS, config.style)
+    && [config.primary, config.secondary, config.text].every(color =>
+      typeof color === "string" && /^#[\da-f]{6}$/i.test(color)
+    );
+}
+
+export function isValidNationKits(value: unknown): value is NationKitsConfig {
+  if (!value || typeof value !== "object") return false;
+  const kits = value as Partial<NationKitsConfig>;
+  return isValidJersey(kits.home) && isValidJersey(kits.away)
+    && (kits.third === undefined || isValidJersey(kits.third));
+}

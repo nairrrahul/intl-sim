@@ -1,5 +1,7 @@
 import type { ActionResult, Game } from "./game";
 import { getNationName, isValidNationCode } from "./nations/nations";
+import { getNationKits, isValidNationKits, storeNationKits } from "./nations/jerseys";
+import type { NationKitsConfig } from "./nations/jerseys";
 import {
   isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
 } from "./international/competitions/fixedHosts";
@@ -76,6 +78,20 @@ export function setNationYouthRating(game: Game, code: string, rating: number): 
   }
   nation.youthRating = Math.round(rating);
   return { ok: true };
+}
+
+export function setNationKits(game: Game, code: string, kits: NationKitsConfig): ActionResult {
+  const blocked = requireGodMode(game);
+  if (blocked) return blocked;
+  const { international, nationKitOverrides } = game.world;
+  if (!Object.hasOwn(international.nations, code) || !getNationKits(nationKitOverrides, code)) {
+    return fail("No kits available for this nation.");
+  }
+  if (!isValidNationKits(kits)) {
+    return fail("Choose a valid preset and colors for every kit.");
+  }
+  storeNationKits(nationKitOverrides, code, kits);
+  return { ok: true, message: `Updated kits for ${getNationName(code)}.` };
 }
 
 export interface AddPlayerInput {
