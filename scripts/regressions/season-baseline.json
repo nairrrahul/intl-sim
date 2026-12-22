@@ -1,0 +1,435 @@
+{
+  "seed": 42,
+  "seasons": [
+    {
+      "year": 2026,
+      "windows": [
+        {
+          "id": "IW1",
+          "matchdays": 2
+        },
+        {
+          "id": "IW2",
+          "matchdays": 2
+        },
+        {
+          "id": "IW3",
+          "matchdays": 2
+        },
+        {
+          "id": "IW4",
+          "matchdays": 3
+        },
+        {
+          "id": "IW5",
+          "matchdays": 2
+        },
+        {
+          "id": "IW6",
+          "matchdays": 7
+        }
+      ],
+      "players": 25637,
+      "completedFinals": {
+        "worldCup": [],
+        "euro": [],
+        "copaAmerica": [],
+        "goldCup": [
+          [
+            "GC-2026-IW6",
+            "JAM"
+          ]
+        ],
+        "afcon": [
+          [
+            "AFCON-2026-1",
+            "SEN"
+          ]
+        ],
+        "afcCup": [
+          [
+            "AFC-2026",
+            "KOR"
+          ]
+        ],
+        "ofcCup": [],
+        "confedCup": [],
+        "u20WorldCup": []
+      },
+      "fixtures": "0da587da135570f0b8ffab5184e5b52218cf5ba3af3478d5e5565f00eb4a3137",
+      "finals": "83dc2181fed1d05940adff1a5ff5ed60daf29df207d169eae7af74d25033042e",
+      "qualifiers": "f9846fa93d45dab332a79243a4017a2f6a48f48d9199446f77e10d3b8ccc4713",
+      "careers": "19f36f228d71e8f7f9bd5745232701430e6e946bd7df0feb7331bb7b841ddff5"
+    },
+    {
+      "year": 2027,
+      "windows": [
+        {
+          "id": "IW1",
+          "matchdays": 2
+        },
+        {
+          "id": "IW2",
+          "matchdays": 3
+        },
+        {
+          "id": "IW3",
+          "matchdays": 2
+        },
+        {
+          "id": "IW4",
+          "matchdays": 3
+        },
+        {
+          "id": "IW5",
+          "matchdays": 3
+        },
+        {
+          "id": "IW6",
+          "matchdays": 7
+        }
+      ],
+      "players": 27520,
+      "completedFinals": {
+        "worldCup": [],
+        "euro": [
+          [
+            "EURO-2027",
+            "ESP"
+          ]
+        ],
+        "copaAmerica": [
+          [
+            "COPA-2027-IW6",
+            "BRA"
+          ]
+        ],
+        "goldCup": [
+          [
+            "GC-2026-IW6",
+            "JAM"
+          ]
+        ],
+        "afcon": [
+          [
+            "AFCON-2026-1",
+            "SEN"
+          ]
+        ],
+        "afcCup": [
+          [
+            "AFC-2026",
+            "KOR"
+          ]
+        ],
+        "ofcCup": [
+          [
+            "OFC-2027",
+            "NZL"
+          ]
+        ],
+        "confedCup": [],
+        "u20WorldCup": []
+      },
+      "fixtures": "c29f7c6112268bcc16b3615fba11e88e42c5fa08601536ef689c7ab880b65a67",
+      "finals": "f7eeae88b4fe279d3a0522d8cd044fad53517787fc87bf737d5ac3e60658cdbb",
+      "qualifiers": "4324b4181ed3df90a5dd1e4c4cb693b15ee7cda03e99fec369acbb45bbfa2cd7",
+      "careers": "c14ab703d0a28d7ae489d7f91df832282abf897bf2431ba381d9bd240fb5f15d"
+    },
+    {
+      "year": 2028,
+      "windows": [
+        {
+          "id": "IW1",
+          "matchdays": 3
+        },
+        {
+          "id": "IW2",
+          "matchdays": 3
+        },
+        {
+          "id": "IW3",
+          "matchdays": 2
+        },
+        {
+          "id": "IW4",
+          "matchdays": 7
+        },
+        {
+          "id": "IW5",
+          "matchdays": 2
+        },
+        {
+          "id": "IW6",
+          "matchdays": 7
+        }
+      ],
+      "players": 29387,
+      "completedFinals": {
+        "worldCup": [],
+        "euro": [
+          [
+            "EURO-2027",
+            "ESP"
+          ]
+        ],
+        "copaAmerica": [
+          [
+            "COPA-2027-IW6",
+            "BRA"
+          ]
+        ],
+        "goldCup": [
+          [
+            "GC-2026-IW6",
+            "JAM"
+          ],
+          [
+            "GC-2028-IW6",
+            "MEX"
+          ]
+        ],
+        "afcon": [
+          [
+            "AFCON-2026-1",
+            "SEN"
+          ],
+          [
+            "AFCON-2028-2",
+            "CIV"
+          ]
+        ],
+        "afcCup": [
+          [
+            "AFC-2026",
+            "KOR"
+          ]
+        ],
+        "ofcCup": [
+          [
+            "OFC-2027",
+            "NZL"
+          ]
+        ],
+        "confedCup": [],
+        "u20WorldCup": [
+          [
+            "U20WC-2028-IW4",
+            "NED"
+          ]
+        ]
+      },
+      "fixtures": "9dd6aaee3cc19d40ab088f51a1dfe3b1c6b06e3e0e1b22e3c98f60a5e68b1100",
+      "finals": "3ccb2bdb0bad654eb0b6c2517224b37633433ddaefec9d5933360dfb34bc7d01",
+      "qualifiers": "dda3e7b1d0f516050025a0cc4e1634276e6b2c10d6b36c48e0c484c43c84b6f5",
+      "careers": "f4404e3a5f084b788bf05065d2a50cc8725608fa4a959af8e841c8682183721d"
+    },
+    {
+      "year": 2029,
+      "windows": [
+        {
+          "id": "IW1",
+          "matchdays": 2
+        },
+        {
+          "id": "IW2",
+          "matchdays": 2
+        },
+        {
+          "id": "IW3",
+          "matchdays": 2
+        },
+        {
+          "id": "IW4",
+          "matchdays": 2
+        },
+        {
+          "id": "IW5",
+          "matchdays": 2
+        },
+        {
+          "id": "IW6",
+          "matchdays": 8
+        }
+      ],
+      "players": 31103,
+      "completedFinals": {
+        "worldCup": [
+          [
+            "WCQ-2029",
+            "FRA"
+          ]
+        ],
+        "euro": [
+          [
+            "EURO-2027",
+            "ESP"
+          ]
+        ],
+        "copaAmerica": [
+          [
+            "COPA-2027-IW6",
+            "BRA"
+          ]
+        ],
+        "goldCup": [
+          [
+            "GC-2026-IW6",
+            "JAM"
+          ],
+          [
+            "GC-2028-IW6",
+            "MEX"
+          ]
+        ],
+        "afcon": [
+          [
+            "AFCON-2026-1",
+            "SEN"
+          ],
+          [
+            "AFCON-2028-2",
+            "CIV"
+          ]
+        ],
+        "afcCup": [
+          [
+            "AFC-2026",
+            "KOR"
+          ]
+        ],
+        "ofcCup": [
+          [
+            "OFC-2027",
+            "NZL"
+          ]
+        ],
+        "confedCup": [],
+        "u20WorldCup": [
+          [
+            "U20WC-2028-IW4",
+            "NED"
+          ]
+        ]
+      },
+      "fixtures": "47edfd3a7867e9e6f6d6e0be0d6197a9faab6f983f797947562a19cf3951a8bf",
+      "finals": "01b23b2d17e7af313d8ff0b9f0b38846af3a8e126b8800048b7bb39381a9f4b3",
+      "qualifiers": "ab7530caa2b047eb9d94beeaeee88449b67381306ee99d3e757f79a9ab8fecaa",
+      "careers": "a700d7e78a38c6ad252d0df4e397bfb50cd7998709c7b28a97fb10ef282b7c58"
+    },
+    {
+      "year": 2030,
+      "windows": [
+        {
+          "id": "IW1",
+          "matchdays": 5
+        },
+        {
+          "id": "IW2",
+          "matchdays": 3
+        },
+        {
+          "id": "IW3",
+          "matchdays": 2
+        },
+        {
+          "id": "IW4",
+          "matchdays": 7
+        },
+        {
+          "id": "IW5",
+          "matchdays": 2
+        },
+        {
+          "id": "IW6",
+          "matchdays": 7
+        }
+      ],
+      "players": 32720,
+      "completedFinals": {
+        "worldCup": [
+          [
+            "WCQ-2029",
+            "FRA"
+          ]
+        ],
+        "euro": [
+          [
+            "EURO-2027",
+            "ESP"
+          ]
+        ],
+        "copaAmerica": [
+          [
+            "COPA-2027-IW6",
+            "BRA"
+          ]
+        ],
+        "goldCup": [
+          [
+            "GC-2026-IW6",
+            "JAM"
+          ],
+          [
+            "GC-2028-IW6",
+            "MEX"
+          ],
+          [
+            "GC-2030-IW6",
+            "MEX"
+          ]
+        ],
+        "afcon": [
+          [
+            "AFCON-2026-1",
+            "SEN"
+          ],
+          [
+            "AFCON-2028-2",
+            "CIV"
+          ],
+          [
+            "AFCON-2030-1",
+            "CIV"
+          ]
+        ],
+        "afcCup": [
+          [
+            "AFC-2026",
+            "KOR"
+          ],
+          [
+            "AFC-2030",
+            "KSA"
+          ]
+        ],
+        "ofcCup": [
+          [
+            "OFC-2027",
+            "NZL"
+          ]
+        ],
+        "confedCup": [
+          [
+            "CC-2030-IW1",
+            "ESP"
+          ]
+        ],
+        "u20WorldCup": [
+          [
+            "U20WC-2028-IW4",
+            "NED"
+          ],
+          [
+            "U20WC-2030-IW4",
+            "ITA"
+          ]
+        ]
+      },
+      "fixtures": "aafc92ef9cd16d2e1fc713b83b3fe17ab3c62a573b69ecabd72b37bf5777364d",
+      "finals": "0fa3f65fc361a164f1fc59ecfe1aacc1aa4413fbd03cc8bfb8bb4c0cd3550f44",
+      "qualifiers": "dd1a8927c206e6f2642a37a124a6f28802e1835552132bcf7c33b9085e1d38c0",
+      "careers": "1cf36135014a1dc12b023fb3704fd9902e836b3f6aee3422d1bd7f9bcc1867ea"
+    }
+  ]
+}

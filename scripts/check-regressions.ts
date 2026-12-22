@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readdir, rmdir, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { SEASON_START_YEAR, createGame, simulateNextMatchday } from "../src/engine/game";
+import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calendar/windows";
+import { checkArena } from "./regressions/arena";
+import baseline from "./regressions/season-baseline.json";
+import { checkLegacySaves, checkSaveCheckpoint, pendingKnockout } from "./regressions/saves";
+import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
+import { checkTie } from "./regressions/tie";
+import { loadGameFile } from "./save-io";
+import { seededRandom } from "./season-runner";
+
+function checkCli(args: string[], exitCode: number, expected: RegExp) {
+  const result = spawnSync(process.execPath, ["scripts/run.mjs", ...args], { encoding: "utf8" });
+  assert.ifError(result.error);
+  assert.equal(result.status, exitCode, result.stderr || result.stdout);
+  assert.match(exitCode === 0 ? result.stdout : result.stderr, expected);
+}
+
+async function runCycle(directory?: string) {
+  Math.random = seededRandom(BASELINE_SEED);
+  const game = createGame();
+  if (directory) await checkSaveCheckpoint(game, directory, "open");
+  const seasons: ReturnType<typeof seasonSnapshot>[] = [];
+  let checkedKnockout = false;
+  while (game.world.year <= FINAL_SEASON) {
+    const year = game.world.year;
+    while (game.world.year === year) {
+      const previous = getActiveWindow(game.world.international.windows);
+      assert.ok(previous, "A running season has an open window");
+      const result = simulateNextMatchday(game);
+      assert.ok(result.ok, result.error);
+      if (directory && !checkedKnockout && pendingKnockout(game)) {
+        await checkSaveCheckpoint(game, directory, "knockout");
+        checkedKnockout = true;
+      }
+    }
+    const played = game.world.international.windows.filter(window => window.year === year && window.status === "played");
+    assert.deepEqual(played.map(window => window.windowId), WINDOW_DEFS.map(window => window.id));
+    seasons.push(seasonSnapshot(game.world, played));
+    if (directory && year === SEASON_START_YEAR) {
+      const open = game.world.international.windows.filter(window => window.status === "scheduled");
+      assert.deepEqual(open.map(window => [window.year, window.windowId, window.matchdaysPlayed]),
+        [[year + 1, WINDOW_DEFS[0].id, 0]]);
+      await checkSaveCheckpoint(game, directory, "rollover");
+    }
+  }
+  if (directory) assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
+  assert.ok(game.world.international.worldCup.editions.some(edition =>
+    edition.tournament?.completed && edition.tournament.year === FINAL_SEASON - 1));
+  return { seed: BASELINE_SEED, seasons };
+}
+
+export async function main(args: string[]) {
+  const originalRandom = Math.random;
+  try {
+    if (args.length === 1 && args[0] === "--print-baseline") {
+      console.log(JSON.stringify(await runCycle(), null, 2));
+      return;
+    }
+    if (args.length) throw new Error("Usage: npm run check:regressions [-- --print-baseline]");
+
+    const directory = await mkdtemp(join(tmpdir(), "intl-sim-regressions-"));
+    try {
+      const actual = await runCycle(directory);
+      assert.equal(actual.seed, baseline.seed);
+      assert.equal(actual.seasons.length, baseline.seasons.length);
+      for (const [index, season] of actual.seasons.entries()) {
+        assert.deepEqual(season, baseline.seasons[index], `Simulation baseline for season ${season.year}`);
+      }
+      console.log("Seeded competition cycle and current save checkpoints passed.");
+
+      Math.random = seededRandom(BASELINE_SEED);
+      const game = createGame();
+      checkLegacySaves(game);
+      checkTie();
+      checkArena(game.world);
+      console.log("Legacy save fixtures, aggregate ranking, and Arena replay cases passed.");
+
+      checkCli(["verify-save", join(directory, "knockout.json.gz")], 0, /Verified .*knockout\.json\.gz/);
+      const resumedPath = join(directory, "resumed.json.gz");
+      checkCli(["simulate-season", "--load", join(directory, "rollover.json"), "--seed", String(BASELINE_SEED),
+        "--save", resumedPath], 0, /Finished 2027-28/);
+      assert.equal((await loadGameFile(resumedPath)).world.year, SEASON_START_YEAR + 2);
+      checkCli(["benchmark-season", "--help"], 0, /Usage: npm run perf:season/);
+      checkCli(["benchmark-season", "2026", "0"], 1, /Samples must be an integer/);
+      checkCli(["simulate-season", "--seed", "invalid"], 1, /Seed must be an integer/);
+      checkCli(["verify-save"], 1, /Provide one .json or .json.gz save file/);
+      checkCli(["missing-command"], 1, /Unknown simulation script/);
+      console.log("Bundled CLI commands and argument error exit codes passed.");
+    } finally {
+      for (const file of await readdir(directory)) await unlink(join(directory, file));
+      await rmdir(directory);
+    }
+  } finally {
+    Math.random = originalRandom;
+  }
+}

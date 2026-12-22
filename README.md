@@ -34,6 +34,37 @@ By default it reports 2040 through 2049 and exits with an error if any season me
 500 ms. Use `--from YEAR`, `--budget-ms MS`, or `--seed N` to customize a run, and
 `npm run --silent perf:season -- 2049 3 --json` for machine-readable output.
 
+## Regression baseline
+
+Use Node 22 to reproduce the Phase 0 baseline.
+
+```bash
+npm run typecheck
+npm run typecheck:cli
+npm run build
+npm run check:regressions
+npm run --silent perf:season -- 2030 3 --from 2026 --seed 42 --budget-ms 500 --json
+```
+
+The regression command compares seed 42 across seasons 2026–27 through 2030–31 against
+[`season-baseline.json`](scripts/regressions/season-baseline.json). The baseline records window
+progress, tournament winners, and digests of fixture results, standings, qualifying outcomes,
+knockouts, and player careers. It excludes timestamps and performance timings. To inspect a
+candidate baseline, run `npm run --silent check:regressions -- --print-baseline` and compare it
+with the checked-in file before changing any expected results.
+
+The command also checks plain and gzip saves at window opening, with a knockout pending
+mid-window, and after rollover. It checks shared fixture identity after load, CLI dispatch and
+argument failures, an aggregate winner whose second-leg ranking result differs, and Arena
+group, two-leg, knockout, and path replays. It records the current behavior for an invalid Arena
+dependency so a later validation change can update that expectation deliberately. Legacy save
+coverage uses synthetic version 2, 9, and 12 fixtures. The suite exercises the engine and CLI
+without browser automation.
+
+The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
+medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.
+Compare performance on the same machine where possible.
+
 ## How simulation works
 
 The calendar is six international windows per season (`IW1`–`IW6`) on a four-year cycle
