@@ -5,6 +5,7 @@ import { createMatch, isPlayed, playoffCompetition, qualifyingCompetition, windo
 import { getCompetitivelyEligibleTeams } from "./eligibility";
 import { getU20WorldCupWindowType } from "./u20WorldCup";
 import { createGroupFixtures } from "./worldcup/utils";
+import type { KnockoutFixture, TwoLeggedTie } from "./competitionFixtures";
 
 /**
  * U20 World Cup qualifying, played in the September (IW1), October (IW2) and November (IW3) windows of the
@@ -26,15 +27,7 @@ export interface U20QualifyingGroup {
   matches: InternationalMatch[][];
 }
 
-export interface U20QualifyingTie {
-  id: string;
-  /** Hosts the first leg. */
-  team1: string;
-  team2: string;
-  firstLeg: InternationalMatch;
-  secondLeg: InternationalMatch;
-  winner: string | null;
-}
+export type U20QualifyingTie = TwoLeggedTie;
 
 export interface U20QualifyingConfederation {
   confederation: string;
@@ -51,13 +44,7 @@ export interface U20QualifyingConfederation {
   knockout: { label: string; matches: U20PlayoffMatch[] }[];
 }
 
-export interface U20PlayoffMatch {
-  id: string;
-  home: string;
-  away: string;
-  fixture: InternationalMatch;
-  winner: string | null;
-}
+export type U20PlayoffMatch = KnockoutFixture;
 
 export interface U20QualifyingEdition {
   id: string;

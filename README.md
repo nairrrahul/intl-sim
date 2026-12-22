@@ -75,6 +75,8 @@ also exercised manually with saves produced by the original v2 implementation at
 and season rollover.
 Phase 3 checks that version 13 round metadata can be restored, that a Gold Cup second leg
 advances independently of its label, and that world and Arena penalty results agree.
+Phase 4 checks all nine finals formats, verifies that completed rounds and windows do not
+repeat their effects, and confirms that predictions leave live fixtures and randomness intact.
 
 The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
 medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.

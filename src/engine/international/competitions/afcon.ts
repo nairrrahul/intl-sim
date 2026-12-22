@@ -10,7 +10,10 @@ import {
   createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings
 } from "./cupCommon";
 import type { InternationalCompetitionEdition, InternationalCompetitionGroup } from "./cupCommon";
-import type { GoldCupPlayoffTie } from "./goldCup";
+import type { Shootout } from "../../match/types";
+import type { TwoLeggedTieWithPenalties } from "./competitionFixtures";
+import { mainQualifyingEntrants, publishRegionalCupFinals, REGIONAL_CUP_MAIN_MATCHDAYS, selectMainGroupQualifiers } from "./regionalCupQualifying";
+import type { RegionalCupQualifier } from "./regionalCupQualifying";
 import { createMatch, qualifyingCompetition, setWindow, windowOptions } from "../matchInfo";
 import type { InternationalMatch, InternationalRound } from "../types";
 import { shuffledCopy } from "../../shared/random";
@@ -35,21 +38,12 @@ function getNextAfconTournamentWindow(year: number, windowId: string, suffix: "1
   );
 }
 
-export interface AfconQualifyingEdition {
-  id: string;
+export interface AfconQualifyingEdition extends RegionalCupQualifier {
   year: number;
   tournamentYear: number;
   suffix: "1" | "2";
   hosts: string[];
   preliminaryTeams: string[];
-  mainByes: string[];
-  preliminaryTies: GoldCupPlayoffTie[];
-  preliminaryComplete: boolean;
-  mainGroups: InternationalCompetitionGroup[] | null;
-  mainRoundsPlayed: number;
-  mainQualifiers: string[];
-  completed: boolean;
-  seedRanks: Record<string, number>;
   initialSeedRanks?: Record<string, number>;
 }
 
@@ -155,7 +149,7 @@ export function createAfconQualifierEdition(
   const preliminaryTeams = preliminaryCount > 0 ? nonHosts.slice(-preliminaryCount) : [];
   const preliminarySet = new Set(preliminaryTeams);
   const id = `CAFQ-${year}-${suffix}`;
-  const ties: GoldCupPlayoffTie[] = pairSeededOpponents(preliminaryTeams).map(({ home: team1, away: team2 }, index) => {
+  const ties: TwoLeggedTieWithPenalties[] = pairSeededOpponents(preliminaryTeams).map(({ home: team1, away: team2 }, index) => {
     const tieId = `${id}-T${index + 1}`;
     return {
       id: tieId,
@@ -238,7 +232,7 @@ export function resolveAfconPreliminaryTie(
   qualifierId: string,
   tieId: string,
   winner: string,
-  penalties: { home: string[]; away: string[] } | null
+  penalties: Shootout | null
 ): void {
   const edition = getAfconQualifier(state, qualifierId);
   const tie = edition.preliminaryTies.find(item => item.id === tieId);
@@ -255,12 +249,8 @@ export function completeAfconPreliminary(
   worldRanks: Record<string, number>
 ): void {
   const edition = getAfconQualifier(state, qualifierId);
-  if (edition.preliminaryTies.some(tie => !tie.winner)) {
-    throw new Error(`AFCON preliminary round "${qualifierId}" cannot complete before every tie is decided.`);
-  }
-  const winners = edition.preliminaryTies.map(tie => tie.winner as string);
-  const qualifyingTeams = [...edition.mainByes, ...winners];
-  drawMainQualifiers(edition, qualifyingTeams, year, windowId, worldRanks);
+  if (edition.preliminaryComplete) return;
+  drawMainQualifiers(edition, mainQualifyingEntrants(edition, "AFCON"), year, windowId, worldRanks);
 }
 
 export function getAfconMainRounds(
@@ -271,7 +261,7 @@ export function getAfconMainRounds(
   if (!edition.mainGroups) throw new Error(`AFCON main qualifying groups are not drawn for "${edition.id}".`);
   const mainGroups = edition.mainGroups;
   const competitionType = getInternationalWindowType("CAF", year, windowId);
-  const schedule = getDistributedInternationalRoundSchedule("CAF", competitionType, year, windowId, 6);
+  const schedule = getDistributedInternationalRoundSchedule("CAF", competitionType, year, windowId, REGIONAL_CUP_MAIN_MATCHDAYS);
   if (edition.mainRoundsPlayed !== schedule.start) {
     throw new Error(`AFCON qualifying expected matchday ${schedule.start + 1}, but ${edition.mainRoundsPlayed} matchdays have been played.`);
   }
@@ -297,7 +287,8 @@ function createAfconGroupEdition(
   qualifier: AfconQualifyingEdition,
   tournamentYear: number,
   tournamentWindowId: string,
-  worldRanks: Record<string, number>
+  worldRanks: Record<string, number>,
+  id: string
 ): InternationalCompetitionEdition {
   const teams = [...qualifier.hosts, ...qualifier.mainQualifiers];
   if (teams.length !== 24 || new Set(teams).size !== 24) {
@@ -309,7 +300,6 @@ function createAfconGroupEdition(
     worldRanks,
     tournamentGroupNames
   );
-  const id = `AFCON-${tournamentYear}-${qualifier.suffix}`;
   return {
     id,
     year: tournamentYear,
@@ -328,7 +318,7 @@ function createAfconGroupEdition(
         tournamentYear,
         tournamentWindowId,
         "afcon",
-        `AFCON-${tournamentYear}-${qualifier.suffix}`
+        id
       )
     })),
     knockout: null,
@@ -347,30 +337,11 @@ export function completeAfconMainQualifiers(
   worldRanks: Record<string, number>
 ): InternationalCompetitionEdition {
   const qualifier = getAfconQualifier(state, qualifierId);
-  if (!qualifier.mainGroups || qualifier.mainRoundsPlayed !== 6) {
-    throw new Error(`AFCON main qualifying "${qualifierId}" is not complete.`);
-  }
-  const groupStandings = qualifier.mainGroups.map(group => standings(group, qualifier.seedRanks));
-  const winners = groupStandings.map(rows => rows[0].code);
-  const runnersUp = groupStandings.flatMap(rows => [rows[1]]).sort((a, b) =>
-    b.points - a.points ||
-    b.goalDifference - a.goalDifference ||
-    b.goalsFor - a.goalsFor ||
-    (qualifier.seedRanks[a.code] ?? Number.MAX_SAFE_INTEGER) -
-      (qualifier.seedRanks[b.code] ?? Number.MAX_SAFE_INTEGER)
-  );
-  qualifier.mainQualifiers = [...winners, ...runnersUp.slice(0, 12 - qualifier.hosts.length).map(row => row.code)];
-  qualifier.completed = true;
-
+  const qualifiers = selectMainGroupQualifiers(qualifier, "AFCON", 1, 12 - qualifier.hosts.length);
   const tournamentWindow = getNextAfconTournamentWindow(year, windowId, qualifier.suffix);
-  const edition = createAfconGroupEdition(
-    qualifier,
-    tournamentWindow.year,
-    tournamentWindow.windowId,
-    worldRanks
-  );
-  if (!state.editions.some(item => item.id === edition.id)) state.editions.push(edition);
-  return edition;
+  const finalsId = `AFCON-${tournamentWindow.year}-${qualifier.suffix}`;
+  return publishRegionalCupFinals(qualifier, qualifiers, state.editions, finalsId, () =>
+    createAfconGroupEdition(qualifier, tournamentWindow.year, tournamentWindow.windowId, worldRanks, finalsId));
 }
 
 export function getAfconTournamentRounds(edition: InternationalCompetitionEdition): InternationalRound[] {

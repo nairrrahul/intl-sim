@@ -141,6 +141,7 @@ function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecor
  * editions, records the rankings, and draws competitions that start in the following window.
  */
 export function completeWindow(state: InternationalState, window: WindowRecord): void {
+  if (window.status === "played") return;
   drawCopaAmericaIfDue(state, window.year, window.windowId);
   window.status = "played";
   window.callUps = {}; // squads are only needed while the window is being played

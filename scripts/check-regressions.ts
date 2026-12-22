@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { SEASON_START_YEAR, createGame, simulateNextMatchday } from "../src/engine/game";
 import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calendar/windows";
 import { checkArena } from "./regressions/arena";
+import { checkCompetitionProgression } from "./regressions/competitionProgression";
 import { checkLifecycle } from "./regressions/lifecycle";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
@@ -61,6 +62,7 @@ async function runCycle(directory?: string) {
     assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
     assert.ok(checkedSecondLeg, "The cycle must exercise migration with a scheduled second leg");
     checkRoundMetadataMigration(game);
+    checkCompetitionProgression(game);
   }
   assert.ok(game.world.international.worldCup.editions.some(edition =>
     edition.tournament?.completed && edition.tournament.year === FINAL_SEASON - 1));

@@ -198,8 +198,9 @@ function normalizeKnockoutLabels(state: InternationalState): void {
   for (const { editions } of Object.values(COMPETITIONS)) {
     for (const edition of editions(state)) {
       for (const round of edition.knockout ?? []) {
-        if (round.label === "Quarter-finals") round.label = "Quarter-Finals";
-        if (round.label === "Semi-finals") round.label = "Semi-Finals";
+        const legacyLabel = String(round.label);
+        if (legacyLabel === "Quarter-finals") round.label = "Quarter-Finals";
+        if (legacyLabel === "Semi-finals") round.label = "Semi-Finals";
       }
     }
   }

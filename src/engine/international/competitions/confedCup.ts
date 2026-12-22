@@ -1,10 +1,8 @@
 import type { InternationalRound, InternationalState } from "../types";
 import { SEMIFINAL_PAIRINGS } from "../../shared/knockout24";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
-import {
-  THIRD_PLACE_MATCH_ID, createInternationalCupGroupMatches, drawInternationalCupGroups,
-  getCupKnockoutPairings, getKnockoutLosers, makeKnockoutMatch
-} from "./cupCommon";
+import { advanceCupKnockout, createInternationalCupGroupMatches, drawInternationalCupGroups, getCupKnockoutPairings, startCupKnockout } from "./cupCommon";
+import type { KnockoutFormat } from "./knockoutProgression";
 import type { InternationalCompetitionEdition } from "./cupCommon";
 
 /** The Confederations Cup: 8 teams, two groups of four, semi-finals, a final and a third-place match. */
@@ -126,50 +124,14 @@ export function createConfedCupEdition(
   return edition;
 }
 
-function roundOf(edition: ConfedCupEdition, label: string, matches: ReturnType<typeof makeKnockoutMatch>[]): InternationalRound {
-  return {
-    kind: "confedCup", editionId: edition.id, stage: "knockout",
-    label: `Confederations Cup · ${label}`,
-    leftOut: null,
-    matches: matches.map(match => match.fixture)
-  };
-}
+const CONFED_KNOCKOUT: KnockoutFormat = {
+  idSeparator: "", thirdPlace: "match", semifinalists: "all-at-final-draw"
+};
 
-/**
- * Advances the knockout: `roundIndex` is -1 once the groups are finished (draws the semi-finals:
- * 1A v 2B and 1B v 2A), 0 after the semi-finals (final + third place), 1 after the final (completes).
- */
 export function advanceConfedCupRound(edition: ConfedCupEdition, roundIndex: number): InternationalRound | null {
   if (roundIndex === -1) {
-    if (edition.groups.some(group => group.matches.flat().some(match => match.goalInfo === null))) {
-      return null;
-    }
-    const semiFinals = getCupKnockoutPairings(edition, SEMIFINAL_PAIRINGS).map(({ home, away }, index) =>
-      makeKnockoutMatch(edition, `SF${index + 1}`, home, away, "confedCup")
-    );
-    edition.knockout = [{ label: "Semi-Finals", matches: semiFinals }];
-    return roundOf(edition, "Semi-Finals", semiFinals);
+    return startCupKnockout(edition, "confedCup", "Confederations Cup", "Semi-Finals", CONFED_KNOCKOUT,
+      () => getCupKnockoutPairings(edition, SEMIFINAL_PAIRINGS));
   }
-
-  const round = edition.knockout?.[roundIndex];
-  if (!round || round.matches.some(match => match.winner === null)) return null;
-
-  if (roundIndex === 0) {
-    const [first, second] = round.matches.map(match => match.winner as string);
-    const [firstLoser, secondLoser] = getKnockoutLosers(round.matches);
-    edition.semifinalists = round.matches.flatMap(match => [match.home, match.away]);
-    const finals = [
-      makeKnockoutMatch(edition, "F", first, second, "confedCup"),
-      makeKnockoutMatch(edition, THIRD_PLACE_MATCH_ID, firstLoser, secondLoser, "confedCup")
-    ];
-    edition.knockout?.push({ label: "Final", matches: finals });
-    return roundOf(edition, "Final", finals);
-  }
-
-  const final = round.matches[0];
-  edition.winner = final.winner;
-  edition.runnerUp = final.winner === final.home ? final.away : final.home;
-  edition.thirdPlace = round.matches.find(match => match.id === THIRD_PLACE_MATCH_ID)?.winner ?? null;
-  edition.completed = true;
-  return null;
+  return advanceCupKnockout(edition, roundIndex, "confedCup", "Confederations Cup", CONFED_KNOCKOUT);
 }

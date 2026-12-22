@@ -15,6 +15,7 @@ import type { MatchOutcome } from "./rankings";
 import { createGoalInfo, getFinals, getPlayoff, getQualifying, isPlayed, setMatchWinner } from "./matchInfo";
 import type { CompetitionName, InternationalMatch, InternationalState } from "./types";
 import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
+import type { TwoLeggedTie } from "./competitions/competitionFixtures";
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
@@ -49,11 +50,7 @@ interface TieResolution extends MatchDecider {
   commit: () => void;
 }
 
-interface TieRef {
-  team1: string;
-  team2: string;
-  firstLeg: InternationalMatch;
-}
+type TieRef = Pick<TwoLeggedTie, "team1" | "team2" | "firstLeg">;
 
 /** Winner by aggregate over two legs, or by a penalty shootout when level. */
 function decideTie(state: InternationalState, tie: TieRef, secondLegScore: Scoreline, youth = false) {

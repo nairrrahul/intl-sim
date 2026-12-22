@@ -9,6 +9,8 @@ import { getInternationalWindowType } from "../calendar/windowCalendar";
 import { getFixedInternationalCompetitionHosts } from "./fixedHosts";
 import type { FixedCompetitionHosts } from "./fixedHosts";
 import { createInternationalCupGroupMatches, drawInternationalCupGroups } from "./cupCommon";
+import type { TwoLeggedTieWithPenalties } from "./competitionFixtures";
+import type { Shootout } from "../../match/types";
 
 const hostOptions = hostOptionsRaw as Record<string, string[]>;
 const GROUP_NAMES = ["A", "B", "C", "D"] as const;
@@ -20,15 +22,7 @@ export function getGoldCupWindowType(year: number, windowId: string): "GCPO" | "
   return null;
 }
 
-export interface GoldCupPlayoffTie {
-  id: string;
-  team1: string;
-  team2: string;
-  firstLeg: InternationalMatch;
-  secondLeg: InternationalMatch;
-  winner: string | null;
-  penalties: { home: string[]; away: string[] } | null;
-}
+export type GoldCupPlayoffTie = TwoLeggedTieWithPenalties;
 
 export interface GoldCupPlayoffEdition {
   id: string;
@@ -153,7 +147,7 @@ export function resolveGoldCupPlayoffTie(
   playoffId: string,
   tieId: string,
   winner: string,
-  penalties: { home: string[]; away: string[] } | null
+  penalties: Shootout | null
 ): void {
   const playoff = state.playoffEditions.find(item => item.id === playoffId);
   const tie = playoff?.ties.find(item => item.id === tieId);

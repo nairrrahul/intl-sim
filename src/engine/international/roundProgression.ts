@@ -1,23 +1,17 @@
+import { COMPETITIONS } from "./tournamentRules";
+import type { CupEditionLike, TournamentRules } from "./tournamentRules";
+import { advanceRegionalCupQualifier } from "./competitions/regionalCupQualifying";
 import { findUpcomingWindow } from "./calendar/windows";
 import { getNextCompetitionWindow } from "./calendar/windowCalendar";
-import { advanceConfedCupRound } from "./competitions/confedCup";
-import { advanceTwentyFourTeamKnockout, startTwentyFourTeamRoundOf16 } from "./competitions/twentyFourTeamKnockout";
-import { advanceInternationalCupRound } from "./competitions/cupCommon";
 import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
-import {
-  advanceAfconKnockoutRound, completeAfconMainQualifiers, completeAfconPreliminary, getAfconQualifier,
-  startAfconRoundOf16
-} from "./competitions/afcon";
-import {
-  advanceAfcCupKnockoutRound, completeAfcCupMainQualifiers, completeAfcCupPreliminary, getAfcCupQualifier,
-  startAfcCupRoundOf16
-} from "./competitions/afcCup";
-import { advanceOfcCupKnockoutRound, completeOfcCupQualifiers, getOfcCupQualifier, startOfcCupSemiFinals } from "./competitions/ofcCup";
+import { completeAfconMainQualifiers, completeAfconPreliminary, getAfconQualifier } from "./competitions/afcon";
+import { completeAfcCupMainQualifiers, completeAfcCupPreliminary, getAfcCupQualifier } from "./competitions/afcCup";
+import { completeOfcCupQualifiers, getOfcCupQualifier } from "./competitions/ofcCup";
 import {
   completeEuroMainQualifying, getEuroPlayoffFinalRound, getEuroQualifyingEdition, getEuroWindowType,
   recordEuroPlayoffRound
 } from "./competitions/euroQualifiers";
-import { advanceEuroKnockoutRound, createEuroEdition, startEuroRoundOf16 } from "./competitions/euros";
+import { createEuroEdition } from "./competitions/euros";
 import {
   completeGoldCupPlayoff, createGoldCupEdition, getGoldCupPlayoff, getGoldCupWindowType
 } from "./competitions/goldCup";
@@ -36,7 +30,6 @@ import {
   completeOceaniaPreliminary, completeOceaniaSecondRound, completeOceaniaThirdRound
 } from "./competitions/worldcup/oceania";
 import { completeSouthAmericaQualifying } from "./competitions/worldcup/southAmerica";
-import { advanceWorldCupKnockout, startWorldCupRoundOf32 } from "./competitions/worldcup/tournament";
 import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
 import { getWorldCupEdition } from "./competitions/worldcup/worldCup";
 import { getWorldCupPathRound, recordWorldCupPathRound } from "./competitions/worldcup/utils";
@@ -76,92 +69,21 @@ const addNext = (window: WindowRecord, next: InternationalRound | null): void =>
 // Tournaments (group stage + knockout rounds)
 // ---------------------------------------------------------------------------
 
-type KnockoutRoundIndexFinder = (edition: InternationalCompetitionEdition, round: ScheduledRound) => number;
-
-const findKnockoutRoundIndex: KnockoutRoundIndexFinder = (edition, round) =>
-  edition.knockout?.findIndex(knockoutRound =>
-    knockoutRound.matches.some(knockoutMatch => round.matches.includes(knockoutMatch.fixture))
+function findKnockoutRoundIndex(edition: CupEditionLike, round: ScheduledRound): number {
+  return edition.knockout?.findIndex(knockoutRound =>
+    knockoutRound.matches.some(match => round.matches.includes(match.fixture))
   ) ?? -1;
-
-export interface TournamentRules {
-  editions: (state: InternationalState) => InternationalCompetitionEdition[];
-  name: string;
-  /** Name of the trophy won (shown on players' histories). */
-  trophy: string;
-  /** The winner's squad that receives the trophy. */
-  team: TrophyTeam;
-  afterGroup: (edition: InternationalCompetitionEdition) => InternationalRound | null;
-  afterKnockout: (edition: InternationalCompetitionEdition, roundIndex: number) => InternationalRound | null;
 }
 
-export const TOURNAMENTS: Record<CupRoundKind, TournamentRules> = {
-  goldCup: {
-    name: "Gold Cup",
-    trophy: "Gold Cup",
-    team: "senior",
-    editions: s => s.goldCup.editions,
-    afterGroup: edition => advanceInternationalCupRound(edition, -1),
-    afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index)
-  },
-  copaAmerica: {
-    name: "Copa América",
-    trophy: "Copa América",
-    team: "senior",
-    editions: s => s.copaAmerica.editions,
-    afterGroup: edition => advanceInternationalCupRound(edition, -1, "copaAmerica"),
-    afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index, "copaAmerica")
-  },
-  confedCup: {
-    name: "Confederations Cup",
-    trophy: "Confederations Cup",
-    team: "senior",
-    editions: s => s.confedCup.editions,
-    afterGroup: edition => advanceConfedCupRound(edition, -1),
-    afterKnockout: (edition, index) => advanceConfedCupRound(edition, index)
-  },
-  u20WorldCup: {
-    name: "U20 World Cup",
-    trophy: "U20 World Cup",
-    team: "u20",
-    editions: s => s.u20WorldCup.editions,
-    afterGroup: edition => startTwentyFourTeamRoundOf16(edition, "u20WorldCup", "U20 World Cup"),
-    afterKnockout: (edition, index) => advanceTwentyFourTeamKnockout(edition, index, "u20WorldCup", "U20 World Cup")
-  },
-  afcon: {
-    name: "AFCON",
-    trophy: "AFCON",
-    team: "senior",
-    editions: s => s.afcon.editions,
-    afterGroup: startAfconRoundOf16,
-    afterKnockout: advanceAfconKnockoutRound
-  },
-  afcCup: {
-    name: "Asian Cup",
-    trophy: "Asian Cup",
-    team: "senior",
-    editions: s => s.afcCup.editions,
-    afterGroup: startAfcCupRoundOf16,
-    afterKnockout: advanceAfcCupKnockoutRound
-  },
-  ofcCup: {
-    name: "OFC Cup",
-    trophy: "OFC Cup",
-    team: "senior",
-    editions: s => s.ofcCup.editions,
-    afterGroup: startOfcCupSemiFinals,
-    afterKnockout: advanceOfcCupKnockoutRound
-  },
-  euro: {
-    name: "EURO",
-    trophy: "EURO",
-    team: "senior",
-    editions: s => s.euro.editions,
-    afterGroup: startEuroRoundOf16,
-    afterKnockout: advanceEuroKnockoutRound
-  }
-};
+function awardTournamentTrophy(
+  edition: CupEditionLike, rules: { name: string; youth: boolean }, awardTrophy: TrophyAwarder
+): void {
+  if (!edition.completed || !edition.winner || edition.trophyAwarded) return;
+  edition.trophyAwarded = true;
+  awardTrophy(edition.winner, rules.name, rules.youth ? "u20" : "senior");
+}
 
-function tournamentHandler(rules: TournamentRules): Handler<CupRoundKind> {
+function tournamentHandler(rules: TournamentRules<InternationalCompetitionEdition>): Handler<CupRoundKind> {
   return (state, window, round, awardTrophy) => {
     const { editionId, stage } = round;
     const edition = rules.editions(state).find(candidate => candidate.id === editionId);
@@ -170,10 +92,7 @@ function tournamentHandler(rules: TournamentRules): Handler<CupRoundKind> {
     if (stage === "group") addNext(window, rules.afterGroup(edition));
     else if (stage === "knockout") addNext(window, rules.afterKnockout(edition, findKnockoutRoundIndex(edition, round)));
 
-    if (edition.completed && edition.winner && !edition.trophyAwarded) {
-      edition.trophyAwarded = true;
-      awardTrophy(edition.winner, rules.trophy, rules.team);
-    }
+    awardTournamentTrophy(edition, rules, awardTrophy);
   };
 }
 
@@ -196,38 +115,23 @@ function drawGoldCupAfterPlayoff(state: InternationalState, playoffId: string, y
 const goldCupPlayoff: Handler<"goldCupPlayoff"> = (state, window, round) => {
   if (round.leg !== 2) return;
   const { playoffId } = round;
+  if (getGoldCupPlayoff(state.goldCup, playoffId).completed) return;
   completeGoldCupPlayoff(state.goldCup, playoffId);
   drawGoldCupAfterPlayoff(state, playoffId, window.year, window.windowId);
 };
 
 const afconQualifier: Handler<"afconQualifier"> = (state, window, round) => {
-  const qualifierId = round.afconQualifierId;
-  const qualifier = getAfconQualifier(state.afcon, qualifierId);
-  if (round.afconStage === "preliminary") {
-    if (qualifier.preliminaryTies.every(tie => tie.winner !== null) && !qualifier.preliminaryComplete) {
-      completeAfconPreliminary(state.afcon, qualifierId, window.year, window.windowId, getWorldRanks(state));
-    }
-  } else if (round.afconStage === "main") {
-    qualifier.mainRoundsPlayed++;
-    if (qualifier.mainRoundsPlayed === 6) {
-      completeAfconMainQualifiers(state.afcon, qualifier.id, window.year, window.windowId, getWorldRanks(state));
-    }
-  }
+  const qualifier = getAfconQualifier(state.afcon, round.afconQualifierId);
+  advanceRegionalCupQualifier(qualifier, round.afconStage, round.afconRound,
+    () => completeAfconPreliminary(state.afcon, qualifier.id, window.year, window.windowId, getWorldRanks(state)),
+    () => completeAfconMainQualifiers(state.afcon, qualifier.id, window.year, window.windowId, getWorldRanks(state)));
 };
 
 const afcCupQualifier: Handler<"afcCupQualifier"> = (state, window, round) => {
-  const qualifierId = round.afcCupQualifierId;
-  const qualifier = getAfcCupQualifier(state.afcCup, qualifierId);
-  if (round.afcCupStage === "preliminary") {
-    if (qualifier.preliminaryTies.every(tie => tie.winner !== null) && !qualifier.preliminaryComplete) {
-      completeAfcCupPreliminary(state.afcCup, qualifierId, window.year, window.windowId, getWorldRanks(state));
-    }
-  } else if (round.afcCupStage === "main") {
-    qualifier.mainRoundsPlayed++;
-    if (qualifier.mainRoundsPlayed === 6) {
-      completeAfcCupMainQualifiers(state.afcCup, qualifier.id, window.year, window.windowId, getWorldRanks(state));
-    }
-  }
+  const qualifier = getAfcCupQualifier(state.afcCup, round.afcCupQualifierId);
+  advanceRegionalCupQualifier(qualifier, round.afcCupStage, round.afcCupRound,
+    () => completeAfcCupPreliminary(state.afcCup, qualifier.id, window.year, window.windowId, getWorldRanks(state)),
+    () => completeAfcCupMainQualifiers(state.afcCup, qualifier.id, window.year, window.windowId, getWorldRanks(state)));
 };
 
 const ofcCupQualifier: Handler<"ofcCupQualifier"> = (state, window, round) => {
@@ -275,13 +179,14 @@ const euroQualifier: Handler<"euroQualifier"> = (state, window, round) => {
 
 const worldCupQualifier: Handler<"worldCupQualifier"> = (state, window, round) => {
   const edition = getWorldCupEdition(state.worldCup, round.worldCupEditionId);
-  edition.seedRanks = getWorldRanks(state);
   const phaseName = round.worldCupPhase;
   const region = phaseName === "ICPO"
     ? edition.intercontinental
     : Object.values(edition.regions).find(item => item.phases[phaseName]);
   const phase = region?.phases[phaseName];
   if (!phase) throw new Error(`Unknown World Cup qualifying phase "${phaseName}".`);
+  if (phase.completed) return;
+  edition.seedRanks = getWorldRanks(state);
 
   if (phase.format === "groups") {
     phase.roundsPlayed++;
@@ -338,19 +243,14 @@ const worldCupFinals: Handler<"worldCup"> = (state, window, round, awardTrophy) 
   const tournament = edition.tournament;
   if (!tournament) return;
 
+  const rules = COMPETITIONS.worldCup;
   if (round.worldCupStage === "group" && round.worldCupRound === 3) {
-    addNext(window, startWorldCupRoundOf32(tournament));
+    addNext(window, rules.afterGroup(tournament));
   } else if (round.worldCupStage === "knockout") {
-    const knockoutRoundIndex = tournament.knockout?.findIndex(knockoutRound =>
-      knockoutRound.matches.some(knockoutMatch => round.matches.includes(knockoutMatch.fixture))
-    ) ?? -1;
-    addNext(window, advanceWorldCupKnockout(tournament, knockoutRoundIndex));
+    addNext(window, rules.afterKnockout(tournament, findKnockoutRoundIndex(tournament, round)));
   }
 
-  if (tournament.completed && tournament.winner && !tournament.trophyAwarded) {
-    tournament.trophyAwarded = true;
-    awardTrophy(tournament.winner, "World Cup", "senior");
-  }
+  awardTournamentTrophy(tournament, rules, awardTrophy);
 };
 
 /** After a U20 qualifying round: work out who has qualified, and run the intercontinental playoff. */
@@ -375,18 +275,18 @@ const HANDLERS: { [Kind in RoundKind]: Handler<Kind> | undefined } = {
   nationsLeague: undefined,
   u20Qualifier,
   goldCupPlayoff,
-  goldCup: tournamentHandler(TOURNAMENTS.goldCup),
-  copaAmerica: tournamentHandler(TOURNAMENTS.copaAmerica),
-  confedCup: tournamentHandler(TOURNAMENTS.confedCup),
-  u20WorldCup: tournamentHandler(TOURNAMENTS.u20WorldCup),
+  goldCup: tournamentHandler(COMPETITIONS.goldCup),
+  copaAmerica: tournamentHandler(COMPETITIONS.copaAmerica),
+  confedCup: tournamentHandler(COMPETITIONS.confedCup),
+  u20WorldCup: tournamentHandler(COMPETITIONS.u20WorldCup),
   afconQualifier,
-  afcon: tournamentHandler(TOURNAMENTS.afcon),
+  afcon: tournamentHandler(COMPETITIONS.afcon),
   afcCupQualifier,
-  afcCup: tournamentHandler(TOURNAMENTS.afcCup),
+  afcCup: tournamentHandler(COMPETITIONS.afcCup),
   ofcCupQualifier,
-  ofcCup: tournamentHandler(TOURNAMENTS.ofcCup),
+  ofcCup: tournamentHandler(COMPETITIONS.ofcCup),
   euroQualifier,
-  euro: tournamentHandler(TOURNAMENTS.euro),
+  euro: tournamentHandler(COMPETITIONS.euro),
   worldCupQualifier,
   worldCup: worldCupFinals
 };

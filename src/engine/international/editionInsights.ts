@@ -1,10 +1,9 @@
 import { createGoalInfo } from "./matchInfo";
-import { advanceWorldCupKnockout, startWorldCupRoundOf32 } from "./competitions/worldcup/tournament";
-import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
-import { getInternationalCupStandings } from "./competitions/cupCommon";
-import type { WorldCupTournament } from "./competitions/worldcup/types";
+import type { KnockoutRound } from "./competitions/competitionFixtures";
+import { getInternationalCupStandings, THIRD_PLACE_MATCH_ID } from "./competitions/cupCommon";
+import { COMPETITIONS } from "./tournamentRules";
+import type { CompetitionKey, CupEditionLike } from "./tournamentRules";
 import { computeRankings } from "./rankings";
-import { TOURNAMENTS } from "./roundProgression";
 import type { Player } from "../players/types";
 import type {
   InternationalMatch, InternationalRound, InternationalState, MatchSide, PredictedTier, StatLeader, StatLeaders
@@ -16,44 +15,10 @@ import { goldenBootName } from "../players/trophies";
  * Predictions and stat leaders for the cup tournaments (not qualifiers or the Nations League).
  * Predictions are frozen when the tournament is drawn; actual results and stats are frozen on completion.
  */
-export type CompetitionKey =
-  | "worldCup" | "euro" | "copaAmerica" | "goldCup" | "afcon" | "afcCup" | "ofcCup" | "confedCup" | "u20WorldCup";
+export { COMPETITIONS } from "./tournamentRules";
+export type { CompetitionKey, CupEditionLike } from "./tournamentRules";
 
-/** What both cup edition shapes (a cup edition or a World Cup tournament) have in common. */
-export interface CupEditionLike {
-  year: number;
-  teams: string[];
-  seedRanks: Record<string, number>;
-  groups: { name: string; teams: string[]; matches: InternationalMatch[][] }[];
-  knockout: { label: string; matches: { id: string; home: string; away: string; fixture: InternationalMatch; winner: string | null }[] }[] | null;
-  completed: boolean;
-  winner: string | null;
-  runnerUp: string | null;
-  thirdPlace?: string | null;
-  predictedRanking?: PredictedTier[];
-  actualRanking?: PredictedTier[];
-  statLeaders?: StatLeaders;
-  youthRatingImpactApplied?: boolean;
-}
-
-interface CompetitionInfo {
-  name: string;
-  /** U20 tournaments are played by the nations' U20 teams. */
-  youth: boolean;
-  editions: (state: InternationalState) => CupEditionLike[];
-}
-
-export const COMPETITIONS: Record<CompetitionKey, CompetitionInfo> = {
-  worldCup: { name: "World Cup", youth: false, editions: s => s.worldCup.editions.flatMap(edition => edition.tournament ? [edition.tournament as unknown as CupEditionLike] : []) },
-  euro: { name: "EURO", youth: false, editions: s => s.euro.editions },
-  copaAmerica: { name: "Copa América", youth: false, editions: s => s.copaAmerica.editions },
-  goldCup: { name: "Gold Cup", youth: false, editions: s => s.goldCup.editions },
-  afcon: { name: "AFCON", youth: false, editions: s => s.afcon.editions },
-  afcCup: { name: "Asian Cup", youth: false, editions: s => s.afcCup.editions },
-  ofcCup: { name: "OFC Cup", youth: false, editions: s => s.ofcCup.editions },
-  confedCup: { name: "Confederations Cup", youth: false, editions: s => s.confedCup.editions },
-  u20WorldCup: { name: "U20 World Cup", youth: true, editions: s => s.u20WorldCup.editions }
-};
+const competitionKeys = Object.keys(COMPETITIONS) as CompetitionKey[];
 
 /** Match kinds whose appearances and clean sheets are recorded, so competition stats can be built from them. */
 const TRACKED_KINDS = /^(worldCup|euro|copaAmerica|goldCup|confedCup|u20WorldCup|afcon|afcCup|ofcCup)(Group|Knockout)$/;
@@ -77,17 +42,19 @@ export function createTeamStrength(state: InternationalState, youth: boolean): T
   };
 }
 
-function advance(competition: CompetitionKey, edition: CupEditionLike): { afterGroup: () => InternationalRound | null; afterKnockout: (index: number) => InternationalRound | null } {
-  if (competition === "worldCup") {
-    const tournament = edition as unknown as WorldCupTournament;
-    return {
-      afterGroup: () => startWorldCupRoundOf32(tournament),
-      afterKnockout: index => advanceWorldCupKnockout(tournament, index)
-    };
+function advance(competition: CompetitionKey, edition: CupEditionLike): {
+  afterGroup: () => InternationalRound | null;
+  afterKnockout: (index: number) => InternationalRound | null;
+} {
+  if (competition === "worldCup" && !("windowId" in edition)) {
+    const rules = COMPETITIONS.worldCup;
+    return { afterGroup: () => rules.afterGroup(edition), afterKnockout: index => rules.afterKnockout(edition, index) };
   }
-  const rules = TOURNAMENTS[competition];
-  const cup = edition as unknown as InternationalCompetitionEdition;
-  return { afterGroup: () => rules.afterGroup(cup), afterKnockout: index => rules.afterKnockout(cup, index) };
+  if (competition !== "worldCup" && "windowId" in edition) {
+    const rules = COMPETITIONS[competition];
+    return { afterGroup: () => rules.afterGroup(edition), afterKnockout: index => rules.afterKnockout(edition, index) };
+  }
+  throw new Error(`The tournament edition does not match "${competition}".`);
 }
 
 const TIER_LABELS: Record<string, string> = {
@@ -108,7 +75,7 @@ export function predictRanking(competition: CompetitionKey, source: CupEditionLi
   const stronger = (a: string, b: string): string => (better(a, b) <= 0 ? a : b);
 
   // Work on a copy so the real tournament is untouched; discard any real results and knockout.
-  const edition = structuredClone(source) as CupEditionLike;
+  const edition = structuredClone(source);
   edition.knockout = null;
   edition.completed = false;
   edition.winner = null;
@@ -143,18 +110,18 @@ export function predictRanking(competition: CompetitionKey, source: CupEditionLi
   const addTier = (label: string, teams: string[]) => {
     if (teams.length > 0) tiers.push({ label, teams: [...teams].sort(better) });
   };
-  const losersOf = (round: NonNullable<CupEditionLike["knockout"]>[number]) =>
+  const losersOf = (round: Pick<KnockoutRound, "matches">) =>
     round.matches.map(match => (match.winner === match.home ? match.away : match.home));
 
   const finalRound = rounds.at(-1);
   if (finalRound) {
     const final = finalRound.matches.find(match => match.id === "F") ?? finalRound.matches[0];
-    const thirdPlaceMatch = finalRound.matches.find(match => match.id === "Third Place");
+    const thirdPlaceMatch = finalRound.matches.find(match => match.id === THIRD_PLACE_MATCH_ID);
     addTier("Winner", [final.winner as string]);
-    addTier("Runner-Up", losersOf({ label: "", matches: [final] }));
+    addTier("Runner-Up", losersOf({ matches: [final] }));
     if (thirdPlaceMatch) {
       addTier("Third Place", [thirdPlaceMatch.winner as string]);
-      addTier("Fourth Place", losersOf({ label: "", matches: [thirdPlaceMatch] }));
+      addTier("Fourth Place", losersOf({ matches: [thirdPlaceMatch] }));
     } else {
       const semiFinals = rounds.at(-2);
       if (semiFinals) addTier("Semi-Finalists", losersOf(semiFinals));
@@ -196,7 +163,7 @@ export function rankActualResults(source: CupEditionLike, strength: TeamStrength
     if (!match.winner) throw new Error(`Completed tournament has no winner for knockout match "${match.id}".`);
     return match.winner;
   };
-  const losersOf = (round: NonNullable<CupEditionLike["knockout"]>[number]): string[] =>
+  const losersOf = (round: Pick<KnockoutRound, "matches">): string[] =>
     round.matches.map(match => {
       const winner = winnerOf(match);
       return winner === match.home ? match.away : match.home;
@@ -207,11 +174,11 @@ export function rankActualResults(source: CupEditionLike, strength: TeamStrength
     const final = finalRound.matches.find(match => match.id === "F") ?? finalRound.matches[0];
     if (!final) throw new Error("Completed tournament has no final match.");
     addTier("Winner", [winnerOf(final)], knockoutOrder);
-    addTier("Runner-Up", losersOf({ label: "", matches: [final] }), knockoutOrder);
-    const thirdPlaceMatch = finalRound.matches.find(match => match.id === "Third Place");
+    addTier("Runner-Up", losersOf({ matches: [final] }), knockoutOrder);
+    const thirdPlaceMatch = finalRound.matches.find(match => match.id === THIRD_PLACE_MATCH_ID);
     if (thirdPlaceMatch) {
       addTier("Third Place", [winnerOf(thirdPlaceMatch)], knockoutOrder);
-      addTier("Fourth Place", losersOf({ label: "", matches: [thirdPlaceMatch] }), knockoutOrder);
+      addTier("Fourth Place", losersOf({ matches: [thirdPlaceMatch] }), knockoutOrder);
     } else {
       const semiFinals = rounds.at(-2);
       if (semiFinals) addTier("Semi-Finalists", losersOf(semiFinals), knockoutOrder);
@@ -271,7 +238,8 @@ export function exponentialNationOverallScore(value: number): number {
 }
 
 function applyYouthRatingImpacts(state: InternationalState): void {
-  for (const [key, info] of Object.entries(COMPETITIONS) as [CompetitionKey, CompetitionInfo][]) {
+  for (const key of competitionKeys) {
+    const info = COMPETITIONS[key];
     if (info.youth) continue;
     for (const edition of info.editions(state)) {
       if (!edition.completed || edition.youthRatingImpactApplied) continue;
@@ -389,7 +357,8 @@ export function getStatLeaders(state: InternationalState, competition: Competiti
 
 /** Freezes predictions for every tournament that has been drawn. Safe to call at every draw point. */
 export function freezeTournamentPredictions(state: InternationalState): void {
-  for (const [key, info] of Object.entries(COMPETITIONS) as [CompetitionKey, CompetitionInfo][]) {
+  for (const key of competitionKeys) {
+    const info = COMPETITIONS[key];
     for (const edition of info.editions(state)) {
       if (edition.predictedRanking || edition.groups.length === 0) continue;
       edition.predictedRanking = predictRanking(key, edition, createTeamStrength(state, info.youth));
@@ -413,7 +382,8 @@ function freezeMissingTournamentInsights(
   state: InternationalState, playersById: Map<string, Player>, source: "simulation" | "save"
 ): void {
   freezeTournamentPredictions(state);
-  for (const [key, info] of Object.entries(COMPETITIONS) as [CompetitionKey, CompetitionInfo][]) {
+  for (const key of competitionKeys) {
+    const info = COMPETITIONS[key];
     for (const edition of info.editions(state)) {
       if (!edition.completed || (edition.actualRanking && edition.statLeaders)) continue;
       const strength = createTeamStrength(state, info.youth);
@@ -433,7 +403,8 @@ export function freezeCompletedEditions(state: InternationalState, playersById: 
 /** Restores missing snapshots and Golden Boots. Saved youth ratings already include historical effects. */
 export function initializeSavedTournamentInsights(state: InternationalState, playersById: Map<string, Player>): void {
   freezeMissingTournamentInsights(state, playersById, "save");
-  for (const [key, info] of Object.entries(COMPETITIONS) as [CompetitionKey, CompetitionInfo][]) {
+  for (const key of competitionKeys) {
+    const info = COMPETITIONS[key];
     if (info.youth) continue;
     for (const edition of info.editions(state)) {
       if (edition.completed) edition.youthRatingImpactApplied ??= true;

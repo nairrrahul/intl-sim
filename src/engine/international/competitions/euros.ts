@@ -1,9 +1,8 @@
-import { createTwentyFourTeamRoundOf16, pairKnockoutWinners } from "../../shared/knockout24";
+import { advanceTwentyFourTeamKnockout, startTwentyFourTeamRoundOf16 } from "./twentyFourTeamKnockout";
 import { shuffledCopy } from "../../shared/random";
-import { assignHostsToGroups, createInternationalCupGroupMatches, getInternationalCupStandings } from "./cupCommon";
-import type { InternationalCompetitionEdition, InternationalCompetitionKnockoutMatch, InternationalCompetitionKnockoutRound } from "./cupCommon";
+import { assignHostsToGroups, createInternationalCupGroupMatches } from "./cupCommon";
+import type { InternationalCompetitionEdition } from "./cupCommon";
 import type { EuroQualifyingEdition } from "./euroQualifiers";
-import { createMatch, finalsCompetition, windowOptions } from "../matchInfo";
 import type { InternationalRound } from "../types";
 
 const groupNames = [..."ABCDEF"];
@@ -104,21 +103,6 @@ export function createEuroEdition(
   return edition;
 }
 
-function createKnockoutMatch(
-  edition: InternationalCompetitionEdition,
-  id: string,
-  home: string,
-  away: string
-): InternationalCompetitionKnockoutMatch {
-  const fixture = createMatch(home, away, "euroKnockout", {
-    windowInfo: windowOptions(edition.year, edition.windowId),
-    competitionInformation: finalsCompetition("euro", edition.year, {
-      editionId: edition.id, stage: "knockout", knockoutMatchId: id
-    })
-  });
-  return { id, home, away, fixture, winner: null };
-}
-
 export function getEuroTournamentRounds(edition: InternationalCompetitionEdition): InternationalRound[] {
   return [0, 1, 2].map(roundIndex => ({
     kind: "euro", editionId: edition.id, stage: "group" as const,
@@ -129,53 +113,9 @@ export function getEuroTournamentRounds(edition: InternationalCompetitionEdition
 }
 
 export function startEuroRoundOf16(edition: InternationalCompetitionEdition): InternationalRound | null {
-  if (edition.groups.some(group => group.matches.flat().some(match =>
-    match.goalInfo === null
-  ))) return null;
-  const groups = edition.groups.map(group => getInternationalCupStandings(edition, group).map((row, index) => ({
-    group: group.name,
-    code: row.code,
-    position: index + 1,
-    points: row.points,
-    goalDifference: row.goalDifference,
-    goalsFor: row.goalsFor,
-    worldRank: edition.seedRanks[row.code] ?? Number.MAX_SAFE_INTEGER
-  })));
-  const matches = createTwentyFourTeamRoundOf16(groups).map((pair, index) =>
-    createKnockoutMatch(edition, `R16-${index + 1}`, pair.home, pair.away)
-  );
-  edition.knockout = [{ label: "Round of 16", matches }];
-  return { kind: "euro", editionId: edition.id, stage: "knockout", label: "EURO · Round of 16", leftOut: null, matches: matches.map(match => match.fixture) };
+  return startTwentyFourTeamRoundOf16(edition, "euro", "EURO");
 }
 
-export function advanceEuroKnockoutRound(
-  edition: InternationalCompetitionEdition,
-  roundIndex: number
-): InternationalRound | null {
-  const round = edition.knockout?.[roundIndex];
-  if (!round || round.matches.some(match => match.winner === null)) return null;
-  if (round.label === "Final") {
-    const final = round.matches[0];
-    edition.winner = final.winner;
-    edition.runnerUp = final.winner === final.home ? final.away : final.home;
-    edition.completed = true;
-    const semifinals = edition.knockout?.find(item => item.label === "Semi-Finals");
-    edition.semifinalists = semifinals?.matches.flatMap(match =>
-      match.winner ? [match.winner === match.home ? match.away : match.home] : []
-    ) ?? [];
-    return null;
-  }
-  const pairings = pairKnockoutWinners(round.matches.map(match => match.winner as string));
-  const nextLabel: InternationalCompetitionKnockoutRound["label"] = pairings.length === 4
-    ? "Quarter-Finals"
-    : pairings.length === 2 ? "Semi-Finals" : "Final";
-  const matches = pairings.map((pair, index) =>
-    createKnockoutMatch(edition,
-      `${nextLabel === "Quarter-Finals" ? "QF" : nextLabel === "Semi-Finals" ? "SF" : "F"}${nextLabel === "Final" ? "" : `-${index + 1}`}`,
-      pair.home,
-      pair.away
-    )
-  );
-  edition.knockout?.push({ label: nextLabel, matches });
-  return { kind: "euro", editionId: edition.id, stage: "knockout", label: `EURO · ${nextLabel}`, leftOut: null, matches: matches.map(match => match.fixture) };
+export function advanceEuroKnockoutRound(edition: InternationalCompetitionEdition, roundIndex: number): InternationalRound | null {
+  return advanceTwentyFourTeamKnockout(edition, roundIndex, "euro", "EURO");
 }

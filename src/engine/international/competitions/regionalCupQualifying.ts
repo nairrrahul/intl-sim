@@ -1,0 +1,77 @@
+import { getInternationalCupStandings } from "./cupCommon";
+import type { InternationalCompetitionEdition, InternationalCompetitionGroup } from "./cupCommon";
+import type { TwoLeggedTieWithPenalties } from "./competitionFixtures";
+
+export const REGIONAL_CUP_MAIN_MATCHDAYS = 6;
+
+export interface RegionalCupQualifier {
+  id: string;
+  mainByes: string[];
+  preliminaryTies: TwoLeggedTieWithPenalties[];
+  preliminaryComplete: boolean;
+  mainGroups: InternationalCompetitionGroup[] | null;
+  mainRoundsPlayed: number;
+  mainQualifiers: string[];
+  completed: boolean;
+  seedRanks: Record<string, number>;
+}
+
+export function advanceRegionalCupQualifier(
+  qualifier: RegionalCupQualifier, stage: "preliminary" | "main", roundNumber: number | undefined,
+  finishPreliminary: () => void, finishMain: () => void
+): void {
+  if (qualifier.completed) return;
+  if (stage === "preliminary") {
+    if (!qualifier.preliminaryComplete && qualifier.preliminaryTies.every(tie => tie.winner !== null)) {
+      finishPreliminary();
+    }
+    return;
+  }
+
+  const expectedRound = qualifier.mainRoundsPlayed + 1;
+  if (roundNumber !== undefined && roundNumber < expectedRound) return;
+  if (roundNumber !== undefined && roundNumber !== expectedRound) {
+    throw new Error(`Main qualifying "${qualifier.id}" expected matchday ${expectedRound} but received ${roundNumber}.`);
+  }
+  qualifier.mainRoundsPlayed = expectedRound;
+  if (expectedRound === REGIONAL_CUP_MAIN_MATCHDAYS) finishMain();
+}
+
+export function mainQualifyingEntrants(qualifier: RegionalCupQualifier, name: string): string[] {
+  const winners = qualifier.preliminaryTies.flatMap(tie => tie.winner ? [tie.winner] : []);
+  if (winners.length !== qualifier.preliminaryTies.length) {
+    throw new Error(`${name} preliminary round "${qualifier.id}" cannot complete before every tie is decided.`);
+  }
+  return [...qualifier.mainByes, ...winners];
+}
+
+/** Qualifies fixed places in group draw order, then compares the next-placed sides across groups. */
+export function selectMainGroupQualifiers(
+  qualifier: RegionalCupQualifier, name: string, directPerGroup: number, extraPlaces: number
+): string[] {
+  if (!qualifier.mainGroups || qualifier.mainRoundsPlayed !== REGIONAL_CUP_MAIN_MATCHDAYS) {
+    throw new Error(`${name} main qualifying "${qualifier.id}" is not complete.`);
+  }
+  const standings = qualifier.mainGroups.map(group => getInternationalCupStandings(qualifier, group));
+  const direct = standings.flatMap(rows => rows.slice(0, directPerGroup).map(row => row.code));
+  const seededRank = (code: string) => qualifier.seedRanks[code] ?? Number.MAX_SAFE_INTEGER;
+  const extra = standings.map(rows => rows[directPerGroup]).sort((a, b) =>
+    b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor ||
+    seededRank(a.code) - seededRank(b.code)
+  );
+  return [...direct, ...extra.slice(0, extraPlaces).map(row => row.code)];
+}
+
+/** Publishes the finals field once, keeping the original draw if this transition is repeated. */
+export function publishRegionalCupFinals(
+  qualifier: RegionalCupQualifier, qualifiers: string[], editions: InternationalCompetitionEdition[],
+  finalsId: string, draw: () => InternationalCompetitionEdition
+): InternationalCompetitionEdition {
+  const existing = editions.find(edition => edition.id === finalsId);
+  if (existing && qualifier.completed) return existing;
+  qualifier.mainQualifiers = qualifiers;
+  const finals = existing ?? draw();
+  if (!existing) editions.push(finals);
+  qualifier.completed = true;
+  return finals;
+}

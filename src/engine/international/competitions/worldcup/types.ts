@@ -1,17 +1,12 @@
 import type { Bracket } from "../../../shared/bracketTypes";
 import type { InternationalCompetitionGroup } from "../cupCommon";
+import type { TwoLeggedTie } from "../competitionFixtures";
+import type { KnockoutProgress } from "../knockoutProgression";
 import type { InternationalMatch, PredictedTier, StatLeaders } from "../../types";
 
 export type WorldCupConfederation = "UEFA" | "CONCACAF" | "CONMEBOL" | "OFC" | "AFC" | "CAF" | "ICPO";
 
-export interface WorldCupTie {
-  id: string;
-  team1: string;
-  team2: string;
-  firstLeg: InternationalMatch;
-  secondLeg: InternationalMatch;
-  winner: string | null;
-}
+export type WorldCupTie = TwoLeggedTie;
 
 export interface WorldCupPath {
   name: string;
@@ -50,7 +45,7 @@ export interface WorldCupRegionalQualifying {
   playoffBottomSeeds: string[];
 }
 
-export interface WorldCupTournament {
+export interface WorldCupTournament extends KnockoutProgress {
   id: string;
   year: number;
   hosts: string[];
@@ -58,21 +53,11 @@ export interface WorldCupTournament {
   pots: string[][];
   seedRanks: Record<string, number>;
   groups: InternationalCompetitionGroup[];
-  knockout: {
-    label: "Round of 32" | "Round of 16" | "Quarter-Finals" | "Semi-Finals" | "Final";
-    matches: { id: string; home: string; away: string; fixture: InternationalMatch; winner: string | null }[];
-  }[] | null;
-  completed: boolean;
-  winner: string | null;
-  runnerUp: string | null;
-  /** Winner of the third-place match. */
-  thirdPlace?: string | null;
   trophyAwarded?: boolean;
   predictedRanking?: PredictedTier[];
   actualRanking?: PredictedTier[];
   statLeaders?: StatLeaders;
   youthRatingImpactApplied?: boolean;
-  semifinalists: string[];
   playoffTeams: string[];
 }
 

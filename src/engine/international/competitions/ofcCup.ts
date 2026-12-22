@@ -1,3 +1,5 @@
+import { advanceCupKnockout, startCupKnockout } from "./cupCommon";
+import type { KnockoutFormat } from "./knockoutProgression";
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
 import { shuffledCopy } from "../../shared/random";
@@ -6,12 +8,11 @@ import { getDistributedInternationalRoundSchedule, getInternationalWindowType, g
 import { getCompetitivelyEligibleTeams } from "./eligibility";
 import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
 import type { FixedCompetitionHosts } from "./fixedHosts";
-import {
-  THIRD_PLACE_MATCH_ID, createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings,
-  getCupKnockoutPairings, getKnockoutLosers
+import { createInternationalCupGroupMatches, drawInternationalCupGroups, getInternationalCupStandings,
+  getCupKnockoutPairings
 } from "./cupCommon";
-import type { InternationalCompetitionEdition, InternationalCompetitionGroup, InternationalCompetitionKnockoutMatch } from "./cupCommon";
-import { createMatch, finalsCompetition, qualifyingCompetition, setWindow, windowOptions } from "../matchInfo";
+import type { InternationalCompetitionEdition, InternationalCompetitionGroup } from "./cupCommon";
+import { createMatch, qualifyingCompetition, setWindow, windowOptions } from "../matchInfo";
 import type { InternationalMatch, InternationalRound } from "../types";
 
 const hostOptions = (hostOptionsRaw as Record<string, string[]>).OFCCUP ?? [];
@@ -262,56 +263,15 @@ export function getOfcCupTournamentRounds(edition: InternationalCompetitionEditi
   }));
 }
 
-function makeKnockoutMatch(
-  edition: InternationalCompetitionEdition,
-  id: string,
-  home: string,
-  away: string
-): InternationalCompetitionKnockoutMatch {
-  const fixture = createMatch(home, away, "ofcCupKnockout", {
-    windowInfo: windowOptions(edition.year, edition.windowId),
-    competitionInformation: finalsCompetition("ofcCup", edition.year, {
-      editionId: edition.id, stage: "knockout", knockoutMatchId: id
-    })
-  });
-  return { id, home, away, fixture, winner: null };
-}
+const OFC_KNOCKOUT: KnockoutFormat = {
+  idSeparator: "-", thirdPlace: "match", semifinalists: "losers-at-completion"
+};
 
 export function startOfcCupSemiFinals(edition: InternationalCompetitionEdition): InternationalRound | null {
-  if (edition.groups.some(group => group.matches.flat().some(match =>
-    match.goalInfo === null
-  ))) return null;
-  const matches = getCupKnockoutPairings(edition, SEMIFINAL_PAIRINGS).map(({ home, away }, index) =>
-    makeKnockoutMatch(edition, `SF-${index + 1}`, home, away)
-  );
-  edition.knockout = [{ label: "Semi-Finals", matches }];
-  return { kind: "ofcCup", editionId: edition.id, stage: "knockout", label: "OFC Cup · Semi-Finals", leftOut: null, matches: matches.map(match => match.fixture) };
+  return startCupKnockout(edition, "ofcCup", "OFC Cup", "Semi-Finals", OFC_KNOCKOUT,
+    () => getCupKnockoutPairings(edition, SEMIFINAL_PAIRINGS));
 }
 
-export function advanceOfcCupKnockoutRound(
-  edition: InternationalCompetitionEdition,
-  roundIndex: number
-): InternationalRound | null {
-  const round = edition.knockout?.[roundIndex];
-  if (!round || round.matches.some(match => match.winner === null)) return null;
-  if (round.label === "Final") {
-    const final = round.matches[0];
-    edition.winner = final.winner;
-    edition.runnerUp = final.winner === final.home ? final.away : final.home;
-    edition.thirdPlace = round.matches.find(match => match.id === THIRD_PLACE_MATCH_ID)?.winner ?? null;
-    edition.completed = true;
-    const semifinals = edition.knockout?.find(item => item.label === "Semi-Finals");
-    edition.semifinalists = semifinals?.matches.flatMap(match =>
-      match.winner ? [match.winner === match.home ? match.away : match.home] : []
-    ) ?? [];
-    return null;
-  }
-  const [first, second] = round.matches.map(match => match.winner as string);
-  const [firstLoser, secondLoser] = getKnockoutLosers(round.matches);
-  const matches = [
-    makeKnockoutMatch(edition, "F", first, second),
-    makeKnockoutMatch(edition, THIRD_PLACE_MATCH_ID, firstLoser, secondLoser)
-  ];
-  edition.knockout?.push({ label: "Final", matches });
-  return { kind: "ofcCup", editionId: edition.id, stage: "knockout", label: "OFC Cup · Final", leftOut: null, matches: matches.map(match => match.fixture) };
+export function advanceOfcCupKnockoutRound(edition: InternationalCompetitionEdition, roundIndex: number): InternationalRound | null {
+  return advanceCupKnockout(edition, roundIndex, "ofcCup", "OFC Cup", OFC_KNOCKOUT);
 }

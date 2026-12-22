@@ -158,6 +158,7 @@ function playRound(
     if (!isYouthMatch(match)) rankings.update(match.home, match.away);
     recordMatchDetails(match, window, world, playersById);
   }
+  // Publish sporting results, downstream fields and trophies before freezing insights and rating effects.
   onRoundPlayed(world.international, window, round, (code, trophy, team) => awardTrophy(world, window, playersById, code, trophy, team));
   freezeCompletedEditions(world.international, playersById);
 }

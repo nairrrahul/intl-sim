@@ -1,8 +1,11 @@
+import { advanceKnockout, createKnockoutRound } from "../knockoutProgression";
+import type { KnockoutFormat } from "../knockoutProgression";
+import type { KnockoutFixture, KnockoutRound } from "../competitionFixtures";
 import thirdPlaceAssignmentsRaw from "../../data/p3_48.json";
 import { getConfederation } from "../../../nations/nations";
-import { pairKnockoutWinners, resolveGroupKnockoutPairings } from "../../../shared/knockout24";
+import { resolveGroupKnockoutPairings } from "../../../shared/knockout24";
 import { shuffledCopy } from "../../../shared/random";
-import { THIRD_PLACE_MATCH_ID, assignHostsToGroups, getKnockoutLosers } from "../cupCommon";
+import { assignHostsToGroups, groupStageComplete } from "../cupCommon";
 import { createGroupFixtures, getStandings, worldCupTournamentYear } from "./utils";
 import { createMatch, finalsCompetition, setCompetitionInformation } from "../../matchInfo";
 import type { WorldCupTournament } from "./types";
@@ -150,9 +153,7 @@ export function getWorldCupGroupRounds(tournament: WorldCupTournament): Internat
 }
 
 export function startWorldCupRoundOf32(tournament: WorldCupTournament): InternationalRound | null {
-  if (tournament.groups.some(group => group.matches.flat().some(match =>
-    match.goalInfo === null
-  ))) return null;
+  if (tournament.completed || tournament.knockout?.length || !groupStageComplete(tournament.groups)) return null;
   const rows = tournament.groups.map(group => {
     const ranked = getStandings(group, tournament.seedRanks);
     return ranked.map((row, index) => ({ ...row, group: group.name, position: index + 1 }));
@@ -170,18 +171,10 @@ export function startWorldCupRoundOf32(tournament: WorldCupTournament): Internat
     throw new Error(`World Cup third-place assignment is missing for groups "${assignmentKey}".`);
   }
   const matchups = resolveGroupKnockoutPairings(rows, WORLD_CUP_ROUND_OF_32_PAIRINGS, assignment);
-  tournament.knockout = [{
-    label: "Round of 32",
-    matches: matchups.map(({ home, away }, index) => ({
-      id: `R32-${index + 1}`, home, away,
-      fixture: fixture(tournament, `R32-${index + 1}`, home, away), winner: null
-    }))
-  }];
-  return {
-    kind: "worldCup", label: "World Cup · Round of 32", leftOut: null,
-    worldCupEditionId: tournament.id, worldCupStage: "knockout",
-    matches: tournament.knockout[0].matches.map(match => match.fixture)
-  };
+  const round = createKnockoutRound("Round of 32", matchups,
+    (id, home, away) => makeKnockoutFixture(tournament, id, home, away), WORLD_CUP_KNOCKOUT.idSeparator);
+  tournament.knockout = [round];
+  return scheduleKnockoutRound(tournament, round);
 }
 
 export function recordWorldCupKnockoutWinner(tournament: WorldCupTournament, matchId: string, winner: string): void {
@@ -190,53 +183,23 @@ export function recordWorldCupKnockoutWinner(tournament: WorldCupTournament, mat
   match.winner = winner;
 }
 
-export function advanceWorldCupKnockout(tournament: WorldCupTournament, roundIndex: number): InternationalRound | null {
-  const round = tournament.knockout?.[roundIndex];
-  if (!round || round.matches.some(match => match.winner === null)) return null;
-  if (round.label === "Final") {
-    const final = round.matches[0];
-    tournament.winner = final.winner;
-    tournament.runnerUp = final.winner === final.home ? final.away : final.home;
-    tournament.thirdPlace = round.matches.find(match => match.id === THIRD_PLACE_MATCH_ID)?.winner ?? null;
-    tournament.semifinalists = tournament.knockout?.find(item => item.label === "Semi-Finals")?.matches
-      .flatMap(match => match.winner ? [match.winner === match.home ? match.away : match.home] : []) ?? [];
-    tournament.completed = true;
-    return null;
-  }
-  const pairings = pairKnockoutWinners(round.matches.map(match => match.winner!));
-  const labels: ("Round of 16" | "Quarter-Finals" | "Semi-Finals" | "Final")[] = [
-    "Round of 16", "Quarter-Finals", "Semi-Finals", "Final"
-  ];
-  const label = labels[roundIndex];
-  const next = {
-    label,
-    matches: pairings.map((pair, index) => ({
-      id: `${label === "Round of 16" ? "R16" : label === "Quarter-Finals" ? "QF" : label === "Semi-Finals" ? "SF" : "F"}${label === "Final" ? "" : `-${index + 1}`}`,
-      home: pair.home,
-      away: pair.away,
-      fixture: fixture(
-        tournament,
-        `${label === "Round of 16" ? "R16" : label === "Quarter-Finals" ? "QF" : label === "Semi-Finals" ? "SF" : "F"}${label === "Final" ? "" : `-${index + 1}`}`,
-        pair.home,
-        pair.away
-      ),
-      winner: null
-    }))
-  };
-  if (label === "Final") {
-    const [first, second] = getKnockoutLosers(round.matches as { home: string; away: string; winner: string | null }[]);
-    next.matches.push({
-      id: THIRD_PLACE_MATCH_ID, home: first, away: second,
-      fixture: fixture(tournament, THIRD_PLACE_MATCH_ID, first, second), winner: null
-    });
-  }
-  tournament.knockout?.push(next);
+const WORLD_CUP_KNOCKOUT: KnockoutFormat = {
+  idSeparator: "-", thirdPlace: "match", semifinalists: "losers-at-completion"
+};
+
+function makeKnockoutFixture(tournament: WorldCupTournament, id: string, home: string, away: string): KnockoutFixture {
+  return { id, home, away, fixture: fixture(tournament, id, home, away), winner: null };
+}
+
+function scheduleKnockoutRound(tournament: WorldCupTournament, round: KnockoutRound): InternationalRound {
   return {
-    kind: "worldCup",
-    label: `World Cup · ${label}`,
-    leftOut: null,
-    worldCupEditionId: tournament.id,
-    worldCupStage: "knockout",
-    matches: next.matches.map(match => match.fixture)
+    kind: "worldCup", label: `World Cup · ${round.label}`, leftOut: null,
+    worldCupEditionId: tournament.id, worldCupStage: "knockout", matches: round.matches.map(match => match.fixture)
   };
+}
+
+export function advanceWorldCupKnockout(tournament: WorldCupTournament, roundIndex: number): InternationalRound | null {
+  const next = advanceKnockout(tournament, roundIndex, WORLD_CUP_KNOCKOUT,
+    (id, home, away) => makeKnockoutFixture(tournament, id, home, away));
+  return next && scheduleKnockoutRound(tournament, next);
 }
