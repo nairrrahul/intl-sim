@@ -1,10 +1,12 @@
 import { SEASON_START_YEAR } from "../config";
-import { LAST_WINDOW_ID } from "../international/calendar/windows";
+import { LAST_WINDOW_ID, WINDOW_DEFS } from "../international/calendar/windows";
 import { advanceGoldenGenerations } from "../international/goldenGeneration";
+import { isPlayed } from "../international/matchInfo";
 import { createInternationalState } from "../international/state";
+import type { InternationalMatch, WindowRecord } from "../international/types";
 import { openNextWindow } from "../international/windowBuilder";
+import { completeWindow } from "../international/windowCompletion";
 import { simulateMatchday } from "../international/windowSimulation";
-import type { MatchdayOutcome } from "../international/windowSimulation";
 import { DEVELOPMENT_FACILITY_RATING } from "../players/config";
 import { formatPlayerId } from "../players/ids";
 import { advancePlayerOneYear } from "../players/growth";
@@ -12,7 +14,7 @@ import { loadPlayersFromFile, nextSequenceAfter } from "../players/loader";
 import { applyNewgenAdjustments, applyWonderkids, generateNationNewgens } from "../players/newgen";
 import { pruneRetiredPlayers, retireScheduledPlayers, schedulePlayerRetirements } from "../players/retirement";
 import type { World } from "./world";
-import { Player } from "../players/types";
+import type { Player } from "../players/types";
 import {
   createYearlyAwards,
   finalizeYearlyAwards
@@ -75,7 +77,7 @@ function generateSeasonNewgens(world: World): void {
  * pruned), everyone ages a year but only active players develop, new retirements are scheduled and
  * each nation receives its newgens.
  */
-export function advanceYear(world: World): void {
+function advanceYear(world: World): void {
   finalizeYearlyAwards(world);
   retireScheduledPlayers(world);
   pruneRetiredPlayers(world);
@@ -89,22 +91,99 @@ export function advanceYear(world: World): void {
   schedulePlayerRetirements(world);
 }
 
-/**
- * Plays the next matchday of the open window. When that finishes the window, the season rolls over
- * (after the last window of the year) and the following window is opened so its draw can be inspected.
- */
-export function playMatchday(world: World): MatchdayOutcome | null {
-  const outcome = simulateMatchday(world);
-  if (outcome?.windowCompleted) {
-    if (outcome.window.windowId === LAST_WINDOW_ID) advanceYear(world);
-    openNextWindow(world);
-  }
-  return outcome;
+interface PlayedMatchday {
+  kind: "matchday-played";
+  window: WindowRecord;
+  matchday: number;
 }
 
-/** Plays every remaining matchday of the open window. Returns the window that was played. */
-export function playWindow(world: World): MatchdayOutcome["window"] | null {
+interface CompletedWindow {
+  kind: "window-completed";
+  window: WindowRecord;
+  /** The final matchday, or null if the window had no scheduled rounds. */
+  matchday: number | null;
+  nextWindow: WindowRecord;
+  seasonRolledOver: boolean;
+}
+
+interface AdvancementFailure {
+  kind: "failed";
+  error: string;
+}
+
+export type MatchdayOutcome = PlayedMatchday | CompletedWindow | AdvancementFailure;
+export type WindowOutcome = CompletedWindow | AdvancementFailure;
+
+// A partial transition may have updated fixtures, players or editions already.
+// Keep that world blocked for this session. A newly created or loaded world can advance.
+const simulationFailures = new WeakMap<World, string>();
+
+export function getSimulationFailure(world: World): string | undefined {
+  return simulationFailures.get(world);
+}
+
+function failure(error: string): AdvancementFailure {
+  return { kind: "failed", error };
+}
+
+/** Plays one matchday, or closes an empty window. A completed window opens its successor before returning. */
+export function playMatchday(world: World): MatchdayOutcome {
+  const previousFailure = getSimulationFailure(world);
+  if (previousFailure) return failure(previousFailure);
+
+  const windows = world.international.windows;
+  const openWindows = windows.filter(window => window.status === "scheduled");
+  if (openWindows.length === 0) return failure("There is no open international window.");
+  if (openWindows.length !== 1) return failure("There is more than one open international window.");
+
+  const [window] = openWindows;
+  if (window !== windows.at(-1) || window.year !== world.year || !WINDOW_DEFS.some(def => def.id === window.windowId)) {
+    return failure("The open international window does not match the current season and calendar.");
+  }
+
+  const { matchdaysPlayed } = window;
+  if (!Number.isSafeInteger(matchdaysPlayed) || matchdaysPlayed < 0 ||
+      window.rounds.some(round => !Number.isSafeInteger(round.matchday) || round.matchday < 1)) {
+    return failure(`Invalid matchday schedule for ${window.label}.`);
+  }
+
+  const emptyWindow = window.rounds.length === 0;
+  const matchday = matchdaysPlayed + 1;
+  const roundsToPlay = window.rounds.filter(round => round.matchday === matchday);
+  if (emptyWindow ? matchdaysPlayed !== 0 : roundsToPlay.length === 0) {
+    return failure(`The matchday cursor does not match the schedule for ${window.label}.`);
+  }
+  const fixtures = new Set<InternationalMatch>();
+  for (const round of roundsToPlay) {
+    for (const match of round.matches) {
+      if (isPlayed(match) || fixtures.has(match)) {
+        return failure(`Matchday ${matchday} of ${window.label} contains a played or duplicate fixture.`);
+      }
+      fixtures.add(match);
+    }
+  }
+
+  try {
+    if (!emptyWindow && !simulateMatchday(world, window, matchday, roundsToPlay)) {
+      return { kind: "matchday-played", window, matchday };
+    }
+
+    completeWindow(world.international, window);
+    const seasonRolledOver = window.windowId === LAST_WINDOW_ID;
+    if (seasonRolledOver) advanceYear(world);
+    const nextWindow = openNextWindow(world);
+    return { kind: "window-completed", window, matchday: emptyWindow ? null : matchday, nextWindow, seasonRolledOver };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const message = `Simulation stopped while advancing ${window.label} (${detail}). Load an earlier save or start a new game to continue.`;
+    simulationFailures.set(world, message);
+    return failure(message);
+  }
+}
+
+/** Advances through the open window without playing any matchdays in the successor. */
+export function playWindow(world: World): WindowOutcome {
   let outcome = playMatchday(world);
-  while (outcome && !outcome.windowCompleted) outcome = playMatchday(world);
-  return outcome?.window ?? null;
+  while (outcome.kind === "matchday-played") outcome = playMatchday(world);
+  return outcome;
 }

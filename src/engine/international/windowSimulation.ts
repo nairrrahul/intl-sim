@@ -1,5 +1,4 @@
-import { completeWindow } from "./windowCompletion";
-import { getActiveWindow, getWindowCalendarYear } from "./calendar/windows";
+import { getWindowCalendarYear } from "./calendar/windows";
 import { getWindowMatchdayCount } from "./lanes";
 import { freezeCompletedEditions, isTrackedTournamentMatch } from "./editionInsights";
 import { generateMatchDetails } from "./matchEvents";
@@ -163,45 +162,25 @@ function playRound(
   freezeCompletedEditions(world.international, playersById);
 }
 
-export interface MatchdayOutcome {
-  window: WindowRecord;
-  /** Matchday number that was just played (1-based). */
-  matchday: number;
-  /** True when that was the window's final matchday and the window has been closed. */
-  windowCompleted: boolean;
-}
-
 /**
- * Plays the next matchday of the open window: the next round of every competition lane, side by
- * side. Knockout rounds drawn as a result join the following matchday. When no rounds remain the
- * window is completed.
+ * Plays the matchday selected by the world lifecycle. Rechecks the schedule after progression
+ * because a competition may append new rounds. Returns true when the window can close.
  */
-export function simulateMatchday(world: World): MatchdayOutcome | null {
-  const window = getActiveWindow(world.international.windows);
-  if (!window) return null;
-
-  const matchday = window.matchdaysPlayed + 1;
+export function simulateMatchday(
+  world: World, window: WindowRecord, matchday: number, roundsToPlay: readonly ScheduledRound[]
+): boolean {
+  const previousRoundCount = window.rounds.length;
   const playersById = getPlayersById(world.players);
-  const roundsToPlay = window.rounds.filter(round => round.matchday === matchday);
   const rankings = createLiveRanking(world.international);
   for (const round of roundsToPlay) playRound(world, window, round, playersById, rankings);
+  for (let index = previousRoundCount; index < window.rounds.length; index++) {
+    const scheduledDay = window.rounds[index].matchday;
+    if (!Number.isSafeInteger(scheduledDay) || scheduledDay <= matchday) {
+      throw new Error(`A new round was assigned to matchday ${scheduledDay}. It must follow matchday ${matchday}.`);
+    }
+  }
   updateUpsetHistory(world.international.upsets, roundsToPlay.flatMap(round => round.matches), window, matchday);
   updateTournamentUpsetHistory(world.international.upsets, world.international);
   window.matchdaysPlayed = matchday;
-
-  const windowCompleted = matchday >= getWindowMatchdayCount(window);
-  if (windowCompleted) completeWindow(world.international, window);
-  return { window, matchday, windowCompleted };
-}
-
-/** Plays every remaining matchday of the open window. */
-export function simulateRemainingWindow(world: World): WindowRecord | null {
-  let outcome = simulateMatchday(world);
-  if (!outcome) return null;
-  while (!outcome.windowCompleted) {
-    const next = simulateMatchday(world);
-    if (!next) break;
-    outcome = next;
-  }
-  return outcome.window;
+  return matchday >= getWindowMatchdayCount(window);
 }

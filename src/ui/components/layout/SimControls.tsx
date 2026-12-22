@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useGame, useGameStore } from "../../../store/gameStore";
-import { getWindowProgress } from "../../../engine/game";
+import { getSimulationFailure, getWindowProgress } from "../../../engine/game";
 import { seasonDisplay } from "../../../engine/config";
 
 /**
@@ -17,6 +17,8 @@ export function SimControls() {
   const [count, setCount] = useState("3");
 
   const progress = getWindowProgress(game.world);
+  const failure = getSimulationFailure(game.world);
+  const disabled = !progress || Boolean(failure);
   const parsed = /^\d+$/.test(count) ? Number(count) : 0;
 
   return (
@@ -26,14 +28,16 @@ export function SimControls() {
         <div className="text-sm font-semibold">{progress ? progress.label : "–"}</div>
         {progress && (
           <div className="text-xs text-navy-300 tabular-nums">
-            Matchday {Math.min(progress.matchdaysPlayed + 1, progress.matchdayCount)}/{progress.matchdayCount}
+            {progress.matchdayCount === 0
+              ? "No matchdays scheduled"
+              : `Matchday ${Math.min(progress.matchdaysPlayed + 1, progress.matchdayCount)}/${progress.matchdayCount}`}
           </div>
         )}
       </div>
-      <button className="btn-primary" onClick={playMatchday} title="Play the next matchday of the open window">
+      <button className="btn-primary" onClick={playMatchday} disabled={disabled} title="Play the next matchday of the open window">
         Next matchday ▸
       </button>
-      <button className="btn-yellow" onClick={playWindow} title="Play the rest of the open window">
+      <button className="btn-yellow" onClick={playWindow} disabled={disabled} title="Play the rest of the open window">
         Simulate window ▸
       </button>
       <div className="flex items-center">
@@ -43,13 +47,18 @@ export function SimControls() {
           onChange={event => setCount(event.target.value.replace(/[^\d]/g, ""))}
           aria-label="Windows to simulate"
         />
-        <button className="btn-ghost rounded-l-none" disabled={parsed < 1} onClick={() => playWindows(parsed)}>
+        <button className="btn-ghost rounded-l-none" disabled={disabled || parsed < 1} onClick={() => playWindows(parsed)}>
           Play
         </button>
       </div>
-      <button className="btn-ghost" onClick={finishSeason} title="Simulate every remaining window of the season">
+      <button className="btn-ghost" onClick={finishSeason} disabled={disabled} title="Simulate every remaining window of the season">
         Finish season
       </button>
+      {failure && (
+        <p role="alert" className="max-w-44 text-xs text-red-300" title={failure}>
+          Simulation stopped. Load a save or start a new game.
+        </p>
+      )}
       <Link to="/international" className="btn-ghost">View window</Link>
     </div>
   );

@@ -3,7 +3,7 @@ import {
   initializeNationalityDecisions, invalidateNationalityOpportunityCache, processNationalityCommitmentWindow,
   updateAnnualNationalityPreferences
 } from "./nationalityCommitment";
-import { FIRST_WINDOW_ID, formatWindowLabel, getFollowingWindow, getWindowCalendarYear } from "./calendar/windows";
+import { FIRST_WINDOW_ID, formatWindowLabel, getActiveWindow, getFollowingWindow, getWindowCalendarYear } from "./calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "./calendar/windowCalendar";
 import { isInternationalTeamCompetitivelyEligible } from "./competitions/eligibility";
 import { createCupGroupRounds } from "./competitions/cupGroupRounds";
@@ -337,6 +337,7 @@ function nextWindowToOpen(world: World): { year: number; windowId: string } {
  */
 export function openNextWindow(world: World): WindowRecord {
   const state = world.international;
+  if (getActiveWindow(state.windows)) throw new Error("An international window is already open.");
   const { year, windowId } = nextWindowToOpen(world);
   if (year !== world.year) throw new Error(`Window ${windowId} of ${year} cannot open in season ${world.year}.`);
 

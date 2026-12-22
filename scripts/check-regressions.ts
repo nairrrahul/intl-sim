@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { SEASON_START_YEAR, createGame, simulateNextMatchday } from "../src/engine/game";
 import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calendar/windows";
 import { checkArena } from "./regressions/arena";
+import { checkLifecycle } from "./regressions/lifecycle";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkSaveCheckpoint, pendingKnockout } from "./regressions/saves";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
@@ -72,6 +73,9 @@ export async function main(args: string[]) {
         assert.deepEqual(season, baseline.seasons[index], `Simulation baseline for season ${season.year}`);
       }
       console.log("Seeded competition cycle and current save checkpoints passed.");
+
+      checkLifecycle();
+      console.log("World advancement equivalence, preflight, and partial failure recovery passed.");
 
       Math.random = seededRandom(BASELINE_SEED);
       const game = createGame();

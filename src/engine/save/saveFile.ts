@@ -19,6 +19,7 @@ import { FIRST_WINDOW_ID, getActiveWindow } from "../international/calendar/wind
 import { getInternationalWindowType, getNextCompetitionWindow } from "../international/calendar/windowCalendar";
 import { createLegacyPrimaryDecision } from "../international/nationalityCommitment";
 import { getSeniorNationCode, swapPrimaryAndSecondaryNationalities } from "../players/nationality";
+import { getSimulationFailure } from "../world/lifecycle";
 
 export const SAVE_FORMAT = "international-soccer-simulator-save";
 
@@ -68,6 +69,9 @@ function describeOpenWindow(world: World): string | null {
 }
 
 export function gameToSave(game: Game): SaveFile {
+  const failure = getSimulationFailure(game.world);
+  if (failure) throw new Error(failure);
+
   const { root, nodes } = serializeGraph({ world: game.world } satisfies WorldRoot);
   return {
     format: SAVE_FORMAT,

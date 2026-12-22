@@ -61,6 +61,10 @@ dependency so a later validation change can update that expectation deliberately
 coverage uses synthetic version 2, 9, and 12 fixtures. The suite exercises the engine and CLI
 without browser automation.
 
+The lifecycle checks compare a season played matchday by matchday with the same season played
+window by window. They also cover newly added knockout days, invalid schedules, an empty window,
+and save recovery after an injected failure partway through a matchday.
+
 The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
 medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.
 Compare performance on the same machine where possible.
@@ -75,6 +79,10 @@ no match is played until you simulate it.
 * **Simulate window** plays every remaining matchday of the open window, then opens the next one.
 * **Next matchday** plays a single matchday of the open window.
 * **Play N / Finish season** chain whole windows.
+
+If simulation stops with an error after a transition has begun, that session blocks further play
+and save export because it may contain partial results. Load an earlier save or start a new game
+to continue.
 
 Matchdays are **left-aligned by competition** (`engine/international/lanes.ts`). Each competition in a
 window is a *lane*; matchday N plays the Nth round of every lane. Knockout rounds are drawn when the

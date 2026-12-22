@@ -3,7 +3,7 @@ import { LAST_WINDOW_ID, getActiveWindow } from "./international/calendar/window
 import { getWindowMatchdayCount } from "./international/lanes";
 import { randInt } from "./shared/random";
 import type { InternationalMatch } from "./international/types";
-import { createWorld, playMatchday, playWindow } from "./world/lifecycle";
+import { createWorld, getSimulationFailure, playMatchday, playWindow } from "./world/lifecycle";
 import type { Player } from "./players/types";
 import type { World } from "./world/world";
 
@@ -55,19 +55,20 @@ export function initializeGoalDisplayMinutes(game: Game, matches: InternationalM
 /** Plays the next matchday of the open window. */
 export function simulateNextMatchday(game: Game): ActionResult {
   const outcome = playMatchday(game.world);
-  if (!outcome) return { ok: false, error: "There is no open international window." };
-  return { ok: true };
+  return outcome.kind === "failed" ? { ok: false, error: outcome.error } : { ok: true };
 }
 
 /** Plays the rest of the open window. */
 export function simulateRestOfWindow(game: Game): ActionResult {
-  return playWindow(game.world) ? { ok: true } : { ok: false, error: "There is no open international window." };
+  const outcome = playWindow(game.world);
+  return outcome.kind === "failed" ? { ok: false, error: outcome.error } : { ok: true };
 }
 
 /** Plays `count` whole windows, starting with the open one. */
 export function simulateWindows(game: Game, count: number): ActionResult {
   for (let played = 0; played < count; played++) {
-    if (!playWindow(game.world)) return { ok: false, error: "There is no open international window." };
+    const result = simulateRestOfWindow(game);
+    if (!result.ok) return result;
   }
   return { ok: true };
 }
@@ -76,7 +77,8 @@ export function simulateWindows(game: Game, count: number): ActionResult {
 export function finishSeason(game: Game): ActionResult {
   const seasonYear = game.world.year;
   while (game.world.year === seasonYear) {
-    if (!playWindow(game.world)) return { ok: false, error: "There is no open international window." };
+    const result = simulateRestOfWindow(game);
+    if (!result.ok) return result;
   }
   return { ok: true };
 }
@@ -102,4 +104,4 @@ export function getWindowProgress(world: World): WindowProgress | null {
   };
 }
 
-export { SEASON_START_YEAR };
+export { SEASON_START_YEAR, getSimulationFailure };
