@@ -14,17 +14,16 @@ export function playSquadMatch(
   const { score, decider } = simulateFixtureResult(home, away, match.kind, knockout, match.rigged);
   const { homeGoals, awayGoals } = score;
   const tie = firstLeg ? resolveTwoLeggedTie(away, home, firstLeg, score) : null;
-  if (tie || decider) {
-    const penalties = tie ? secondLegShootout(tie.shootout) : decider?.shootout;
-    match.homePenalties = penalties?.home;
-    match.awayPenalties = penalties?.away;
-  }
-  match.goalInfo = createGoalInfo(homeGoals, awayGoals);
+  const penalties = tie ? secondLegShootout(tie.shootout) : decider?.shootout;
+  const goalInfo = createGoalInfo(homeGoals, awayGoals);
   if (home.squad && away.squad) {
     const details = generateMatchDetails(homeGoals, awayGoals,
       getArenaMatchSquad(home.squad), getArenaMatchSquad(away.squad), knockout);
-    match.goalInfo.goals = details.goals;
-    match.goalInfo.substitutions = details.substitutions;
+    goalInfo.goals = details.goals;
+    goalInfo.substitutions = details.substitutions;
   }
+  match.goalInfo = goalInfo;
+  match.homePenalties = penalties?.home;
+  match.awayPenalties = penalties?.away;
   return (tie ?? decider)?.winner;
 }

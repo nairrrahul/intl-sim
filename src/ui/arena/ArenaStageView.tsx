@@ -17,7 +17,7 @@ export function ArenaStageView({ stage }: { stage: ArenaStage }) {
     winner: match.winner ? teamRef(match.winner) : null, bye: false, fixture: match
   });
   const cupSnapshot = (rounds: CupRoundSnap[], winner?: string): CupSnap => ({
-    rounds, complete: stage.finished, winner: winner ? teamRef(winner) : null, runnerUp: null
+    rounds, complete: stage.status === "completed", winner: winner ? teamRef(winner) : null, runnerUp: null
   });
 
   if (stage.groups.length) {
@@ -30,7 +30,7 @@ export function ArenaStageView({ stage }: { stage: ArenaStage }) {
       ))}
     </div>;
   }
-  if (stage.definition.format === "HA") {
+  if (stage.definition.kind === "series") {
     const secondLegs = new Map(stage.days[1].matches.map(match => [match.tie, match]));
     const ties = stage.days[0].matches.map(first => {
       const second = secondLegs.get(first.tie)!;

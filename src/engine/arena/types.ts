@@ -1,7 +1,18 @@
 import type { InternationalMatch } from "../international/types";
-import type { ArenaCompetition, ArenaSquad } from "./imports";
+import type { CompetitionExportStage, CompetitionFile, StageRules } from "../save/competitionFile";
+import type { SquadFileRoster } from "../save/squadFile";
 
-export type StageDefinition = ArenaCompetition["stages"][number];
+type DrawKey = "groups" | "ties" | "rounds" | "paths";
+type StageDraw<Key extends DrawKey> = Pick<CompetitionExportStage, Key> &
+  { [Other in Exclude<DrawKey, Key>]?: never };
+type StageBase = Omit<CompetitionExportStage, DrawKey | "rules" | "format"> & { number: number; rules: StageRules };
+export type StageDefinition = StageBase & (
+  | ({ kind: "group"; format: "GROUP" | "GROUPHA" } & StageDraw<"groups">)
+  | ({ kind: "series"; format: "HA" } & StageDraw<"ties">)
+  | ({ kind: "knockout"; format: "KO" | "PO" } & StageDraw<"rounds">)
+  | ({ kind: "path"; format: "PO" } & StageDraw<"paths">)
+);
+export type ArenaCompetition = Omit<CompetitionFile, "stages"> & { stages: StageDefinition[] };
 export type ArenaMatch = InternationalMatch & {
   id: string;
   group?: string;
@@ -18,7 +29,7 @@ export type ArenaStage = {
   groups: { name: string; teams: string[] }[];
   teams: string[];
   day: number;
-  finished: boolean;
+  status: "waiting" | "active" | "completed";
   winners: string[];
   runnersUp: string[];
   qualified: string[];
@@ -32,12 +43,17 @@ export type ArenaStage = {
 };
 export type ArenaTeam = ArenaCompetition["teams"][number] & {
   overall: number;
-  squad?: ArenaSquad;
-  importedSquad?: { squad: ArenaSquad; overall: number };
+  squad?: SquadFileRoster;
+  importedSquad?: { squad: SquadFileRoster; overall: number };
 };
+export type ArenaProgress =
+  | { kind: "active"; index: number }
+  | { kind: "completed" }
+  | { kind: "preparation-failed"; index: number; error: string };
 export type Arena = {
   competition: ArenaCompetition;
   teams: Map<string, ArenaTeam>;
+  playableTeams: Set<string>;
   stages: ArenaStage[];
-  active: number;
+  progress: ArenaProgress;
 };

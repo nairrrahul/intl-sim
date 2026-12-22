@@ -4,36 +4,35 @@ import { isInternationalTeamCompetitivelyEligible } from "../international/compe
 import { createMatch } from "../international/matchInfo";
 import { pairKnockoutWinners, pairSeededOpponents, resolveGroupKnockoutPairings } from "../shared/knockout24";
 import { getKnockoutLosers } from "../international/competitions/cupCommon";
+import type { EntrantSelector } from "../save/competitionFile";
 import { arenaTables, bestPlaced } from "./standings";
 import type { Arena, ArenaDay, ArenaMatch, ArenaStage, StageDefinition } from "./types";
 
 type Paths = NonNullable<StageDefinition["paths"]>;
-type EntrySource = { stage: string; take: string };
 
 function sameField(a: string[], b: string[]): boolean {
   const set = new Set(a);
   return set.size === b.length && b.every(code => set.has(code));
 }
 
-function getStage(arena: Arena, id: unknown): ArenaStage {
-  const stage = arena.stages.find(item => item.definition.id === id && item.finished);
+function getStage(arena: Arena, id: string | undefined): ArenaStage {
+  const stage = arena.stages.find(item => item.definition.id === id && item.status === "completed");
   if (!stage) throw new Error(`The export is missing the completed stage ${String(id)}.`);
   return stage;
 }
 
-function selectEntrants(stage: ArenaStage, take: string): string[] {
+function selectEntrants(stage: ArenaStage, take: EntrantSelector): string[] {
   switch (take) {
     case "tieWinners":
     case "pathWinner": return stage.winners;
     case "topTwoPerGroup": return arenaTables(stage).flatMap(table => table.rows.slice(0, 2).map(row => row.code));
-    case "bestRunnersUp": return stage.runnersUp.slice(0, 4);
+    case "bestRunnersUp": return stage.runnersUp.slice(0, stage.definition.rules.bestRunnersUp?.count ?? 4);
     case "runnersUp": return stage.runnersUp;
-    default: throw new Error(`Unknown advancement rule ${take}.`);
   }
 }
 
 function playoffEntrants(arena: Arena, definition: StageDefinition, source: ArenaStage) {
-  const rules = definition.rules ?? {};
+  const rules = definition.rules;
   const euro = arena.competition.code === "EUROQ";
   const ranks = definition.seeding?.nationsLeagueRanks;
   const qualifiers = source.qualified.length ? source.qualified : source.winners;
@@ -42,7 +41,7 @@ function playoffEntrants(arena: Arena, definition: StageDefinition, source: Aren
     ...source.runnersUp.filter(code => !qualifiers.includes(code))
   ] : source.runnersUp;
   const excluded = new Set([...arena.competition.hosts, ...qualifiers, ...entrants]);
-  const needed = Number(rules.entrants) - entrants.length;
+  const needed = (rules.entrants ?? 0) - entrants.length;
   const candidates = Object.keys(ranks ?? {}).sort((a, b) => ranks![a] - ranks![b]).filter(code =>
     arena.teams.has(code) && !excluded.has(code) && isInternationalTeamCompetitivelyEligible(code, arena.competition.seasonYear)
   );
@@ -50,23 +49,24 @@ function playoffEntrants(arena: Arena, definition: StageDefinition, source: Aren
   // any remaining slots from the eligible field using the saved world ranks.
   const saved = (definition.seeding?.bottomSeeds ?? []).filter(code => arena.teams.has(code) && !excluded.has(code));
   const fallback = source.teams.filter(code => !excluded.has(code)).sort(bySeed(definition));
-  const bottomSeeds = [...new Set([...candidates, ...saved, ...fallback])].slice(0, needed);
+  const bottomSeeds = [...new Set([...candidates, ...saved, ...fallback])].slice(0, Math.max(0, needed));
+  if (entrants.length + bottomSeeds.length !== rules.entrants) throw new Error(`${definition.label} could not fill its playoff field.`);
   return { teams: [...entrants, ...bottomSeeds], bottomSeeds };
 }
 
 export function afterPreviousStages(arena: Arena, definition: StageDefinition) {
-  const rules = definition.rules ?? {};
+  const rules = definition.rules;
   if (arena.competition.scope === "stage") return { teams: definition.teams, bottomSeeds: definition.seeding?.bottomSeeds ?? [] };
-  const sources = rules.entrantsFrom as (string | EntrySource)[] | undefined;
+  const sources = rules.entrantsFrom;
   if (sources?.length) {
     const teams = sources.flatMap(source => typeof source === "string" ? getStage(arena, source).playoffs :
       selectEntrants(getStage(arena, source.stage), source.take));
-    return { teams: [...(rules.fixedEntrants as string[] ?? []), ...teams], bottomSeeds: [] };
+    return { teams: [...(rules.fixedEntrants ?? []), ...teams], bottomSeeds: [] };
   }
-  if (typeof rules.from === "string") {
+  if (rules.from) {
     const source = getStage(arena, rules.from);
     if (rules.fillRemainingEntrants) return playoffEntrants(arena, definition, source);
-    if (typeof rules.take === "string") return { teams: selectEntrants(source, rules.take), bottomSeeds: [] };
+    if (rules.take) return { teams: selectEntrants(source, rules.take), bottomSeeds: [] };
   }
   return { teams: definition.teams, bottomSeeds: definition.seeding?.bottomSeeds ?? [] };
 }
@@ -78,36 +78,36 @@ function bySeed(definition: StageDefinition) {
 }
 
 function matchKind(arena: Arena, definition: StageDefinition): string {
-  return String(definition.rules?.matchKind ?? definition.rounds?.[0]?.fixtures[0]?.kind ??
-    (arena.competition.teamCategory === "u20" ? "u20Qualifier" : "worldCupQualifier"));
+  return definition.rules.matchKind ?? definition.rounds?.[0]?.fixtures[0]?.kind ??
+    (arena.competition.teamCategory === "u20" ? "u20Qualifier" : "worldCupQualifier");
 }
 
 export function groupSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
   const { definition, teams } = stage;
-  const groups = definition.groups?.length && sameField(definition.teams, teams)
+  const groups = definition.drawn && definition.groups?.length && sameField(definition.teams, teams)
     ? definition.groups.map(group => ({
         name: group.name, teams: group.teams,
         matches: group.matchdays.map(day => day.map(match =>
           createMatch(match.home, match.away, match.kind, { windowInfo: match.window })))
       }))
-    : createBalancedGroups(teams, Number(definition.rules?.groupCount), definition.seeding?.ranks ?? {}, 0, definition.format === "GROUPHA")
+    : createBalancedGroups(teams, definition.rules.groupCount ?? 0, definition.seeding?.ranks ?? {}, 0, definition.format === "GROUPHA")
       .map(group => ({
         ...group, matches: group.matches.map(day => day.map(match => ({ ...match, kind: matchKind(arena, definition) })))
       }));
   stage.groups = groups.map(group => ({ name: group.name, teams: group.teams }));
-  return Array.from({ length: Math.max(...groups.map(group => group.matches.length)) }, (_, index) => ({
+  return Array.from({ length: Math.max(0, ...groups.map(group => group.matches.length)) }, (_, index) => ({
     label: `Matchday ${index + 1}`,
     matches: groups.flatMap(group => (group.matches[index] ?? []).map((match, slot) => ({
       ...match, id: `${definition.id}/${group.name}/${index}/${slot}`, group: group.name
     })))
-  }));
+  })).filter(day => day.matches.length > 0);
 }
 
 export function seriesSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
   const { definition, teams } = stage;
   const ranked = [...teams].sort(bySeed(definition));
   if (ranked.length % 2 || !ranked.length) throw new Error(`${definition.label} requires an even field for its two-legged ties.`);
-  const ties = definition.ties?.length && sameField(definition.teams, teams) ? definition.ties :
+  const ties = definition.drawn && definition.ties?.length && sameField(definition.teams, teams) ? definition.ties :
     pairSeededOpponents(ranked).map(({ home, away }, index) => ({
       id: String(index + 1),
       legs: [[home, away], [away, home]].map(([home, away]) =>
@@ -125,10 +125,10 @@ export function seriesSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
 export function pathSchedule(stage: ArenaStage, bottomSeeds: string[]): Paths {
   const { definition, teams } = stage;
   const savedBottomSeeds = definition.seeding?.bottomSeeds ?? [];
-  if (definition.paths?.length && sameField(definition.teams, teams) && sameField(savedBottomSeeds, bottomSeeds)) {
+  if (definition.drawn && definition.paths?.length && sameField(definition.teams, teams) && sameField(savedBottomSeeds, bottomSeeds)) {
     return definition.paths;
   }
-  const draw = createInternationalPlayoffPaths(teams, Number(definition.rules?.pathCount ?? 1), definition.seeding?.ranks ?? {}, bottomSeeds);
+  const draw = createInternationalPlayoffPaths(teams, definition.rules.pathCount ?? 1, definition.seeding?.ranks ?? {}, bottomSeeds);
   return draw.paths.map((path, index) => ({
     name: String.fromCharCode(65 + index), teams: path.teams,
     rounds: path.bracket.rounds.map((round, index) => round.map(match => ({
@@ -169,35 +169,39 @@ export function pathWinners(stage: ArenaStage): string[] {
 
 export function firstKnockoutDay(arena: Arena, stage: ArenaStage): ArenaDay {
   const { definition, teams } = stage;
-  const rules = definition.rules ?? {};
+  const rules = definition.rules;
   const first = definition.rounds?.[0];
   let pairs: string[][] | undefined;
-  if (arena.competition.scope === "competition" && Array.isArray(rules.firstRoundPairings)) {
+  if (arena.competition.scope === "competition" && rules.firstRoundPairings) {
     const source = getStage(arena, rules.from);
     const groups = arenaTables(source).map(group => group.rows.map((row, index) => ({
       code: row.code, group: group.name, position: index + 1
     })));
-    const assignments = rules.thirdPlaceAssignments as Record<string, string> | undefined;
+    const assignments = rules.thirdPlaceAssignments;
     let assignment: string | undefined;
     if (assignments) {
-      const count = (source.definition.rules?.advance as { bestThirds?: number } | undefined)?.bestThirds ??
+      const count = source.definition.rules.advance?.bestThirds ??
         (arena.competition.code === "WC" ? 8 : 4);
-      const key = bestPlaced(source, 3, rules.thirdPlaceTieBreakers as string[]).slice(0, count).map(row => row.group).sort().join("");
+      const key = bestPlaced(source, 3, rules.thirdPlaceTieBreakers).slice(0, count).map(row => row.group).sort().join("");
       assignment = assignments[key];
       if (!assignment) throw new Error("The knockout export is missing its third-place assignment.");
     }
     pairs = resolveGroupKnockoutPairings(groups, rules.firstRoundPairings, assignment).map(pair => [pair.home, pair.away]);
   } else if (arena.competition.scope === "competition" && rules.firstRoundSeeding) {
-    const seeding = rules.firstRoundSeeding as { pairs: [number, number][] };
-    const ranked = [...teams].sort((a, b) => arena.teams.get(b)!.overall - arena.teams.get(a)!.overall || a.localeCompare(b));
-    pairs = seeding.pairs.map(([a, b]) => [ranked[a - 1], ranked[b - 1]]);
-  } else if (first) {
+    const ranked = [...teams].sort((a, b) =>
+      (arena.teams.get(b)?.overall ?? 0) - (arena.teams.get(a)?.overall ?? 0) || a.localeCompare(b));
+    pairs = rules.firstRoundSeeding.pairs.map(([a, b]) => [ranked[a - 1], ranked[b - 1]]);
+  } else if (definition.drawn && first) {
     pairs = first.fixtures.map(match => [match.home, match.away]);
   }
   if (!pairs?.length || pairs.some(pair => pair.length !== 2 || pair.some(code => !arena.teams.has(code)))) {
     throw new Error(`${definition.label} is missing its knockout matchup rules.`);
   }
-  stage.teams = [...new Set(pairs.flat())];
+  const field = pairs.flat();
+  if (new Set(field).size !== field.length || !Number.isInteger(Math.log2(pairs.length))) {
+    throw new Error(`${definition.label} needs a complete knockout draw with distinct teams.`);
+  }
+  stage.teams = field;
   return knockoutDay(arena, stage, 0, pairs);
 }
 
@@ -220,7 +224,7 @@ export function nextKnockoutDay(arena: Arena, stage: ArenaStage, day: ArenaDay):
   const winners = day.matches.map(match => match.winner!);
   if (winners.length === 1 || day.matches.some(match => match.thirdPlace)) return undefined;
   const pairs = pairKnockoutWinners(winners).map(pair => [pair.home, pair.away]);
-  const thirdPlace = winners.length === 2 && stage.definition.rules?.thirdPlaceMatch === true;
+  const thirdPlace = winners.length === 2 && stage.definition.rules.thirdPlaceMatch === true;
   if (thirdPlace) pairs.push(getKnockoutLosers(day.matches.map(({ home, away, winner }) => ({ home, away, winner: winner ?? null }))));
   return knockoutDay(arena, stage, stage.day, pairs, thirdPlace);
 }

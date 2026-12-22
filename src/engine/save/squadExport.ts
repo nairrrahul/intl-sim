@@ -7,9 +7,11 @@ import type { SquadState } from "../international/types";
 import type { World } from "../world/world";
 import { exportTimestamp } from "./exportTimestamp";
 
-export function exportSeniorSquads(world: World) {
+import type { SquadFile, SquadFilePlayer, SquadFileRoster } from "./squadFile";
+
+export function exportSeniorSquads(world: World): Required<SquadFile> {
   const playersById = getPlayersById(world.players);
-  function playerDetails(id: string | null) {
+  function playerDetails(id: string | null): SquadFilePlayer | null {
     const player = id ? playersById.get(id) : undefined;
     if (!player) return null;
     return {
@@ -23,7 +25,7 @@ export function exportSeniorSquads(world: World) {
     };
   }
 
-  function squadDetails(code: string, squad: Pick<SquadState, "formation" | "overall" | "startingXI" | "substitutes">) {
+  function squadDetails(code: string, squad: Pick<SquadState, "formation" | "overall" | "startingXI" | "substitutes">): SquadFileRoster {
     const slots = getFormationRequirements(squad.formation);
     return {
       nationCode: code,

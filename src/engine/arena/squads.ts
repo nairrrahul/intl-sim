@@ -1,9 +1,9 @@
 import { averageOverall, rankByOverall, selectBestStartingXI } from "../international/squads";
 import { getFormationRequirements } from "../players/formations";
-import type { ArenaSquad } from "./imports";
+import type { SquadFileRoster } from "../save/squadFile";
 import type { ArenaTeam } from "./types";
 
-export function getArenaMatchSquad(squad: ArenaSquad) {
+export function getArenaMatchSquad(squad: SquadFileRoster) {
   return {
     starters: squad.startingXI.flatMap(slot => slot.player ?? []),
     bench: squad.substitutes

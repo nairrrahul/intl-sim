@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SEASON_START_YEAR, createGame, simulateNextMatchday } from "../src/engine/game";
 import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calendar/windows";
-import { checkArena } from "./regressions/arena";
+import { checkArena, checkArenaExports } from "./regressions/arena";
 import { checkCompetitionProgression } from "./regressions/competitionProgression";
 import { checkLifecycle } from "./regressions/lifecycle";
 import baseline from "./regressions/season-baseline.json";
@@ -56,6 +56,7 @@ async function runCycle(directory?: string) {
         [[year + 1, WINDOW_DEFS[0].id, 0]]);
       await checkSaveCheckpoint(game, directory, "rollover");
       checkTournamentBackfill(game);
+      checkArenaExports(game.world, false);
     }
   }
   if (directory) {
@@ -63,6 +64,7 @@ async function runCycle(directory?: string) {
     assert.ok(checkedSecondLeg, "The cycle must exercise migration with a scheduled second leg");
     checkRoundMetadataMigration(game);
     checkCompetitionProgression(game);
+    checkArenaExports(game.world, true);
   }
   assert.ok(game.world.international.worldCup.editions.some(edition =>
     edition.tournament?.completed && edition.tournament.year === FINAL_SEASON - 1));

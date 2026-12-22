@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { playArenaCompetition, playArenaMatchday } from "../../engine/arena/simulate";
+import { playArenaCompetition, playArenaMatchday, retryArenaStage } from "../../engine/arena/simulate";
 import type { Arena } from "../../engine/arena/types";
 import { Empty, Modal, NationLink, PageHeader, Panel, Tabs } from "../components/common";
 import { ArenaStageView } from "./ArenaStageView";
@@ -22,8 +22,11 @@ export function ArenaCompetition({ arena, onChange, onReset }: {
   const [selected, setSelected] = useState<string | null>(null);
   const [resetMode, setResetMode] = useState<"all" | "competition" | null>(null);
   const [error, setError] = useState("");
-  const active = arena.stages[arena.active];
-  const stage = arena.stages.find(item => item.definition.id === selected) ?? active ?? arena.stages.at(-1)!;
+  const { progress } = arena;
+  const active = progress.kind === "active" ? arena.stages[progress.index] : undefined;
+  const failed = progress.kind === "preparation-failed" ? arena.stages[progress.index] : undefined;
+  const stage = arena.stages.find(item => item.definition.id === selected) ?? active ??
+    arena.stages.findLast(item => item.status === "completed") ?? arena.stages[0];
   const activeDay = active?.days[active.day];
   const isGroup = stage.groups.length > 0;
   const summary = [
@@ -57,7 +60,8 @@ export function ArenaCompetition({ arena, onChange, onReset }: {
         </div>} />
       <div className="panel mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
         <div aria-live="polite">
-          <div className="font-semibold">{active ? active.definition.label : "Simulation complete"}</div>
+          <div className="font-semibold">{active?.definition.label ??
+            (failed ? `Unable to prepare ${failed.definition.label}` : "Simulation complete")}</div>
           {active && activeDay && <div className="mt-1 text-sm text-navy-300">Matchday {active.day + 1}</div>}
         </div>
         {activeDay && <div className="flex flex-wrap gap-2">
@@ -66,13 +70,20 @@ export function ArenaCompetition({ arena, onChange, onReset }: {
             {arena.competition.scope === "stage" ? "Simulate stage" : "Simulate competition"}
           </button>
         </div>}
+        {failed && <button className="btn-ghost" onClick={() => {
+          retryArenaStage(arena);
+          setSelected(null);
+          onChange();
+        }}>Retry stage preparation</button>}
       </div>
+      {progress.kind === "preparation-failed" && <p className="mb-4 text-sm text-red-300" role="alert">{progress.error}</p>}
       {error && <p className="mb-4 text-sm text-red-300" role="alert">{error}</p>}
       {arena.stages.length > 1 && <Tabs tabs={arena.stages.map(item => ({ id: item.definition.id, label: item.definition.label }))}
         value={stage.definition.id} onChange={setSelected} />}
-      {!stage.days.length && <Panel><Empty>This stage starts after the preceding stages are played.</Empty></Panel>}
+      {stage.status === "waiting" && <Panel><Empty>{stage === failed ? "Stage preparation failed." :
+        "This stage starts after the preceding stages are played."}</Empty></Panel>}
       <div className="space-y-4">
-        {stage.finished && summary.length > 0 && <Panel title="Stage results">
+        {stage.status === "completed" && summary.length > 0 && <Panel title="Stage results">
           <div className="grid gap-4 p-4 md:grid-cols-2">
             {summary.map(item => <div key={item.label}>
               <h2 className="mb-2 text-sm font-semibold text-navy-200">{item.label}</h2>

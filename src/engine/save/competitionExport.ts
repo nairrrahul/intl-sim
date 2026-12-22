@@ -1,6 +1,5 @@
 import type { InternationalMatch, InternationalState } from "../international/types";
 import { exportTimestamp } from "./exportTimestamp";
-import type { InternationalCompetitionEdition } from "../international/competitions/cupCommon";
 import type { AfconQualifyingEdition } from "../international/competitions/afcon";
 import type { AfcCupQualifyingEdition } from "../international/competitions/afcCup";
 import type { OfcCupQualifyingEdition } from "../international/competitions/ofcCup";
@@ -10,7 +9,7 @@ import type { NationsLeagueEdition } from "../international/competitions/nations
 import { getNationsLeagueDivisionHistory, getNationsLeagueMovement } from "../international/competitions/nationsLeague";
 import type { U20QualifyingEdition } from "../international/competitions/u20Qualifying";
 import type { WorldCupConfederation, WorldCupEdition } from "../international/competitions/worldcup/types";
-import type { CompetitionKey } from "../international/editionInsights";
+import type { CompetitionKey, CupEditionLike } from "../international/tournamentRules";
 import type { Bracket } from "../shared/bracketTypes";
 import { getWorldCupAllocation } from "../international/competitions/worldcup/allocations";
 import { WORLD_CUP_ROUND_OF_32_PAIRINGS } from "../international/competitions/worldcup/tournament";
@@ -19,40 +18,13 @@ import { computeRankings, MATCH_IMPORTANCE } from "../international/rankings";
 import { getConfederation, getNationName } from "../nations/nations";
 import thirdPlace24 from "../international/data/p3_24.json";
 import thirdPlace48 from "../international/data/p3_48.json";
+import type { CompetitionExportStage, CompetitionFile, CompetitionFixture, Seeds, StageRules } from "./competitionFile";
 
-type StageFormat = "GROUP" | "GROUPHA" | "HA" | "PO" | "KO";
-type Seeds = Record<string, number>;
 type Group = { name: string; teams: string[]; matches: InternationalMatch[][] };
 type Tie = { id: string; team1: string; team2: string; firstLeg: InternationalMatch; secondLeg: InternationalMatch };
 type Round = { label: string; matches: { id: string; home: string; away: string; fixture: InternationalMatch }[] };
 type Path = { name: string; teams: string[]; bracket: Bracket<string> };
-type PathMatch = Pick<Bracket<string>["rounds"][number][number], "id" | "sources"> & {
-  home?: string | null;
-  away?: string | null;
-};
-
-export interface CompetitionExportStage {
-  id: string;
-  label: string;
-  format: StageFormat;
-  drawn: boolean;
-  teams: string[];
-  groups?: { name: string; teams: string[]; matchdays: ReturnType<typeof fixture>[][] }[];
-  ties?: { id: string; teams: string[]; legs: ReturnType<typeof fixture>[] }[];
-  rounds?: { label: string; fixtures: ReturnType<typeof fixture>[] }[];
-  paths?: { name: string; teams: string[]; rounds: PathMatch[][] }[];
-  seeding?: {
-    ranks?: Seeds;
-    standingsRanks?: Seeds;
-    pots?: string[][];
-    nationsLeagueRanks?: Seeds;
-    bottomSeeds?: string[];
-    source?: string;
-    /** Rank bands for a future draw whose complete field is not known yet. */
-    potRankRanges?: { first: number; last: number }[];
-  };
-  rules?: Record<string, unknown>;
-}
+export type { CompetitionExportStage } from "./competitionFile";
 
 export interface CompetitionExport {
   code: string;
@@ -65,7 +37,7 @@ export interface CompetitionExport {
   youth?: boolean;
 }
 
-function fixture(match: InternationalMatch, id?: string) {
+function fixture(match: InternationalMatch, id?: string): CompetitionFixture {
   return {
     ...(id ? { id } : {}),
     home: match.home,
@@ -96,7 +68,7 @@ function grouped(id: string, label: string, format: "GROUP" | "GROUPHA", groups:
   };
 }
 
-function series(id: string, label: string, ties: Tie[], rules?: Record<string, unknown>): CompetitionExportStage {
+function series(id: string, label: string, ties: Tie[], rules?: StageRules): CompetitionExportStage {
   return {
     id, label, format: "HA", drawn: ties.length > 0, teams: ties.flatMap(tie => [tie.team1, tie.team2]),
     ties: ties.map(tie => ({ id: tie.id, teams: [tie.team1, tie.team2], legs: [fixture(tie.firstLeg), fixture(tie.secondLeg)] })),
@@ -104,7 +76,7 @@ function series(id: string, label: string, ties: Tie[], rules?: Record<string, u
   };
 }
 
-function knockout(id: string, label: string, rounds: Round[] | null, rules: Record<string, unknown>): CompetitionExportStage {
+function knockout(id: string, label: string, rounds: Round[] | null, rules: StageRules): CompetitionExportStage {
   return {
     id, label, format: "KO", drawn: Boolean(rounds?.[0]?.matches.length),
     teams: [...new Set(rounds?.[0]?.matches.flatMap(match => [match.home, match.away]) ?? [])],
@@ -116,7 +88,7 @@ function knockout(id: string, label: string, rounds: Round[] | null, rules: Reco
 }
 
 function pathsStage(id: string, label: string, paths: Path[], seeding: CompetitionExportStage["seeding"],
-  rules: Record<string, unknown>
+  rules: StageRules
 ): CompetitionExportStage {
   return {
     id, label, format: "PO", drawn: paths.length > 0, teams: paths.flatMap(path => path.teams),
@@ -158,7 +130,7 @@ const FINALS_CODES: Record<CompetitionKey, string> = {
   copaAmerica: "COPA", goldCup: "GC", confedCup: "CONFED", u20WorldCup: "U20WC"
 };
 
-export function exportFinals(key: CompetitionKey, edition: InternationalCompetitionEdition): CompetitionExport {
+export function exportFinals(key: CompetitionKey, edition: CupEditionLike): CompetitionExport {
   const bestThirds = key === "worldCup" ? 8 : edition.groups.length === 6 ? 4 : 0;
   const firstRoundPairings = key === "worldCup"
     ? WORLD_CUP_ROUND_OF_32_PAIRINGS
@@ -281,7 +253,7 @@ export function exportEuroQualifiers(edition: EuroQualifyingEdition, state: Inte
 
 type WorldCupStageConfig = { id: string; label: string };
 
-function worldCupRules(id: string, region: WorldCupConfederation, hostCount: number, mainByes: string[]) {
+function worldCupRules(id: string, region: WorldCupConfederation, hostCount: number, mainByes: string[]): StageRules {
   const qualify = region === "ICPO" ? 2 : getWorldCupAllocation(region) - hostCount;
   switch (id) {
     case "CAFWCQ1": return { winnerAdvancesTo: "CAFWCQ" };
@@ -425,7 +397,7 @@ export function currentExportSeedRanks(state: InternationalState): Seeds {
   return Object.fromEntries(computeRankings(state).map(row => [row.code, row.rank]));
 }
 
-export function competitionExportPayload(competition: CompetitionExport, state: InternationalState, stage?: CompetitionExportStage) {
+export function competitionExportPayload(competition: CompetitionExport, state: InternationalState, stage?: CompetitionExportStage): CompetitionFile {
   const teams = stage ? stage.teams : [
     ...new Set([...competition.teams, ...competition.hosts, ...competition.stages.flatMap(item => item.teams)])
   ];

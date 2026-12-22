@@ -1,9 +1,10 @@
 import { tallyGroupStandings } from "../international/competitions/cupCommon";
+import type { StandingCriterion } from "../save/competitionFile";
 import type { ArenaStage } from "./types";
 
 type Standing = ReturnType<typeof tallyGroupStandings>[number] & { drawOrder: number };
 
-const defaultOrder = ["points", "goalDifference", "goalsFor", "seedRank", "drawOrder"];
+const defaultOrder: StandingCriterion[] = ["points", "goalDifference", "goalsFor", "seedRank", "drawOrder"];
 
 export function compareStandings(stage: ArenaStage, a: Standing, b: Standing, criteria = defaultOrder): number {
   const ranks = stage.definition.seeding?.standingsRanks ?? stage.definition.seeding?.ranks;
@@ -26,28 +27,24 @@ export function compareStandings(stage: ArenaStage, a: Standing, b: Standing, cr
 
 export function arenaTables(stage: ArenaStage) {
   const rules = stage.definition.rules;
-  const criteria = Array.isArray(rules?.tieBreakers) ? rules.tieBreakers : defaultOrder;
-  const points = rules?.points as Record<"win" | "draw" | "loss", number> | undefined;
+  const criteria = rules.tieBreakers ?? defaultOrder;
   return stage.groups.map(group => ({
     name: group.name,
     rows: tallyGroupStandings({
       ...group, matches: stage.days.map(day => day.matches.filter(match => match.group === group.name))
-    }, points).map((row, drawOrder) => ({ ...row, drawOrder }))
+    }, rules.points).map((row, drawOrder) => ({ ...row, drawOrder }))
       .sort((a, b) => compareStandings(stage, a, b, criteria))
   }));
 }
 
-export function bestPlaced(stage: ArenaStage, place: number, criteria?: string[]) {
+export function bestPlaced(stage: ArenaStage, place: number, criteria?: StandingCriterion[]) {
   return arenaTables(stage).flatMap(table => table.rows[place - 1] ? [{ ...table.rows[place - 1], group: table.name }] : [])
     .sort((a, b) => compareStandings(stage, a, b, criteria));
 }
 
 export function finishGroupStage(stage: ArenaStage): void {
-  const rules = stage.definition.rules ?? {};
-  const places = rules.qualifies as {
-    perGroup?: number; groupWinners?: boolean; runnersUp?: number; bestRunnersUp?: number; bestThirds?: number;
-    bestFourthPlaces?: number; autoQualified?: string[]; top?: number; nextToIntercontinental?: number;
-  } | undefined;
+  const rules = stage.definition.rules;
+  const places = rules.qualifies;
   const tables = arenaTables(stage);
   const groupOrder = tables.flatMap(group => group.rows.map((row, index) => ({ row, index })))
     .sort((a, b) => a.index - b.index || compareStandings(stage, a.row, b.row));
