@@ -1,65 +1,93 @@
-import { createGame, simulateRestOfWindow } from "../src/engine/game";
+import { parseArgs } from "node:util";
+import { SEASON_START_YEAR } from "../src/engine/config";
+import { createGame } from "../src/engine/game";
+import { DEFAULT_SEED, integerArgument, runSeason, seededRandom } from "./season-runner";
 
-const targetYear = Number(process.argv[2] ?? 2049);
-const samples = Number(process.argv[3] ?? 1);
-const showWindows = process.argv.includes("--windows");
-
-if (!Number.isInteger(targetYear) || targetYear < 2026) {
-  throw new Error("Target year must be an integer no earlier than 2026.");
-}
-if (!Number.isInteger(samples) || samples < 1) {
-  throw new Error("Samples must be a positive integer.");
-}
-
-const seasonSamples = new Map<number, number[]>();
-const seasonPopulations = new Map<number, { players: number; undecided: number }>();
-
-for (let sample = 0; sample < samples; sample += 1) {
-  let randomState = (0x9e3779b9 + sample) >>> 0;
-  Math.random = () => {
-    randomState += 0x6d2b79f5;
-    let value = randomState;
-    value = Math.imul(value ^ value >>> 15, value | 1);
-    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
-    return ((value ^ value >>> 14) >>> 0) / 4294967296;
-  };
-  const game = createGame();
-  while (game.world.year <= targetYear) {
-    const year = game.world.year;
-    seasonPopulations.set(year, {
-      players: game.world.players.length,
-      undecided: game.world.players.filter(player =>
-        !player.isRetired && player.nationalityDecision && !player.nationalityDecision.commitment
-      ).length
-    });
-    const started = performance.now();
-    const windowTimings: number[] = [];
-    while (game.world.year === year) {
-      const windowStarted = performance.now();
-      const result = simulateRestOfWindow(game);
-      if (!result.ok) throw new Error(result.error ?? `Could not finish season ${year}.`);
-      windowTimings.push(performance.now() - windowStarted);
+export function main(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      from: { type: "string" },
+      seed: { type: "string" },
+      "budget-ms": { type: "string" },
+      windows: { type: "boolean" },
+      json: { type: "boolean" },
+      help: { type: "boolean", short: "h" }
     }
-    const elapsed = performance.now() - started;
-    if (showWindows && year >= 2040) {
-      console.log(`${year} windows: ${windowTimings.map(value => value.toFixed(1)).join(", ")} ms`);
-    }
-    const timings = seasonSamples.get(year) ?? [];
-    timings.push(elapsed);
-    seasonSamples.set(year, timings);
+  });
+  if (values.help) {
+    console.log("Usage: npm run perf:season -- [target year] [samples] [--from YEAR] [--budget-ms MS] [--seed N] [--windows] [--json]");
+    console.log("Defaults to 2040–2049, one sample, and a strict median budget below 500 ms.");
+    return;
   }
-}
+  if (positionals.length > 2) throw new Error("Provide a target year and optional sample count.");
+  const targetYear = integerArgument(positionals[0] ?? 2049, "Target year", SEASON_START_YEAR);
+  const samples = integerArgument(positionals[1] ?? 1, "Samples", 1);
+  const firstYear = integerArgument(values.from ?? Math.min(2040, targetYear), "First reported year", SEASON_START_YEAR, targetYear);
+  const budget = integerArgument(values["budget-ms"] ?? 500, "Budget in milliseconds", 1);
+  const seed = integerArgument(values.seed ?? DEFAULT_SEED, "Seed", 0, 0xffffffff);
 
-console.log("year\tmedian_ms\tmin_ms\tmax_ms\tplayers\tundecided");
-const overBudget: string[] = [];
-for (const [year, timings] of seasonSamples) {
-  if (year < 2040) continue;
-  const sorted = [...timings].sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length / 2)];
-  const population = seasonPopulations.get(year)!;
-  console.log(`${year}\t${median.toFixed(1)}\t${sorted[0].toFixed(1)}\t${sorted.at(-1)!.toFixed(1)}\t${population.players}\t${population.undecided}`);
-  if (median >= 500) overBudget.push(`${year}: ${median.toFixed(1)} ms`);
-}
-if (overBudget.length > 0) {
-  throw new Error(`Season performance budget exceeded (must be <500 ms): ${overBudget.join(", ")}`);
+  const byYear = new Map<number, { timing: ReturnType<typeof runSeason>; players: number; undecided: number }[]>();
+  for (let sample = 0; sample < samples; sample++) {
+    Math.random = seededRandom(seed + sample);
+    const game = createGame();
+    while (game.world.year <= targetYear) {
+      const year = game.world.year;
+      if (year < firstYear) {
+        runSeason(game);
+        continue;
+      }
+      const players = game.world.players.length;
+      const undecided = game.world.players.filter(player =>
+        !player.isRetired && player.nationalityDecision && !player.nationalityDecision.commitment
+      ).length;
+      const timing = runSeason(game, values.windows);
+      const seasonSamples = byYear.get(year) ?? [];
+      seasonSamples.push({ timing, players, undecided });
+      byYear.set(year, seasonSamples);
+    }
+  }
+
+  const report = [...byYear].map(([year, runs]) => {
+    const sorted = runs.map(run => run.timing.ms).sort((a, b) => a - b);
+    const lower = sorted[Math.floor((sorted.length - 1) / 2)];
+    const upper = sorted[Math.floor(sorted.length / 2)];
+    return {
+      year,
+      median_ms: (lower + upper) / 2,
+      min_ms: sorted[0],
+      max_ms: sorted[sorted.length - 1],
+      players: runs[runs.length - 1].players,
+      undecided: runs[runs.length - 1].undecided
+    };
+  });
+
+  if (values.json) {
+    console.log(JSON.stringify({
+      seed, samples, budget_ms: budget, seasons: report,
+      ...(values.windows ? { windows: [...byYear].map(([year, runs]) => ({
+        year, samples: runs.map(run => run.timing.windows)
+      })) } : {})
+    }, null, 2));
+  } else {
+    if (values.windows) {
+      for (const [year, runs] of byYear) {
+        runs.forEach(({ timing }, index) => {
+          const windows = timing.windows.map(window => `${window.id} ${window.ms.toFixed(1)}`).join(", ");
+          console.log(`${year} sample ${index + 1} windows: ${windows} ms`);
+        });
+      }
+    }
+    console.log("year\tmedian_ms\tmin_ms\tmax_ms\tplayers\tundecided");
+    for (const { year, median_ms, min_ms, max_ms, players, undecided } of report) {
+      console.log(`${year}\t${median_ms.toFixed(1)}\t${min_ms.toFixed(1)}\t${max_ms.toFixed(1)}\t${players}\t${undecided}`);
+    }
+  }
+
+  const overBudget = report.filter(row => row.median_ms >= budget);
+  if (overBudget.length) {
+    const seasons = overBudget.map(row => `${row.year}: ${row.median_ms.toFixed(1)} ms`);
+    throw new Error(`Season performance budget exceeded (must be <${budget} ms): ${seasons.join(", ")}`);
+  }
 }

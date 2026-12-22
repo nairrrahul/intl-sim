@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "perf:season": "vite build --ssr scripts/benchmark-season.ts --outDir .benchmark --emptyOutDir && node .benchmark/benchmark-season.js",
+    "sim:season": "node scripts/run.mjs simulate-season",
+    "perf:season": "node scripts/run.mjs benchmark-season",
+    "sim:verify-save": "node scripts/run.mjs verify-save",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },

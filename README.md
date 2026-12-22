@@ -15,6 +15,25 @@ npm run typecheck  # tsc --noEmit
 npm run build
 ```
 
+## Simulation scripts
+
+```bash
+npm run sim:season                            # finish the first season
+npm run sim:season -- 2030 --seed 42 --save run.json.gz
+npm run sim:season -- 2031 --load run.json.gz --windows
+npm run perf:season -- 2049 3 --windows
+npm run sim:verify-save -- run.json.gz
+```
+
+Years refer to the start of the season. The simulator finishes the target season before saving.
+Use `--load` to resume a browser or CLI save. Saves can be plain JSON or gzip, and the output path
+must be new. A seed makes a run reproducible from the same starting state.
+
+The benchmark starts a fresh game per sample and reports median, minimum and maximum season times.
+By default it reports 2040 through 2049 and exits with an error if any season median reaches
+500 ms. Use `--from YEAR`, `--budget-ms MS`, or `--seed N` to customize a run, and
+`npm run --silent perf:season -- 2049 3 --json` for machine-readable output.
+
 ## How simulation works
 
 The calendar is six international windows per season (`IW1`–`IW6`) on a four-year cycle
