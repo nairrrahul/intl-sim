@@ -5,6 +5,26 @@ export interface MatchTeam {
   overall: number;
 }
 
+export interface Scoreline {
+  homeGoals: number;
+  awayGoals: number;
+}
+
+export interface Shootout {
+  home: string[];
+  away: string[];
+}
+
+export interface MatchDecider {
+  winner: string;
+  shootout: Shootout | null;
+}
+
+export interface FixtureResult {
+  score: Scoreline;
+  decider: MatchDecider | null;
+}
+
 export interface MatchResult {
   homeGoalInfo: {
     homeTeam: MatchTeam;

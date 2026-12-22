@@ -30,6 +30,8 @@ Use `--load` to resume a browser or CLI save. Saves can be plain JSON or gzip, a
 must be new. A seed makes a run reproducible from the same starting state.
 `sim:verify-save` loads and upgrades the input, then checks a fresh round trip of the loaded world.
 Browser and CLI exports use that same round-trip check on the JSON they write.
+New saves use version 14 to store round progression and World Cup phase formats explicitly.
+Supported saves from versions 2 through 13 are upgraded when loaded.
 
 The benchmark starts a fresh game per sample and reports median, minimum and maximum season times.
 By default it reports 2040 through 2049 and exits with an error if any season median reaches
@@ -71,6 +73,8 @@ Save checks cover invalid metadata and gzip files, rejection without replacing t
 legacy history and tournament backfills, and shared fixture references after reload. Phase 2 was
 also exercised manually with saves produced by the original v2 implementation at window opening
 and season rollover.
+Phase 3 checks that version 13 round metadata can be restored, that a Gold Cup second leg
+advances independently of its label, and that world and Arena penalty results agree.
 
 The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
 medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.

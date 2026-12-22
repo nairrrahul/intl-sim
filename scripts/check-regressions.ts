@@ -8,7 +8,7 @@ import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calend
 import { checkArena } from "./regressions/arena";
 import { checkLifecycle } from "./regressions/lifecycle";
 import baseline from "./regressions/season-baseline.json";
-import { checkLegacySaves, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
+import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
 import { checkTie } from "./regressions/tie";
 import { loadGameFile } from "./save-io";
@@ -27,6 +27,7 @@ async function runCycle(directory?: string) {
   if (directory) await checkSaveCheckpoint(game, directory, "open");
   const seasons: ReturnType<typeof seasonSnapshot>[] = [];
   let checkedKnockout = false;
+  let checkedSecondLeg = false;
   while (game.world.year <= FINAL_SEASON) {
     const year = game.world.year;
     while (game.world.year === year) {
@@ -34,6 +35,12 @@ async function runCycle(directory?: string) {
       assert.ok(previous, "A running season has an open window");
       const result = simulateNextMatchday(game);
       assert.ok(result.ok, result.error);
+      const open = getActiveWindow(game.world.international.windows);
+      if (directory && !checkedSecondLeg && open?.rounds.some(round =>
+        round.kind === "goldCupPlayoff" && round.leg === 2 && round.matchday === open.matchdaysPlayed + 1)) {
+        checkRoundMetadataMigration(game, true);
+        checkedSecondLeg = true;
+      }
       if (directory && !checkedKnockout && pendingKnockout(game)) {
         await checkSaveCheckpoint(game, directory, "knockout");
         checkedKnockout = true;
@@ -50,7 +57,11 @@ async function runCycle(directory?: string) {
       checkTournamentBackfill(game);
     }
   }
-  if (directory) assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
+  if (directory) {
+    assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
+    assert.ok(checkedSecondLeg, "The cycle must exercise migration with a scheduled second leg");
+    checkRoundMetadataMigration(game);
+  }
   assert.ok(game.world.international.worldCup.editions.some(edition =>
     edition.tournament?.completed && edition.tournament.year === FINAL_SEASON - 1));
   return { seed: BASELINE_SEED, seasons };

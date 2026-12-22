@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import type { ArenaTeam } from "../../engine/arena/types";
-import { setMatchRig } from "../../engine/international/matchInfo";
+import { clearMatchRig, setMatchRig } from "../../engine/international/matchInfo";
 import type { InternationalMatch } from "../../engine/international/types";
 import { ArenaSquads } from "../arena/ArenaSquads";
 import { NationLinkDestination, PageHeader, Panel } from "./common";
@@ -33,9 +33,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
   }, [teams]);
 
   function changeRigging(enabled: boolean) {
-    if (!enabled) for (const match of getMatches()) {
-      if (!match.goalInfo) delete match.rigged;
-    }
+    if (!enabled) for (const match of getMatches()) clearMatchRig(match);
     setRigging(enabled);
   }
 
@@ -73,7 +71,9 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
             onChange();
             return { ok: true };
           },
-          clearRig: match => { delete match.rigged; onChange(); },
+          clearRig: match => {
+            if (!clearMatchRig(match)) onChange();
+          },
           renderPlayer: id => playerNames.get(id) ?? "Unknown player"
         }}>
           <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">

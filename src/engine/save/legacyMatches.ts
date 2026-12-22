@@ -64,14 +64,15 @@ function convertCompetition(m: Legacy, yearById: Map<string, number>): Competiti
   const winner = f<string>("Winner");
   const path = f<string>("Path");
 
-  const qualifying = (details: QualifyingOptions, year: number | undefined): CompetitionOptions => ({
-    competitionName: prefix, tournamentYear: year ?? windowYear ?? 0, qualifyingInfo: clean(details)
+  // Archived fixtures can carry draft metadata. The save loader validates scheduled matches before resuming.
+  const qualifying = (details: QualifyingOptions<string>, year: number | undefined): CompetitionOptions => ({
+    competitionName: prefix, tournamentYear: year ?? windowYear ?? 0, qualifyingInfo: clean(details) as QualifyingOptions
   });
-  const playoff = (details: PlayoffOptions, year: number | undefined): CompetitionOptions => ({
-    competitionName: prefix, tournamentYear: year ?? windowYear ?? 0, playoffOptions: clean(details)
+  const playoff = (details: PlayoffOptions<string>, year: number | undefined): CompetitionOptions => ({
+    competitionName: prefix, tournamentYear: year ?? windowYear ?? 0, playoffOptions: clean(details) as PlayoffOptions
   });
-  const finals = (details: FinalCompOptions, year: number | undefined): CompetitionOptions => ({
-    competitionName: prefix, tournamentYear: year ?? windowYear ?? 0, finalsInfo: clean(details)
+  const finals = (details: FinalCompOptions<string>, year: number | undefined): CompetitionOptions => ({
+    competitionName: prefix, tournamentYear: year ?? windowYear ?? 0, finalsInfo: clean(details) as FinalCompOptions
   });
   const ownerYear = (id: string | undefined) => (id ? yearById.get(id) : undefined);
 

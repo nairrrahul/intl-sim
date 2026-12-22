@@ -126,9 +126,9 @@ export function createConfedCupEdition(
   return edition;
 }
 
-function roundOf(label: string, matches: ReturnType<typeof makeKnockoutMatch>[]): InternationalRound {
+function roundOf(edition: ConfedCupEdition, label: string, matches: ReturnType<typeof makeKnockoutMatch>[]): InternationalRound {
   return {
-    kind: "confedCup",
+    kind: "confedCup", editionId: edition.id, stage: "knockout",
     label: `Confederations Cup · ${label}`,
     leftOut: null,
     matches: matches.map(match => match.fixture)
@@ -148,7 +148,7 @@ export function advanceConfedCupRound(edition: ConfedCupEdition, roundIndex: num
       makeKnockoutMatch(edition, `SF${index + 1}`, home, away, "confedCup")
     );
     edition.knockout = [{ label: "Semi-Finals", matches: semiFinals }];
-    return roundOf("Semi-Finals", semiFinals);
+    return roundOf(edition, "Semi-Finals", semiFinals);
   }
 
   const round = edition.knockout?.[roundIndex];
@@ -163,7 +163,7 @@ export function advanceConfedCupRound(edition: ConfedCupEdition, roundIndex: num
       makeKnockoutMatch(edition, THIRD_PLACE_MATCH_ID, firstLoser, secondLoser, "confedCup")
     ];
     edition.knockout?.push({ label: "Final", matches: finals });
-    return roundOf("Final", finals);
+    return roundOf(edition, "Final", finals);
   }
 
   const final = round.matches[0];

@@ -9,7 +9,7 @@ import { getMatchdaySquads, getU20Candidates, getViableFormations, refreshNation
 import { commitPlayerToNation, initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
 import { getActiveWindow, getWindowCalendarYear } from "./international/calendar/windows";
 import type { InternationalMatch } from "./international/types";
-import { setMatchRig } from "./international/matchInfo";
+import { clearMatchRig, setMatchRig } from "./international/matchInfo";
 import { allocatePlayerId } from "./world/lifecycle";
 import { MAX_PLAYER_RATING, MAX_SECONDARY_POSITIONS, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
 import { POSITION_ORDER } from "./players/positions";
@@ -293,10 +293,6 @@ export function forcePlayerCommitment(game: Game, playerId: string, nationCode: 
   return { ok: true, message: `${getPlayerName(player)} committed to ${getNationName(nationCode)}.` };
 }
 
-export function isMatchPlayed(match: InternationalMatch): boolean {
-  return match.goalInfo !== null;
-}
-
 /** Forces the result of an unplayed match (a drawn knockout match goes to a randomized shootout). */
 export function rigMatch(game: Game, match: InternationalMatch, homeGoals: number, awayGoals: number): ActionResult {
   const blocked = requireGodMode(game);
@@ -308,6 +304,6 @@ export function rigMatch(game: Game, match: InternationalMatch, homeGoals: numbe
 export function clearRiggedMatch(game: Game, match: InternationalMatch): ActionResult {
   const blocked = requireGodMode(game);
   if (blocked) return blocked;
-  delete match.rigged;
-  return { ok: true };
+  const error = clearMatchRig(match);
+  return error ? fail(error) : { ok: true };
 }

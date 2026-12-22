@@ -9,7 +9,7 @@ export function createCupGroupRounds(
   competition: keyof typeof GROUP_ROUND_LABELS
 ): InternationalRound[] {
   return [0, 1, 2].map(roundIndex => ({
-    kind: competition,
+    kind: competition, editionId: edition.id, stage: "group",
     label: `${GROUP_ROUND_LABELS[competition]} · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: edition.groups.flatMap(group => group.matches[roundIndex])

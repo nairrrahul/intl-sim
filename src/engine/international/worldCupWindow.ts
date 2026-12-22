@@ -13,6 +13,7 @@ import {
 } from "./competitions/worldcup/utils";
 import { getWorldRanks } from "./rankings";
 import { WORLD_CUP_WINDOW_TYPES } from "./competitions/worldcup/phases";
+import type { WorldCupPhaseName, WorldCupWindowType } from "./competitions/worldcup/phases";
 import type { WorldCupEdition, WorldCupPhase } from "./competitions/worldcup/types";
 import type { WindowBuild } from "./windowBuilder";
 
@@ -56,9 +57,8 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
   const { state, year, windowId } = build;
   const types = Object.fromEntries(CONFEDERATIONS.map(confederation => [
     confederation, getWorldCupWindowType(confederation, year, windowId)
-  ])) as Record<Confederation, string | null>;
-  const activeTypes = Object.values(types).filter((type): type is string => type !== null && WORLD_CUP_WINDOW_TYPES.has(type));
-  if (activeTypes.length === 0) return new Set();
+  ])) as Record<Confederation, WorldCupWindowType | null>;
+  if (!Object.values(types).some(type => type !== null)) return new Set();
 
   const edition = ensureWorldCupEdition(
     state.worldCup, getWorldCupSeasonForWindow(year, windowId), getWorldRanks(state), state.fixedCompetitionHosts
@@ -68,7 +68,7 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
 
   const regionOf = (regionName?: RegionName) => regionName ? edition.regions[regionName] : edition.intercontinental;
 
-  const collectPhaseTeams = (phaseName: string, regionName?: RegionName): WorldCupPhase | null => {
+  const collectPhaseTeams = (phaseName: WorldCupPhaseName, regionName?: RegionName): WorldCupPhase | null => {
     const phase = regionOf(regionName).phases[phaseName];
     if (!phase) return null;
     teams.push(
@@ -78,35 +78,40 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
     );
     return phase;
   };
-  const requirePhase = (phaseName: string, regionName: RegionName): WorldCupPhase => {
+  const requirePhase = (phaseName: WorldCupPhaseName, regionName: RegionName): WorldCupPhase => {
     const phase = collectPhaseTeams(phaseName, regionName);
     if (!phase) throw new Error(`${regionName} World Cup phase ${phaseName} was not drawn.`);
     return phase;
   };
 
-  const addGroups = (phaseName: string, regionName: RegionName) => {
+  const addGroups = (phaseName: WorldCupPhaseName, regionName: RegionName) => {
     const phase = requirePhase(phaseName, regionName);
+    if (phase.format !== "groups") throw new Error(`${phaseName} has no World Cup qualifying groups.`);
     const totalRounds = Math.max(...phase.groups.map(group => group.matches.length));
     const schedule = getDistributedInternationalRoundSchedule(regionName, phaseName, year, windowId, totalRounds);
     build.rounds.push(...createWorldCupGroupRounds(
-      phase, edition.id, phaseName, "worldCupQualifier", year, windowId, schedule.count, totalRounds, schedule.start
+      phase, edition.id, phaseName, year, windowId, schedule.count, totalRounds, schedule.start
     ));
   };
-  const addTies = (phaseName: string, regionName: RegionName) => {
+  const addTies = (phaseName: WorldCupPhaseName, regionName: RegionName) => {
     const phase = requirePhase(phaseName, regionName);
+    if (phase.format === "bye") return;
+    if (phase.format !== "ties") throw new Error(`${phaseName} has no World Cup qualifying ties.`);
     build.rounds.push(...getWorldCupTieRounds(phase, edition.id, phaseName, year, windowId));
   };
-  const addPaths = (phaseName: string, regionName: RegionName) => {
+  const addPaths = (phaseName: WorldCupPhaseName, regionName: RegionName) => {
     const phase = requirePhase(phaseName, regionName);
+    if (phase.format === "bye") return;
+    if (phase.format !== "paths") throw new Error(`${phaseName} has no World Cup qualifying paths.`);
     const round = getWorldCupPathRound(phase, edition.id, phaseName, year, windowId);
     if (round) build.rounds.push(round);
   };
   /** Phases that are played as ties when the draw produced ties, or as play-off paths otherwise. */
-  const addTiesOrPaths = (phaseName: string, regionName: RegionName, missingMessage: string) => {
+  const addTiesOrPaths = (phaseName: WorldCupPhaseName, regionName: RegionName, missingMessage: string) => {
     const phase = collectPhaseTeams(phaseName, regionName);
     if (!phase) throw new Error(missingMessage);
-    if (phase.ties.length > 0) addTies(phaseName, regionName);
-    else addPaths(phaseName, regionName);
+    if (phase.format === "ties") addTies(phaseName, regionName);
+    else if (phase.format === "paths") addPaths(phaseName, regionName);
   };
   const initialize = (regionName: RegionName, phaseName: string, create: () => void) => {
     if (!edition.regions[regionName].phases[phaseName]) create();

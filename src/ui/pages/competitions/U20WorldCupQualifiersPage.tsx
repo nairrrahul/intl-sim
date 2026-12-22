@@ -8,6 +8,7 @@ import type {
   U20QualifyingConfederation, U20QualifyingEdition, U20QualifyingTie
 } from "../../../engine/international/competitions/u20Qualifying";
 import type { InternationalMatch } from "../../../engine/international/types";
+import { isPlayed } from "../../../engine/international/matchInfo";
 import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { CupBracketTree, EuroTieCard } from "../../components/brackets";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
@@ -30,7 +31,6 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const teamRef = (code: string, id: number): TeamRef => ({ id, name: code, countrycode: code });
-const isPlayed = (match: InternationalMatch) => match.goalInfo !== null;
 const scored = (kicks?: string[]) => (kicks ?? []).filter(kick => kick === "O").length;
 
 function toTieSnap(tie: U20QualifyingTie): EuroTieSnap {

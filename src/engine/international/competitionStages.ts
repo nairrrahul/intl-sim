@@ -1,33 +1,34 @@
-import { WORLD_CUP_PLAYOFF_ONLY_PHASES, WORLD_CUP_QUALIFYING_PHASES } from "./competitions/worldcup/phases";
-import type { CompetitionName, CompetitionOptions } from "./types";
+import { WORLD_CUP_OPEN_QUALIFYING_STAGES, WORLD_CUP_PHASE_NAMES } from "./competitions/worldcup/phases";
+import type { CompetitionOptions } from "./types";
 
-/**
- * Application-side validation of match competition metadata.
- *
- * TypeScript only enforces the general shape of CompetitionOptions (one phase per match, no `leg` on finals, ...).
- * Which stage identifiers exist for which competition is checked here. The identifiers are exactly the ones the
- * competition engine already uses; the World Cup ones come straight from the existing World Cup phase configuration.
- */
 export type CompetitionPhase = "qualifying" | "playoff" | "finals";
 
-const GROUP_AND_KNOCKOUT: readonly string[] = ["group", "knockout"];
+const FINALS_STAGES = ["group", "knockout"] as const;
+const PRELIMINARY_AND_MAIN = ["preliminary", "main"] as const;
 
-const STAGES: Record<CompetitionName, Partial<Record<CompetitionPhase, ReadonlySet<string>>>> = {
-  goldCup: { playoff: new Set(["playoff"]), finals: new Set(GROUP_AND_KNOCKOUT) },
-  copaAmerica: { finals: new Set(GROUP_AND_KNOCKOUT) },
-  confedCup: { finals: new Set(GROUP_AND_KNOCKOUT) },
-  u20WorldCup: { finals: new Set(GROUP_AND_KNOCKOUT) },
-  u20Qualifier: { qualifying: new Set(["group", "tie"]), playoff: new Set(["playoff"]) },
-  afcon: { qualifying: new Set(["preliminary", "main"]), finals: new Set(GROUP_AND_KNOCKOUT) },
-  afcCup: { qualifying: new Set(["preliminary", "main"]), finals: new Set(GROUP_AND_KNOCKOUT) },
-  ofcCup: { qualifying: new Set(["qualifying"]), finals: new Set(GROUP_AND_KNOCKOUT) },
-  euro: { qualifying: new Set(["qualifying"]), playoff: new Set(["playoff"]), finals: new Set(GROUP_AND_KNOCKOUT) },
-  worldCup: {
-    qualifying: WORLD_CUP_QUALIFYING_PHASES,
-    playoff: WORLD_CUP_QUALIFYING_PHASES,
-    finals: new Set(GROUP_AND_KNOCKOUT)
-  }
+const COMPETITION_STAGES = {
+  goldCup: { playoff: ["playoff"], finals: FINALS_STAGES },
+  copaAmerica: { finals: FINALS_STAGES },
+  confedCup: { finals: FINALS_STAGES },
+  u20WorldCup: { finals: FINALS_STAGES },
+  u20Qualifier: { qualifying: ["group", "tie"], playoff: ["playoff"] },
+  afcon: { qualifying: PRELIMINARY_AND_MAIN, finals: FINALS_STAGES },
+  afcCup: { qualifying: PRELIMINARY_AND_MAIN, finals: FINALS_STAGES },
+  ofcCup: { qualifying: ["qualifying"], finals: FINALS_STAGES },
+  euro: { qualifying: ["qualifying"], playoff: ["playoff"], finals: FINALS_STAGES },
+  worldCup: { qualifying: WORLD_CUP_OPEN_QUALIFYING_STAGES, playoff: WORLD_CUP_PHASE_NAMES, finals: FINALS_STAGES }
+} as const satisfies Record<string, Partial<Record<CompetitionPhase, readonly string[]>>>;
+
+export type CompetitionName = keyof typeof COMPETITION_STAGES;
+
+type StageTable = {
+  [Name in CompetitionName]: {
+    [Phase in CompetitionPhase]: typeof COMPETITION_STAGES[Name] extends Record<Phase, readonly (infer Stage extends string)[]>
+      ? Stage : never
+  };
 };
+
+export type CompetitionStage<Phase extends CompetitionPhase, Name extends CompetitionName = CompetitionName> = StageTable[Name][Phase];
 
 /** The single phase a competition record is in, or null if it is in none or several (invalid). */
 export function getCompetitionPhase(info: CompetitionOptions): CompetitionPhase | null {
@@ -42,8 +43,8 @@ export function getCompetitionPhase(info: CompetitionOptions): CompetitionPhase 
 export function validateCompetitionInformation(info: CompetitionOptions): string[] {
   const problems: string[] = [];
   const phase = getCompetitionPhase(info);
-  const stages = STAGES[info.competitionName];
-  if (!stages) return [`unknown competition "${info.competitionName}"`];
+  if (!Object.hasOwn(COMPETITION_STAGES, info.competitionName)) return [`unknown competition "${info.competitionName}"`];
+  const stages: Partial<Record<CompetitionPhase, readonly string[]>> = COMPETITION_STAGES[info.competitionName];
   if (!Number.isInteger(info.tournamentYear)) problems.push(`tournament year "${info.tournamentYear}" is not a year`);
   if (phase === null) {
     problems.push("a match must belong to exactly one of qualifying, playoff or finals");
@@ -53,12 +54,8 @@ export function validateCompetitionInformation(info: CompetitionOptions): string
   const details = info.qualifyingInfo ?? info.playoffOptions ?? info.finalsInfo!;
   const allowed = stages[phase];
   if (!allowed) problems.push(`${info.competitionName} has no ${phase} matches`);
-  else if (!allowed.has(details.stage)) problems.push(`"${details.stage}" is not a ${info.competitionName} ${phase} stage`);
+  else if (!allowed.includes(details.stage)) problems.push(`"${details.stage}" is not a ${info.competitionName} ${phase} stage`);
 
-  if (info.competitionName === "worldCup" && phase !== "finals") {
-    const playoffOnly = WORLD_CUP_PLAYOFF_ONLY_PHASES.has(details.stage);
-    if (playoffOnly && phase !== "playoff") problems.push(`"${details.stage}" matches are playoff matches`);
-  }
   if (phase === "finals" && "leg" in details) problems.push("finals matches are single-legged and cannot carry a leg");
   if (phase !== "finals") {
     const tied = details as { tieId?: string; leg?: number };

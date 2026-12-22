@@ -133,13 +133,13 @@ export function createGoldCupPlayoffEdition(
     edition: playoff,
     rounds: [
       {
-        kind: "goldCupPlayoff",
+        kind: "goldCupPlayoff", playoffId: playoff.id, leg: 1,
         label: "Gold Cup Playoff · First leg",
         leftOut: null,
         matches: ties.map(tie => tie.firstLeg)
       },
       {
-        kind: "goldCupPlayoff",
+        kind: "goldCupPlayoff", playoffId: playoff.id, leg: 2,
         label: "Gold Cup Playoff · Second leg",
         leftOut: null,
         matches: ties.map(tie => tie.secondLeg)
@@ -224,7 +224,7 @@ export function createGoldCupEdition(
   };
   state.editions.push(goldCup);
   const rounds = [0, 1, 2].map(roundIndex => ({
-    kind: "goldCup" as const,
+    kind: "goldCup" as const, editionId: goldCup.id, stage: "group" as const,
     label: `Gold Cup · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: goldCup.groups.flatMap(group => group.matches[roundIndex])

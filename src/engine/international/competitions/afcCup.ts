@@ -345,7 +345,7 @@ export function completeAfcCupMainQualifiers(
 
 export function getAfcCupTournamentRounds(edition: InternationalCompetitionEdition): InternationalRound[] {
   return [0, 1, 2].map(roundIndex => ({
-    kind: "afcCup",
+    kind: "afcCup", editionId: edition.id, stage: "group" as const,
     label: `Asian Cup · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: edition.groups.flatMap(group => group.matches[roundIndex])
@@ -384,7 +384,7 @@ export function startAfcCupRoundOf16(edition: InternationalCompetitionEdition): 
     makeKnockoutMatch(edition, `R16-${index + 1}`, pair.home, pair.away)
   );
   edition.knockout = [{ label: "Round of 16", matches }];
-  return { kind: "afcCup", label: "Asian Cup · Round of 16", leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: "afcCup", editionId: edition.id, stage: "knockout", label: "Asian Cup · Round of 16", leftOut: null, matches: matches.map(match => match.fixture) };
 }
 
 export function advanceAfcCupKnockoutRound(
@@ -416,7 +416,7 @@ export function advanceAfcCupKnockoutRound(
     )
   );
   edition.knockout?.push({ label: nextLabel, matches });
-  return { kind: "afcCup", label: `Asian Cup · ${nextLabel}`, leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: "afcCup", editionId: edition.id, stage: "knockout", label: `Asian Cup · ${nextLabel}`, leftOut: null, matches: matches.map(match => match.fixture) };
 }
 
 export function getAfcCupTournament(state: AfcCupState, year: number): InternationalCompetitionEdition | null {

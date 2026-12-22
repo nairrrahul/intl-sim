@@ -255,7 +255,7 @@ export function getOfcCupTournament(state: OfcCupState, year: number): Internati
 
 export function getOfcCupTournamentRounds(edition: InternationalCompetitionEdition): InternationalRound[] {
   return [0, 1, 2].map(roundIndex => ({
-    kind: "ofcCup",
+    kind: "ofcCup", editionId: edition.id, stage: "group" as const,
     label: `OFC Cup · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: edition.groups.flatMap(group => group.matches[roundIndex])
@@ -285,7 +285,7 @@ export function startOfcCupSemiFinals(edition: InternationalCompetitionEdition):
     makeKnockoutMatch(edition, `SF-${index + 1}`, home, away)
   );
   edition.knockout = [{ label: "Semi-Finals", matches }];
-  return { kind: "ofcCup", label: "OFC Cup · Semi-Finals", leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: "ofcCup", editionId: edition.id, stage: "knockout", label: "OFC Cup · Semi-Finals", leftOut: null, matches: matches.map(match => match.fixture) };
 }
 
 export function advanceOfcCupKnockoutRound(
@@ -313,5 +313,5 @@ export function advanceOfcCupKnockoutRound(
     makeKnockoutMatch(edition, THIRD_PLACE_MATCH_ID, firstLoser, secondLoser)
   ];
   edition.knockout?.push({ label: "Final", matches });
-  return { kind: "ofcCup", label: "OFC Cup · Final", leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: "ofcCup", editionId: edition.id, stage: "knockout", label: "OFC Cup · Final", leftOut: null, matches: matches.map(match => match.fixture) };
 }

@@ -1,7 +1,7 @@
 import { getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
-import { emptyWorldCupPhase, createGroupFixtures, getStandings } from "./utils";
+import { createWorldCupPhase, createGroupFixtures, getStandings } from "./utils";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
 
 export function createSouthAmericaQualifying(edition: WorldCupEdition): void {
@@ -15,7 +15,7 @@ export function createSouthAmericaQualifying(edition: WorldCupEdition): void {
   edition.regions.CONMEBOL = {
     confederation: "CONMEBOL",
     teams,
-    phases: { SAWCQ: emptyWorldCupPhase([group], edition.seedRanks) },
+    phases: { SAWCQ: createWorldCupPhase({ groups: [group] }, edition.seedRanks) },
     qualified: [],
     intercontinental: [],
     playoffQualifiers: [],

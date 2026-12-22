@@ -6,7 +6,7 @@ import { getActiveWindow } from "../../src/engine/international/calendar/windows
 import { createU20QualifyingState } from "../../src/engine/international/competitions/u20Qualifying";
 import { COMPETITIONS } from "../../src/engine/international/editionInsights";
 import { createLegacyPrimaryDecision } from "../../src/engine/international/nationalityCommitment";
-import type { InternationalMatch } from "../../src/engine/international/types";
+import type { InternationalMatch, ScheduledRound } from "../../src/engine/international/types";
 import { createUpsetHistory } from "../../src/engine/international/upsets";
 import { createYearlyAwards } from "../../src/engine/players/awards";
 import { goldenBootName } from "../../src/engine/players/trophies";
@@ -15,6 +15,7 @@ import { compareGraphs, serializeGraph } from "../../src/engine/save/graphSerial
 import { createVerifiedSave, gameFromSave, gameToSave, parseSaveFile, parseSaveText, verifySave } from "../../src/engine/save/saveFile";
 import { useGameStore } from "../../src/store/gameStore";
 import { loadGameFile, writeGameFile } from "../save-io";
+import { seededRandom } from "../season-runner";
 
 export function pendingKnockout(game: Game) {
   const { international } = game.world;
@@ -44,6 +45,59 @@ export async function checkSaveCheckpoint(game: Game, directory: string, checkpo
       assert.ok(shared, "The reloaded bracket and scheduled round must share the pending fixture");
       assert.deepEqual([shared.competition, shared.year, shared.round, shared.id],
         [originalKnockout.competition, originalKnockout.year, originalKnockout.round, originalKnockout.id]);
+    }
+  }
+}
+
+export function checkRoundMetadataMigration(game: Game, checkPlayoff = false) {
+  const file = gameToSave(game);
+  const { world } = gameFromSave(file);
+  for (const window of world.international.windows) {
+    for (const round of window.rounds) {
+      switch (round.kind) {
+        case "friendly":
+          Object.assign(round, { kind: undefined });
+          break;
+        case "nationsLeague":
+        case "afconQualifier":
+        case "afcCupQualifier":
+        case "ofcCupQualifier":
+        case "euroQualifier":
+        case "worldCup":
+        case "worldCupQualifier":
+          break;
+        case "goldCupPlayoff":
+          Object.assign(round, { playoffId: undefined, leg: undefined });
+          break;
+        default:
+          Object.assign(round, { editionId: undefined, stage: undefined, confederation: undefined });
+          break;
+      }
+    }
+  }
+  for (const edition of world.international.worldCup.editions) {
+    for (const region of [...Object.values(edition.regions), edition.intercontinental]) {
+      for (const phase of Object.values(region.phases)) Object.assign(phase, { format: undefined });
+    }
+  }
+  const migrated = gameFromSave({ ...file, version: 13, ...serializeGraph({ world }) });
+  assert.equal(compareGraphs(game.world, migrated.world), null, "Version 13 must restore progression metadata and shared fixtures");
+
+  if (checkPlayoff) {
+    const open = getActiveWindow(migrated.world.international.windows);
+    const next = open?.rounds.find(round => round.kind === "goldCupPlayoff" && round.leg === 2 &&
+      round.matchday === open.matchdaysPlayed + 1);
+    assert.ok(next?.kind === "goldCupPlayoff");
+    next.label = "A display label with no leg number";
+    const originalRandom = Math.random;
+    try {
+      Math.random = seededRandom(42);
+      const result = simulateNextMatchday(migrated);
+      assert.ok(result.ok, result.error);
+      assert.ok(migrated.world.international.goldCup.playoffEditions.find(edition =>
+        edition.id === next.playoffId)?.completed, "The second leg must settle the playoff independently of its label");
+    } finally {
+      Math.random = originalRandom;
     }
   }
 }
@@ -121,6 +175,19 @@ export function checkLegacySaves(game: Game) {
   assert.deepEqual(version12.world.nationKitOverrides, {});
   assert.equal(verifySave(version12, gameToSave(version12)), null);
 
+  const currentWindow = getActiveWindow(preKits.international.windows);
+  assert.ok(currentWindow);
+  const legacyRounds: Pick<ScheduledRound, "kind" | "matches" | "leftOut" | "lane" | "matchday">[] = currentWindow.rounds;
+  legacyRounds.push({
+    kind: "u20Qualifier", matches: [], leftOut: null, lane: "u20Qualifier:", matchday: 1
+  });
+  const emptyRoundGame = loadFixture(13, preKits);
+  const migratedEmpty = getActiveWindow(emptyRoundGame.world.international.windows)?.rounds.at(-1);
+  assert.ok(migratedEmpty?.kind === "u20Qualifier");
+  assert.equal(migratedEmpty.stage, "empty");
+  assert.ok(simulateNextMatchday(emptyRoundGame).ok, "Legacy rounds without a fixture or a region can be skipped safely");
+  legacyRounds.pop();
+
   preKits.players = [];
   Object.assign(preKits, { yearlyAwards: undefined });
   Object.assign(preKits.international, { upsets: undefined, u20Qualifying: undefined });
@@ -159,6 +226,13 @@ export async function checkSaveValidation(game: Game) {
   open.matchdaysPlayed = 999;
   assert.throws(() => gameFromSave({ ...file, ...serializeGraph({ world }) }), /invalid open-window matchday schedule/);
   open.matchdaysPlayed = 0;
+  const match = open.rounds.flatMap(round => round.matches)[0];
+  const originalMetadata = match.competitionInformation;
+  Object.assign(match, { competitionInformation: {
+    competitionName: "afcon", tournamentYear: world.year, playoffOptions: { stage: "playoff" }
+  } });
+  assert.throws(() => gameFromSave({ ...file, ...serializeGraph({ world }) }), /invalid competition stages/);
+  match.competitionInformation = originalMetadata;
   const editions = world.international.worldCup.editions;
   Object.assign(world.international.worldCup, { editions: null });
   assert.throws(() => gameFromSave({ ...file, ...serializeGraph({ world }) }), /invalid worldCup editions/);

@@ -1,7 +1,7 @@
 import { getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
-import { emptyWorldCupPhase, createBalancedGroups, getStandings, makeTies, rankGroupPlaces } from "./utils";
+import { createWorldCupPhase, createBalancedGroups, getStandings, makeTies, rankGroupPlaces } from "./utils";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
 
 const rankedTeams = (teams: string[], ranks: Record<string, number>) =>
@@ -15,8 +15,9 @@ export function createAsiaQualifying(edition: WorldCupEdition, year: number, win
     .filter(code => !edition.hosts.includes(code));
   const preliminaryCount = (teams.length - 40) * 2;
   const preliminaryTeams = rankedTeams(teams, edition.seedRanks).slice(-preliminaryCount);
-  const phase = emptyWorldCupPhase([], edition.seedRanks);
-  phase.ties = makeTies(preliminaryTeams, `AFCWCQ1-${edition.year}`, year, windowId);
+  const phase = createWorldCupPhase({
+    ties: makeTies(preliminaryTeams, `AFCWCQ1-${edition.year}`, year, windowId)
+  }, edition.seedRanks);
   phase.playoffTeams = preliminaryTeams;
   edition.regions.AFC = {
     confederation: "AFC", teams, phases: { AFCWCQ1: phase },
@@ -32,7 +33,7 @@ export function completeAsiaPreliminary(edition: WorldCupEdition): void {
   if (winners.length !== phase.ties.length) throw new Error("AFC first qualifying round is incomplete.");
   const remaining = rankedTeams(region.teams.filter(team => !phase.playoffTeams.includes(team)), edition.seedRanks)
     .slice(0, 40 - winners.length);
-  region.phases.AFCWCQ2 = emptyWorldCupPhase(createBalancedGroups([...remaining, ...winners], 10, edition.seedRanks), edition.seedRanks);
+  region.phases.AFCWCQ2 = createWorldCupPhase({ groups: createBalancedGroups([...remaining, ...winners], 10, edition.seedRanks) }, edition.seedRanks);
   phase.completed = true;
   phase.qualifiers = winners;
 }
@@ -43,7 +44,7 @@ export function completeAsiaSecondRound(edition: WorldCupEdition): void {
   if (!phase) throw new Error("AFC second qualifying round was not initialized.");
   const teams = phase.groups.flatMap(group => getStandings(group, edition.seedRanks).slice(0, 2).map(row => row.code));
   if (teams.length !== 20) throw new Error(`AFC second round produced ${teams.length} third-round qualifiers.`);
-  region.phases.AFCWCQ3 = emptyWorldCupPhase(createBalancedGroups(teams, 4, edition.seedRanks), edition.seedRanks);
+  region.phases.AFCWCQ3 = createWorldCupPhase({ groups: createBalancedGroups(teams, 4, edition.seedRanks) }, edition.seedRanks);
   phase.qualifiers = teams;
   phase.completed = true;
 }

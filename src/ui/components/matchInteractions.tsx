@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import { getNationName } from "../../engine/nations/nations";
+import { isPlayed } from "../../engine/international/matchInfo";
 import type { InternationalMatch } from "../../engine/international/types";
 import { Modal } from "./common";
 import { MatchModal } from "./MatchModal";
@@ -17,13 +18,16 @@ interface MatchActions {
 /** Red outline marking a rigged match (an outline, not a fill, so it never reads as a highlight). */
 const RIGGED_CLASS = "outline outline-2 -outline-offset-2 outline-red-500 rounded-sm";
 
-const isPlayed = (match: InternationalMatch): boolean => match.goalInfo !== null;
-
 /** One fixture, or every leg of a two-legged tie. */
 type MatchTarget = InternationalMatch | InternationalMatch[] | undefined;
 
 const toList = (target: MatchTarget): InternationalMatch[] =>
   Array.isArray(target) ? target : target ? [target] : [];
+
+export function getMatchInteractionTargets(target: MatchTarget, rigging: boolean) {
+  const matches = toList(target);
+  return { played: matches.filter(isPlayed), rigTarget: rigging ? matches.find(match => !isPlayed(match)) : undefined };
+}
 
 /** Hover feedback for a fixture that can be opened: clearly visible, and distinct from the red rigged outline. */
 const CLICKABLE_CLASS = "cursor-pointer transition-colors hover:!bg-accent-purple/25";
@@ -121,11 +125,8 @@ export function MatchInteractionsProvider(props: { godMode: boolean; actions?: M
       return classes.filter(Boolean).join(" ");
     },
     matchProps: target => {
-      const matches = toList(target);
-      const played = matches.filter(isPlayed);
-
       // Only a tie can have both a played and an unplayed leg; this adds right-click rigging for the unplayed one.
-      const unplayedLeg = props.godMode ? matches.find(match => !isPlayed(match)) : undefined;
+      const { played, rigTarget: unplayedLeg } = getMatchInteractionTargets(target, props.godMode);
       const rigMenu = unplayedLeg
         ? (event: MouseEvent) => {
             event.preventDefault();

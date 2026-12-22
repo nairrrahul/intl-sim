@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { playSquadMatch } from "../../src/engine/arena/matches";
 import { SEASON_START_YEAR } from "../../src/engine/config";
-import { createMatch, playoffCompetition } from "../../src/engine/international/matchInfo";
+import { clearMatchRig, createMatch, getMatchWinner, playoffCompetition, setMatchRig } from "../../src/engine/international/matchInfo";
 import { playMatch } from "../../src/engine/international/matchResolution";
 import { createInternationalState } from "../../src/engine/international/state";
+import { getMatchInteractionTargets } from "../../src/ui/components/matchInteractions";
+import { seededRandom } from "../season-runner";
 
 export function checkTie() {
   const state = createInternationalState();
@@ -33,4 +36,62 @@ export function checkTie() {
   assert.equal(result.awayGoals, 0);
   assert.ok(result.homeChange > 0, "The second-leg winner still receives ranking points");
   assert.ok(result.awayChange < 0);
+
+  const levelFirst = leg(1, team1, team2, 1);
+  const levelSecond = leg(2, team2, team1, 1);
+  const levelTie = { ...tie, firstLeg: levelFirst, secondLeg: levelSecond, winner: null, penalties: null };
+  state.goldCup.playoffEditions[0].ties = [levelTie];
+  playMatch(state, levelFirst);
+  const legs = [levelFirst, levelSecond];
+  const targets = getMatchInteractionTargets(legs, true);
+  assert.deepEqual(targets.played, [levelFirst]);
+  assert.strictEqual(targets.rigTarget, levelSecond);
+  assert.equal(getMatchInteractionTargets(legs, false).rigTarget, undefined);
+  assert.match(setMatchRig(levelFirst, 2, 0) ?? "", /already been played/);
+  assert.match(clearMatchRig(levelFirst) ?? "", /already been played/);
+  assert.equal(clearMatchRig(levelSecond), null);
+  assert.equal(setMatchRig(levelSecond, 1, 0), null);
+
+  const originalRandom = Math.random;
+  try {
+    Math.random = seededRandom(42);
+    playMatch(state, levelSecond);
+    const penalties = state.goldCup.playoffEditions[0].ties[0].penalties;
+    assert.ok(penalties, "A level aggregate must go to penalties");
+    assert.deepEqual(levelSecond.homePenalties, penalties.away);
+    assert.deepEqual(levelSecond.awayPenalties, penalties.home);
+    assert.ok((levelSecond.goalInfo?.homeChange ?? 0) > 0, "A decisive second leg still ranks as a win");
+    assert.equal(getMatchInteractionTargets(legs, true).rigTarget, undefined);
+
+    const home = { code: team1, overall: 80, name: "United States", confederation: "CONCACAF" };
+    const away = { code: team2, overall: 80, name: "Mexico", confederation: "CONCACAF" };
+    const arenaSecond = leg(2, team2, team1, 1);
+    Math.random = seededRandom(42);
+    const arenaWinner = playSquadMatch(arenaSecond, away, home, false, levelFirst.goalInfo);
+    assert.equal(arenaWinner, levelTie.winner);
+    assert.deepEqual(arenaSecond.homePenalties, levelSecond.homePenalties);
+    assert.deepEqual(arenaSecond.awayPenalties, levelSecond.awayPenalties);
+
+    const knockout = createMatch(team1, team2, "euroQualifier", {
+      competitionInformation: playoffCompetition("euro", SEASON_START_YEAR, { stage: "playoff" })
+    });
+    const arenaKnockout = createMatch(team1, team2, "euroQualifier");
+    for (const match of [knockout, arenaKnockout]) assert.equal(setMatchRig(match, 2, 2), null);
+    Math.random = seededRandom(99);
+    playMatch(state, knockout);
+    Math.random = seededRandom(99);
+    assert.equal(playSquadMatch(arenaKnockout, home, away, true), getMatchWinner(knockout));
+    assert.deepEqual(arenaKnockout.homePenalties, knockout.homePenalties);
+    assert.deepEqual(arenaKnockout.awayPenalties, knockout.awayPenalties);
+    assert.ok(knockout.homePenalties?.length);
+    assert.deepEqual([knockout.goalInfo?.homeGoals, knockout.goalInfo?.awayGoals], [2, 2]);
+
+    const standalone = createMatch(team1, team2, "friendly");
+    assert.equal(setMatchRig(standalone, 1, 1), null);
+    assert.equal(playSquadMatch(standalone, home, away), undefined);
+    assert.deepEqual([standalone.goalInfo?.homeGoals, standalone.goalInfo?.awayGoals], [1, 1]);
+    assert.equal(standalone.homePenalties, undefined);
+  } finally {
+    Math.random = originalRandom;
+  }
 }

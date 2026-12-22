@@ -16,8 +16,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v11: senior national teams have ten substitutes.
  * v12: saves store whether superstar regens are enabled.
  * v13: saves store custom national team kits.
+ * v14: scheduled rounds carry progression metadata and World Cup phases record their format.
  */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {

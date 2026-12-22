@@ -1,4 +1,3 @@
-import { getPlayoff, getQualifying } from "./matchInfo";
 import type { InternationalRound, ScheduledRound, WindowRecord } from "./types";
 
 /**
@@ -9,13 +8,13 @@ import type { InternationalRound, ScheduledRound, WindowRecord } from "./types";
  */
 export function getLaneKey(round: InternationalRound): string {
   switch (round.kind) {
-    case "worldCupQualifier": return `worldCupQualifier:${round.worldCupPhase ?? round.worldCupStage}`;
+    case "worldCupQualifier": return `worldCupQualifier:${round.worldCupPhase}`;
     case "afconQualifier": return `afconQualifier:${round.afconQualifierId}`;
     case "afcCupQualifier": return `afcCupQualifier:${round.afcCupQualifierId}`;
     case "ofcCupQualifier": return `ofcCupQualifier:${round.ofcCupQualifierId}`;
     case "euroQualifier": return `euroQualifier:${round.euroQualifierId}:${round.euroStage}`;
-    case "u20Qualifier": return `u20Qualifier:${(round.matches[0] && (getQualifying(round.matches[0], "u20Qualifier") ?? getPlayoff(round.matches[0], "u20Qualifier"))?.confederation) ?? ""}`;
-    default: return round.kind ?? "friendly";
+    case "u20Qualifier": return `u20Qualifier:${round.confederation}`;
+    default: return round.kind;
   }
 }
 

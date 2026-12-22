@@ -121,7 +121,7 @@ function createKnockoutMatch(
 
 export function getEuroTournamentRounds(edition: InternationalCompetitionEdition): InternationalRound[] {
   return [0, 1, 2].map(roundIndex => ({
-    kind: "euro",
+    kind: "euro", editionId: edition.id, stage: "group" as const,
     label: `EURO · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: edition.groups.flatMap(group => group.matches[roundIndex])
@@ -145,7 +145,7 @@ export function startEuroRoundOf16(edition: InternationalCompetitionEdition): In
     createKnockoutMatch(edition, `R16-${index + 1}`, pair.home, pair.away)
   );
   edition.knockout = [{ label: "Round of 16", matches }];
-  return { kind: "euro", label: "EURO · Round of 16", leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: "euro", editionId: edition.id, stage: "knockout", label: "EURO · Round of 16", leftOut: null, matches: matches.map(match => match.fixture) };
 }
 
 export function advanceEuroKnockoutRound(
@@ -177,5 +177,5 @@ export function advanceEuroKnockoutRound(
     )
   );
   edition.knockout?.push({ label: nextLabel, matches });
-  return { kind: "euro", label: `EURO · ${nextLabel}`, leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: "euro", editionId: edition.id, stage: "knockout", label: `EURO · ${nextLabel}`, leftOut: null, matches: matches.map(match => match.fixture) };
 }

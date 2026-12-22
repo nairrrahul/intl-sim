@@ -105,7 +105,7 @@ export function createCopaAmericaEdition(
   state.editions.push(edition);
   recordInternationalCompetitionHosts(fixedCompetitionHosts, "COPA", year + 1, hosts);
   const rounds = [0, 1, 2].map(roundIndex => ({
-    kind: "copaAmerica" as const,
+    kind: "copaAmerica" as const, editionId: edition.id, stage: "group" as const,
     label: `Copa América · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: edition.groups.flatMap(group => group.matches[roundIndex])

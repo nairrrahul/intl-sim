@@ -1,3 +1,6 @@
+import type { CompetitionName, CompetitionStage } from "./competitionStages";
+import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
+import type { Scoreline } from "../match/types";
 import type { AfconState } from "./competitions/afcon";
 import type { AfcCupState } from "./competitions/afcCup";
 import type { ConfedCupState } from "./competitions/confedCup";
@@ -142,53 +145,23 @@ export interface MatchChangeOptions {
   awayOverallBefore: number;
 }
 
-export type CompetitionName =
-  | "goldCup"
-  | "copaAmerica"
-  | "confedCup"
-  | "u20WorldCup"
-  | "u20Qualifier"
-  | "afcon"
-  | "afcCup"
-  | "ofcCup"
-  | "euro"
-  | "worldCup";
+export type { CompetitionName } from "./competitionStages";
 
-/**
- * Which competition, which tournament and which phase a match belongs to. A match belongs to exactly one phase:
- * qualifying, playoff or finals. Which stage identifiers are valid for each competition is checked by the
- * application (see competitionStages.ts), not by this type.
- */
 export type CompetitionOptions =
-  | {
-      competitionName: CompetitionName;
-      tournamentYear: number;
-      qualifyingInfo: QualifyingOptions;
-      playoffOptions?: never;
-      finalsInfo?: never;
-    }
-  | {
-      competitionName: CompetitionName;
-      tournamentYear: number;
-      qualifyingInfo?: never;
-      playoffOptions: PlayoffOptions;
-      finalsInfo?: never;
-    }
-  | {
-      competitionName: CompetitionName;
-      tournamentYear: number;
-      qualifyingInfo?: never;
-      playoffOptions?: never;
-      finalsInfo: FinalCompOptions;
-    };
+  & { competitionName: CompetitionName; tournamentYear: number }
+  & (
+    | { qualifyingInfo: QualifyingOptions; playoffOptions?: never; finalsInfo?: never }
+    | { qualifyingInfo?: never; playoffOptions: PlayoffOptions; finalsInfo?: never }
+    | { qualifyingInfo?: never; playoffOptions?: never; finalsInfo: FinalCompOptions }
+  );
 
 /** Ordinary qualifying matches (groups, preliminary ties, ...). */
-export interface QualifyingOptions {
+export interface QualifyingOptions<Stage extends string = CompetitionStage<"qualifying">> {
   /** Qualifying competition/edition identifier, when applicable. */
   qualifierId?: string;
 
   /** Existing qualifying stage identifier. */
-  stage: string;
+  stage: Stage;
 
   /** Confederation associated with the qualifying competition. */
   confederation?: string;
@@ -212,7 +185,7 @@ export interface QualifyingOptions {
 }
 
 /** Playoff matches (paths, bracket knockouts and two-legged playoff ties). */
-export interface PlayoffOptions {
+export interface PlayoffOptions<Stage extends string = CompetitionStage<"playoff">> {
   /** Existing playoff identifier. */
   playoffId?: string;
 
@@ -220,7 +193,7 @@ export interface PlayoffOptions {
   confederation?: string;
 
   /** Existing playoff stage identifier. */
-  stage: string;
+  stage: Stage;
 
   /** Playoff path information. */
   path?: string;
@@ -245,12 +218,12 @@ export interface PlayoffOptions {
 }
 
 /** Finals-tournament matches (group stage and knockout). Finals matches are single-legged: there is no `leg`. */
-export interface FinalCompOptions {
+export interface FinalCompOptions<Stage extends string = CompetitionStage<"finals">> {
   /** Finals edition identifier. */
   editionId?: string;
 
   /** Existing finals stage identifier. */
-  stage: string;
+  stage: Stage;
 
   /** Additional phase identifier, where applicable. */
   phase?: string;
@@ -279,10 +252,7 @@ export interface InternationalMatch {
   awayPenalties?: string[];
 
   /** God Mode: the result this match is forced to when played (a drawn knockout goes to random penalties). */
-  rigged?: {
-    homeGoals: number;
-    awayGoals: number;
-  };
+  rigged?: Scoreline;
 
   /** Nations League metadata; null for non-Nations League matches. */
   nationsLeagueInfo: NationsLeagueOptions | null;
@@ -297,41 +267,43 @@ export interface InternationalMatch {
   matchChangeInfo: MatchChangeOptions | null;
 }
 
-export interface InternationalRound {
+interface RoundFixtures {
   matches: InternationalMatch[];
-  kind?: "friendly" | "nationsLeague" | "goldCupPlayoff" | "goldCup" | "copaAmerica" | "confedCup" | "u20WorldCup" | "u20Qualifier" | "afconQualifier" | "afcon" | "afcCupQualifier" | "afcCup" | "ofcCupQualifier" | "ofcCup" | "euroQualifier" | "euro" | "worldCupQualifier" | "worldCup";
   label?: string;
-  afconQualifierId?: string;
-  afconStage?: "preliminary" | "main" | "tournamentGroup" | "tournamentKnockout";
-  afconRound?: number;
-  afcCupQualifierId?: string;
-  afcCupStage?: "preliminary" | "main" | "group" | "knockout";
-  afcCupRound?: number;
-  ofcCupQualifierId?: string;
-  ofcCupStage?: "qualifying" | "group" | "knockout";
-  ofcCupRound?: number;
-  euroQualifierId?: string;
-  euroStage?: "qualifying" | "playoff" | "group" | "knockout";
-  euroRound?: number;
-  euroTournamentYear?: number;
-  worldCupEditionId?: string;
-  worldCupStage?: string;
-  worldCupPhase?: string;
-  worldCupRound?: number;
-  /** The one nation without a match in this set of fixtures (there is an odd number of nations). */
+  /** The nation without a fixture when an odd field is paired. */
   leftOut: string | null;
 }
 
-/**
- * A round placed in a window. Rounds are left-aligned by competition: matchday N of a window
- * plays the Nth round of every lane (competition strand) that still has one.
- */
-export interface ScheduledRound extends InternationalRound {
-  /** Competition strand the round belongs to (see getLaneKey). */
+export type CupRoundKind = Exclude<CompetitionName, "worldCup" | "u20Qualifier">;
+type RoundMetadata = Record<CupRoundKind, { editionId: string; stage: CompetitionStage<"finals"> }> & {
+  friendly: unknown;
+  nationsLeague: unknown;
+  goldCupPlayoff: { playoffId: string; leg: 1 | 2 };
+  u20Qualifier:
+    | { editionId: string; confederation: string; stage: "group" | "tie" | "playoff" }
+    | { stage: "empty"; confederation: ""; editionId?: never };
+  afconQualifier: { afconQualifierId: string; afconStage: "preliminary" | "main"; afconRound?: number };
+  afcCupQualifier: { afcCupQualifierId: string; afcCupStage: "preliminary" | "main"; afcCupRound?: number };
+  ofcCupQualifier: { ofcCupQualifierId: string; ofcCupStage: "qualifying"; ofcCupRound: number };
+  euroQualifier: { euroQualifierId: string; euroStage: "qualifying" | "playoff"; euroRound: number; euroTournamentYear: number };
+  worldCupQualifier: {
+    worldCupEditionId: string; worldCupStage: WorldCupPhaseName; worldCupPhase: WorldCupPhaseName; worldCupRound: number;
+  };
+  worldCup: { worldCupEditionId: string } &
+    ({ worldCupStage: "group"; worldCupRound: number } | { worldCupStage: "knockout" });
+};
+
+export type RoundKind = keyof RoundMetadata;
+
+export type InternationalRound<K extends RoundKind = RoundKind> = {
+  [Kind in K]: RoundFixtures & { kind: Kind } & RoundMetadata[Kind];
+}[K];
+
+/** Matchday N plays the Nth round of every competition lane that has one. */
+export type ScheduledRound<K extends RoundKind = RoundKind> = InternationalRound<K> & {
   lane: string;
-  /** 1-based matchday within the window. */
   matchday: number;
-}
+};
 
 export interface WindowRecord {
   year: number;

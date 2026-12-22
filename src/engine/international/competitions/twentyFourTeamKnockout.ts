@@ -32,12 +32,13 @@ function makeKnockoutMatch(
 }
 
 function toRound(
+  edition: InternationalCompetitionEdition,
   competition: TwentyFourTeamCup,
   labelPrefix: string,
   label: string,
   matches: InternationalCompetitionKnockoutMatch[]
 ): InternationalRound {
-  return { kind: competition, label: `${labelPrefix} · ${label}`, leftOut: null, matches: matches.map(match => match.fixture) };
+  return { kind: competition, editionId: edition.id, stage: "knockout", label: `${labelPrefix} · ${label}`, leftOut: null, matches: matches.map(match => match.fixture) };
 }
 
 /** Draws the round of 16 once every group match is played (group winners, runners-up and the four best third places). */
@@ -62,7 +63,7 @@ export function startTwentyFourTeamRoundOf16(
     makeKnockoutMatch(edition, competition, `R16-${index + 1}`, pair.home, pair.away)
   );
   edition.knockout = [{ label: "Round of 16", matches }];
-  return toRound(competition, labelPrefix, "Round of 16", matches);
+  return toRound(edition, competition, labelPrefix, "Round of 16", matches);
 }
 
 const NEXT_ROUND: Record<number, { label: InternationalCompetitionKnockoutRound["label"]; idPrefix: string }> = {
@@ -108,5 +109,5 @@ export function advanceTwentyFourTeamKnockout(
     matches.push(makeKnockoutMatch(edition, competition, THIRD_PLACE_MATCH_ID, first, second));
   }
   edition.knockout?.push({ label: next.label, matches });
-  return toRound(competition, labelPrefix, next.label, matches);
+  return toRound(edition, competition, labelPrefix, next.label, matches);
 }

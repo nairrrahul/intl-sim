@@ -1,6 +1,9 @@
 import { WINDOW_DEFS } from "../international/calendar/windows";
+import { validateCompetitionInformation } from "../international/competitionStages";
+import { isWorldCupPhaseName } from "../international/competitions/worldcup/phases";
+import type { WorldCupPhase } from "../international/competitions/worldcup/types";
 import { COMPETITIONS } from "../international/editionInsights";
-import type { InternationalMatch, WindowRecord } from "../international/types";
+import type { InternationalMatch, ScheduledRound, WindowRecord } from "../international/types";
 import type { World } from "../world/world";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -13,6 +16,58 @@ function requireSaveData(condition: unknown, field: string): asserts condition {
 
 function isRecordList(value: unknown): value is Record<string, unknown>[] {
   return Array.isArray(value) && value.every(isRecord);
+}
+
+const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+const isRoundNumber = (value: unknown): boolean => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+const isFinalsStage = (value: unknown): boolean => value === "group" || value === "knockout";
+
+function hasRoundMetadata(round: ScheduledRound): boolean {
+  switch (round.kind) {
+    case "friendly":
+    case "nationsLeague":
+      return true;
+    case "goldCupPlayoff":
+      return isId(round.playoffId) && (round.leg === 1 || round.leg === 2);
+    case "afconQualifier":
+      return isId(round.afconQualifierId) && (round.afconStage === "preliminary" || round.afconStage === "main");
+    case "afcCupQualifier":
+      return isId(round.afcCupQualifierId) && (round.afcCupStage === "preliminary" || round.afcCupStage === "main");
+    case "ofcCupQualifier":
+      return isId(round.ofcCupQualifierId) && round.ofcCupStage === "qualifying" && isRoundNumber(round.ofcCupRound);
+    case "euroQualifier":
+      return isId(round.euroQualifierId) && (round.euroStage === "qualifying" || round.euroStage === "playoff") &&
+        isRoundNumber(round.euroRound) && Number.isSafeInteger(round.euroTournamentYear);
+    case "u20Qualifier":
+      return round.stage === "empty" ? round.confederation === "" && round.matches.length === 0 :
+        isId(round.editionId) && isId(round.confederation) &&
+        (round.stage === "group" || round.stage === "tie" || round.stage === "playoff");
+    case "worldCupQualifier":
+      return isId(round.worldCupEditionId) && isWorldCupPhaseName(round.worldCupPhase) && isRoundNumber(round.worldCupRound);
+    case "worldCup":
+      return isId(round.worldCupEditionId) && (round.worldCupStage === "knockout" ||
+        (round.worldCupStage === "group" && isRoundNumber(round.worldCupRound)));
+    case "goldCup":
+    case "copaAmerica":
+    case "confedCup":
+    case "u20WorldCup":
+    case "afcon":
+    case "afcCup":
+    case "ofcCup":
+    case "euro":
+      return isId(round.editionId) && isFinalsStage(round.stage);
+    default:
+      return false;
+  }
+}
+
+function hasWorldCupDraw(phase: WorldCupPhase): boolean {
+  if (!isRecord(phase) || !Array.isArray(phase.groups) || !Array.isArray(phase.ties) || !Array.isArray(phase.paths)) return false;
+  return (phase.format === "groups" && phase.ties.length === 0 && phase.paths.length === 0) ||
+    (phase.format === "ties" && phase.groups.length === 0 && phase.paths.length === 0) ||
+    (phase.format === "paths" && phase.groups.length === 0 && phase.ties.length === 0) ||
+    (phase.format === "bye" && phase.completed === true && phase.groups.length === 0 && phase.ties.length === 0 &&
+      phase.paths.length === 0);
 }
 
 /** Checks the containers migrations read. Fields supplied by a migration may still be absent. */
@@ -63,12 +118,17 @@ function validateOpenWindow(world: World, open: WindowRecord): void {
       round.matchday >= 1 && Array.isArray(round.matches), "open-window rounds");
     lastDay = Math.max(lastDay, round.matchday);
     if (round.matchday <= matchdaysPlayed) continue;
+    requireSaveData(hasRoundMetadata(round), "progression metadata in an upcoming round");
     upcomingDays.add(round.matchday);
     for (const match of round.matches) {
       requireSaveData(isRecord(match) && typeof match.home === "string" && typeof match.away === "string" &&
         Object.hasOwn(world.international.nations, match.home) && Object.hasOwn(world.international.nations, match.away) &&
         typeof match.kind === "string" && match.goalInfo === null && !upcomingFixtures.has(match),
       "upcoming fixtures in the open window");
+      if (match.competitionInformation != null) {
+        requireSaveData(isRecord(match.competitionInformation) &&
+          validateCompetitionInformation(match.competitionInformation).length === 0, "competition stages in upcoming fixtures");
+      }
       upcomingFixtures.add(match);
     }
   }
@@ -98,6 +158,10 @@ export function validateResumableWorld(world: World): void {
     requireSaveData(isRecord(edition.regions) && isRecord(edition.intercontinental) &&
       regions.every(key => isRecord(edition.regions[key]?.phases)) &&
       isRecord(edition.intercontinental.phases), "World Cup qualifying regions");
+    for (const region of [...Object.values(edition.regions), edition.intercontinental]) {
+      requireSaveData(Object.entries(region.phases).every(([name, phase]) =>
+        isWorldCupPhaseName(name) && hasWorldCupDraw(phase)), "World Cup qualifying phase format");
+    }
   }
   for (const edition of state.u20Qualifying.editions) {
     requireSaveData(isRecord(edition.confederations), "U20 qualifying confederations");

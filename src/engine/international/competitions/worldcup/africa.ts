@@ -1,7 +1,7 @@
 import { getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
-import { emptyWorldCupPhase, createBalancedGroups, drawPaths, getStandings, makeTies, rankGroupPlaces } from "./utils";
+import { createWorldCupPhase, createBalancedGroups, drawPaths, getStandings, makeTies, rankGroupPlaces } from "./utils";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
 
 const rankedTeams = (teams: string[], ranks: Record<string, number>) =>
@@ -23,16 +23,14 @@ export function createAfricaPreliminary(edition: WorldCupEdition, year: number, 
     confederation: "CAF", teams, phases: {},
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []
   };
-  const preliminary = emptyWorldCupPhase([], edition.seedRanks);
-  region.phases.CAFWCQ1 = preliminary;
   edition.regions.CAF = region;
 
   if (hostCount === 0) {
     if (teams.length !== mainRoundTeamCount) {
       throw new Error(`CAF qualifying needs ${mainRoundTeamCount} teams for nine groups of six; received ${teams.length}.`);
     }
-    preliminary.completed = true;
-    region.phases.CAFWCQ = emptyWorldCupPhase(createBalancedGroups(teams, groupCount, edition.seedRanks), edition.seedRanks);
+    region.phases.CAFWCQ1 = createWorldCupPhase({ bye: true }, edition.seedRanks);
+    region.phases.CAFWCQ = createWorldCupPhase({ groups: createBalancedGroups(teams, groupCount, edition.seedRanks) }, edition.seedRanks);
     return;
   }
   if (preliminaryTeamCount < 2 || preliminaryTeamCount > teams.length || preliminaryTeamCount % 2 !== 0) {
@@ -40,7 +38,10 @@ export function createAfricaPreliminary(edition: WorldCupEdition, year: number, 
   }
 
   const preliminaryTeams = rankedTeams(teams, edition.seedRanks).slice(-preliminaryTeamCount);
-  preliminary.ties = makeTies(preliminaryTeams, `CAFWCQ1-${edition.year}`, year, windowId);
+  const preliminary = createWorldCupPhase({
+    ties: makeTies(preliminaryTeams, `CAFWCQ1-${edition.year}`, year, windowId)
+  }, edition.seedRanks);
+  region.phases.CAFWCQ1 = preliminary;
   preliminary.playoffTeams = preliminaryTeams;
 }
 
@@ -58,9 +59,7 @@ export function completeAfricaPreliminary(edition: WorldCupEdition): void {
   if (mainRoundTeams.length !== groupCount * 6) {
     throw new Error(`CAF preliminary round produced ${mainRoundTeams.length} main-round teams; expected ${groupCount * 6}.`);
   }
-  region.phases.CAFWCQ = emptyWorldCupPhase(
-    createBalancedGroups(mainRoundTeams, groupCount, edition.seedRanks), edition.seedRanks
-  );
+  region.phases.CAFWCQ = createWorldCupPhase({ groups: createBalancedGroups(mainRoundTeams, groupCount, edition.seedRanks) }, edition.seedRanks);
   preliminary.completed = true;
   preliminary.qualifiers = winners;
 }
@@ -79,14 +78,13 @@ export function completeAfricaQualifying(edition: WorldCupEdition, year: number,
   phase.playoffTeams = runners.map(row => row.code);
   phase.completed = true;
   if (edition.hosts.some(code => getCountriesByRegion("CAF").some(nation => nation.code === code))) {
-    region.phases.CAFWCQP = emptyWorldCupPhase([], edition.seedRanks);
-    region.phases.CAFWCQP.ties = makeTies(
+    region.phases.CAFWCQP = createWorldCupPhase({ ties: makeTies(
       runners.map(row => row.code).sort((a, b) =>
         (edition.seedRanks[a] ?? Number.MAX_SAFE_INTEGER) - (edition.seedRanks[b] ?? Number.MAX_SAFE_INTEGER)),
-      `CAFWCQP-${edition.year}`, year, windowId);
+      `CAFWCQP-${edition.year}`, year, windowId)
+    }, edition.seedRanks);
   } else {
-    region.phases.CAFWCQP = emptyWorldCupPhase([], edition.seedRanks);
-    region.phases.CAFWCQP.paths = drawPaths(runners.map(row => row.code), 1, edition.seedRanks);
+    region.phases.CAFWCQP = createWorldCupPhase({ paths: drawPaths(runners.map(row => row.code), 1, edition.seedRanks) }, edition.seedRanks);
   }
 }
 

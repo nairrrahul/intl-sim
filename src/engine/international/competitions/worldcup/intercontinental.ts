@@ -1,7 +1,7 @@
 import { createMatch, getPlayoff, playoffCompetition, windowOptions } from "../../matchInfo";
 import { createKnockoutBracket } from "../../../shared/scheduler";
 import { createInternationalPlayoffPaths } from "../playoffPaths";
-import { emptyWorldCupPhase, worldCupTournamentYear } from "./utils";
+import { createWorldCupPhase, worldCupTournamentYear } from "./utils";
 import type { WorldCupEdition, WorldCupPath, WorldCupRegionalQualifying } from "./types";
 import type { InternationalMatch, InternationalRound } from "../../types";
 
@@ -54,13 +54,11 @@ export function createIntercontinentalPlayoff(
   if (entrants.length < 5) {
     throw new Error(`Intercontinental playoff requires at least five teams; received ${entrants.length}.`);
   }
-  const phase = emptyWorldCupPhase([], edition.seedRanks);
-  phase.playoffTeams = entrants;
   const confederations = new Map(Object.values(edition.regions).flatMap(region =>
     region.intercontinental.map(team => [team, region.confederation] as const)
   ));
-  phase.paths = drawIntercontinentalPaths(entrants, edition.seedRanks, confederations);
-  phase.completed = false;
+  const phase = createWorldCupPhase({ paths: drawIntercontinentalPaths(entrants, edition.seedRanks, confederations) }, edition.seedRanks);
+  phase.playoffTeams = entrants;
   edition.intercontinental = {
     confederation: "ICPO", teams: entrants, phases: { ICPO: phase },
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []

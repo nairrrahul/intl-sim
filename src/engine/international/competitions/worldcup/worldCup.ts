@@ -7,6 +7,8 @@ import {
   createAsiaRegion, createOceaniaRegion, createEuropeRegion
 } from "./regions";
 import { createIntercontinentalRegion } from "./intercontinental";
+import { isWorldCupWindowType } from "./phases";
+import type { WorldCupWindowType } from "./phases";
 import type { WorldCupConfederation, WorldCupEdition, WorldCupState } from "./types";
 import type { FixedCompetitionHosts } from "../fixedHosts";
 
@@ -17,14 +19,9 @@ export function createWorldCupState(): WorldCupState {
   return { editions: [] };
 }
 
-export function getWorldCupWindowType(confederation: string, year: number, windowId: string): string | null {
+export function getWorldCupWindowType(confederation: string, year: number, windowId: string): WorldCupWindowType | null {
   const type = getInternationalWindowType(confederation, year, windowId);
-  return type === "FR" || type.startsWith("NL") || type.startsWith("GC") ||
-    type === "COPA" || type.startsWith("CAFQP") || type.startsWith("CAFQM") ||
-    type.startsWith("AFCON") || type === "AFCQP" || type === "AFCQM" ||
-    type === "AFCCUP" || type.startsWith("OFCCUP") || type.startsWith("EURO")
-    ? null
-    : type;
+  return isWorldCupWindowType(type) ? type : null;
 }
 
 export function getWorldCupSeasonForWindow(year: number, windowId: string): number {

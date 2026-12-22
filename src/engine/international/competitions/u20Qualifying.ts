@@ -1,7 +1,7 @@
 import { getConfederation } from "../../nations/nations";
 import { randInt, shuffledCopy } from "../../shared/random";
 import type { CompetitionOptions, InternationalMatch, InternationalRound, InternationalState } from "../types";
-import { createMatch, playoffCompetition, qualifyingCompetition, windowOptions } from "../matchInfo";
+import { createMatch, isPlayed, playoffCompetition, qualifyingCompetition, windowOptions } from "../matchInfo";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
 import { getU20WorldCupWindowType } from "./u20WorldCup";
 import { createGroupFixtures } from "./worldcup/utils";
@@ -275,7 +275,7 @@ export function getU20QualifyingRounds(edition: U20QualifyingEdition, phase: U20
   const rounds: InternationalRound[] = [];
   if (phase === 2) {
     const semiFinals = edition.playoff?.[0];
-    if (semiFinals) rounds.push({ kind: "u20Qualifier", label: "U20 World Cup Qualifiers · Intercontinental Playoff · Semi-finals", leftOut: null, matches: semiFinals.matches.map(match => match.fixture) });
+    if (semiFinals) rounds.push({ kind: "u20Qualifier", editionId: edition.id, stage: "playoff", confederation: "ICPO", label: "U20 World Cup Qualifiers · Intercontinental Playoff · Semi-finals", leftOut: null, matches: semiFinals.matches.map(match => match.fixture) });
     return rounds;
   }
   for (const confederation of Object.values(edition.confederations)) {
@@ -284,14 +284,16 @@ export function getU20QualifyingRounds(edition: U20QualifyingEdition, phase: U20
     const [from, to] = phase === 0 ? [0, firstWindowRounds] : [firstWindowRounds, total];
     for (let index = from; index < to; index++) {
       rounds.push({
-        kind: "u20Qualifier", label: roundLabel(confederation.confederation, `Matchday ${index + 1}`), leftOut: null,
+        kind: "u20Qualifier", editionId: edition.id, stage: "group", confederation: confederation.confederation,
+        label: roundLabel(confederation.confederation, `Matchday ${index + 1}`), leftOut: null,
         matches: confederation.groups.flatMap(group => group.matches[index] ?? [])
       });
     }
     if (phase === 1 && confederation.ties.length > 0) {
       for (const leg of [1, 2] as const) {
         rounds.push({
-          kind: "u20Qualifier", label: roundLabel(confederation.confederation, leg === 1 ? "First leg" : "Second leg"), leftOut: null,
+          kind: "u20Qualifier", editionId: edition.id, stage: "tie", confederation: confederation.confederation,
+          label: roundLabel(confederation.confederation, leg === 1 ? "First leg" : "Second leg"), leftOut: null,
           matches: confederation.ties.map(tie => (leg === 1 ? tie.firstLeg : tie.secondLeg))
         });
       }
@@ -299,7 +301,7 @@ export function getU20QualifyingRounds(edition: U20QualifyingEdition, phase: U20
     if (phase === 1 && confederation.confederation === "CONMEBOL" && confederation.knockout) {
       for (const knockoutRound of confederation.knockout) {
         rounds.push({
-          kind: "u20Qualifier",
+          kind: "u20Qualifier", editionId: edition.id, stage: "playoff", confederation: "CONMEBOL",
           label: roundLabel("CONMEBOL", knockoutRound.label),
           leftOut: null,
           matches: knockoutRound.matches.map(match => match.fixture)
@@ -313,8 +315,6 @@ export function getU20QualifyingRounds(edition: U20QualifyingEdition, phase: U20
 // ---------------------------------------------------------------------------
 // Progress: who qualified
 // ---------------------------------------------------------------------------
-
-const isPlayed = (match: InternationalMatch): boolean => match.goalInfo !== null;
 
 function settleConfederation(confederation: U20QualifyingConfederation): void {
   if (confederation.completed) return;
@@ -421,7 +421,7 @@ export function advanceU20Playoff(edition: U20QualifyingEdition, windowId: strin
     const [first, second] = last.matches.map(match => match.winner as string);
     const final = playoffMatch(edition, "F", first, second, windowId);
     rounds.push({ label: "Final", matches: [final] });
-    return { kind: "u20Qualifier", label: "U20 World Cup Qualifiers · Intercontinental Playoff · Final", leftOut: null, matches: [final.fixture] };
+    return { kind: "u20Qualifier", editionId: edition.id, stage: "playoff", confederation: "ICPO", label: "U20 World Cup Qualifiers · Intercontinental Playoff · Final", leftOut: null, matches: [final.fixture] };
   }
   edition.qualified = [
     ...Object.values(edition.confederations).flatMap(confederation => confederation.qualified),
@@ -458,7 +458,7 @@ export function advanceU20ConmebolKnockout(
     });
 
     return {
-      kind: "u20Qualifier",
+      kind: "u20Qualifier", editionId: edition.id, stage: "playoff", confederation: "CONMEBOL",
       label: "U20 World Cup Qualifiers · CONMEBOL · Final",
       leftOut: null,
       matches: [final.fixture]

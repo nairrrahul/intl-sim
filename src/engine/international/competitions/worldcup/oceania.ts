@@ -1,7 +1,7 @@
 import { getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
-import { emptyWorldCupPhase, createBalancedGroups, drawPaths, getStandings, makeTies } from "./utils";
+import { createWorldCupPhase, createBalancedGroups, drawPaths, getStandings, makeTies } from "./utils";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
 
 const rankedTeams = (teams: string[], ranks: Record<string, number>) =>
@@ -17,8 +17,7 @@ export function createOceaniaQualifying(edition: WorldCupEdition): void {
   );
   const hostCount = edition.hosts.filter(code => getCountriesByRegion("OFC").some(nation => nation.code === code)).length;
   const preliminaryTeams = teams.slice(-Math.max(0, 4 - hostCount));
-  const phase = emptyWorldCupPhase([], edition.seedRanks);
-  phase.paths = drawPaths(preliminaryTeams, 1, edition.seedRanks);
+  const phase = createWorldCupPhase({ paths: drawPaths(preliminaryTeams, 1, edition.seedRanks) }, edition.seedRanks);
   phase.playoffTeams = preliminaryTeams;
   edition.regions.OFC = {
     confederation: "OFC", teams, phases: { OFCWCQ1: phase },
@@ -36,7 +35,7 @@ export function completeOceaniaPreliminary(edition: WorldCupEdition): void {
     edition.seedRanks
   ).slice(0, 7);
   const groups = createBalancedGroups([...autoQualifiers, winner], 2, edition.seedRanks);
-  region.phases.OFCWCQ2 = emptyWorldCupPhase(groups, edition.seedRanks);
+  region.phases.OFCWCQ2 = createWorldCupPhase({ groups }, edition.seedRanks);
   phase.completed = true;
   phase.qualifiers = [winner];
 }
@@ -47,14 +46,11 @@ export function completeOceaniaSecondRound(edition: WorldCupEdition, year: numbe
   if (!phase) throw new Error("OFC second qualifying round was not initialized.");
   const teams = phase.groups.flatMap(group => getStandings(group, edition.seedRanks).slice(0, 2).map(row => row.code));
   if (teams.length !== 4) throw new Error(`OFC second round produced ${teams.length} third-round qualifiers.`);
-  const third = emptyWorldCupPhase([], edition.seedRanks);
   const hasHost = edition.hosts.some(code => getCountriesByRegion("OFC").some(nation => nation.code === code));
-  if (hasHost) {
-    third.ties = makeTies(rankedTeams(teams, edition.seedRanks), `OFCWCQ3-${edition.year}`, year, windowId);
-  } else {
-    third.paths = drawPaths(rankedTeams(teams, edition.seedRanks), 1, edition.seedRanks);
-  }
-  region.phases.OFCWCQ3 = third;
+  const ranked = rankedTeams(teams, edition.seedRanks);
+  region.phases.OFCWCQ3 = hasHost
+    ? createWorldCupPhase({ ties: makeTies(ranked, `OFCWCQ3-${edition.year}`, year, windowId) }, edition.seedRanks)
+    : createWorldCupPhase({ paths: drawPaths(ranked, 1, edition.seedRanks) }, edition.seedRanks);
   phase.qualifiers = teams;
   phase.completed = true;
 }

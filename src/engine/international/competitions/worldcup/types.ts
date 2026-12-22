@@ -20,21 +20,25 @@ export interface WorldCupPath {
   results: Record<string, { homeGoals: number; awayGoals: number; homePenalties?: string[]; awayPenalties?: string[]; /** The played match (for its match report). */ fixture?: InternationalMatch }>;
 }
 
-export interface WorldCupPhase {
+interface WorldCupPhaseResults {
   /** Rank snapshot used for this stage's draw, when recorded. */
   seedRanks?: Record<string, number>;
   nationsLeagueRanks?: Record<string, number>;
-  groups: InternationalCompetitionGroup[];
   roundsPlayed: number;
   completed: boolean;
   qualifiers: string[];
   playoffTeams: string[];
   bottomSeeds: string[];
-  ties: WorldCupTie[];
-  paths: WorldCupPath[];
   playoffRoundsPlayed: number;
   playoffComplete: boolean;
 }
+
+export type WorldCupPhase = WorldCupPhaseResults & (
+  | { format: "groups"; groups: InternationalCompetitionGroup[]; ties: []; paths: [] }
+  | { format: "ties"; groups: []; ties: WorldCupTie[]; paths: [] }
+  | { format: "paths"; groups: []; ties: []; paths: WorldCupPath[] }
+  | { format: "bye"; groups: []; ties: []; paths: []; completed: true }
+);
 
 export interface WorldCupRegionalQualifying {
   confederation: WorldCupConfederation;

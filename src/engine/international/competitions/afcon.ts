@@ -375,7 +375,7 @@ export function completeAfconMainQualifiers(
 
 export function getAfconTournamentRounds(edition: InternationalCompetitionEdition): InternationalRound[] {
   return [0, 1, 2].map(roundIndex => ({
-    kind: "afcon",
+    kind: "afcon", editionId: edition.id, stage: "group" as const,
     label: `AFCON ${edition.suffix} · Group stage · Matchday ${roundIndex + 1}`,
     leftOut: null,
     matches: edition.groups.flatMap(group => group.matches[roundIndex])

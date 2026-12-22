@@ -1,4 +1,5 @@
 import { assertValidCompetitionInformation } from "./competitionStages";
+import type { CompetitionStage } from "./competitionStages";
 import type {
   CompetitionName, CompetitionOptions, FinalCompOptions, InternationalMatch, MatchGoalInfo, NationsLeagueOptions,
   PlayoffOptions, QualifyingOptions, WindowOptions
@@ -33,16 +34,19 @@ export function createMatch(home: string, away: string, kind: string, parts: Mat
   };
 }
 
-export const qualifyingCompetition = (
-  competitionName: CompetitionName, tournamentYear: number, qualifyingInfo: QualifyingOptions
+export const qualifyingCompetition = <Name extends CompetitionName>(
+  competitionName: Name, tournamentYear: number,
+  qualifyingInfo: QualifyingOptions<CompetitionStage<"qualifying"> & CompetitionStage<"qualifying", NoInfer<Name>>>
 ): CompetitionOptions => ({ competitionName, tournamentYear, qualifyingInfo });
 
-export const playoffCompetition = (
-  competitionName: CompetitionName, tournamentYear: number, playoffOptions: PlayoffOptions
+export const playoffCompetition = <Name extends CompetitionName>(
+  competitionName: Name, tournamentYear: number,
+  playoffOptions: PlayoffOptions<CompetitionStage<"playoff"> & CompetitionStage<"playoff", NoInfer<Name>>>
 ): CompetitionOptions => ({ competitionName, tournamentYear, playoffOptions });
 
-export const finalsCompetition = (
-  competitionName: CompetitionName, tournamentYear: number, finalsInfo: FinalCompOptions
+export const finalsCompetition = <Name extends CompetitionName>(
+  competitionName: Name, tournamentYear: number,
+  finalsInfo: FinalCompOptions<CompetitionStage<"finals"> & CompetitionStage<"finals", NoInfer<Name>>>
 ): CompetitionOptions => ({ competitionName, tournamentYear, finalsInfo });
 
 /** Puts a fixture (that was drawn before it was scheduled) into a competition phase. */
@@ -80,6 +84,12 @@ export function setMatchRig(match: InternationalMatch, homeGoals: number, awayGo
     if (!Number.isInteger(goals) || goals < 0 || goals > 99) return "Goals must be whole numbers from 0 to 99.";
   }
   match.rigged = { homeGoals, awayGoals };
+  return null;
+}
+
+export function clearMatchRig(match: InternationalMatch): string | null {
+  if (isPlayed(match)) return "This match has already been played.";
+  delete match.rigged;
   return null;
 }
 

@@ -6,6 +6,7 @@ import {
 } from "./calendar/windowCalendar";
 import { getNationConfederation } from "./competitions/nationsLeague";
 import { worldCupQualifyingCompetition } from "./competitions/worldcup/utils";
+import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
 import { getWorldCupWindowType } from "./competitions/worldcup/worldCup";
 import type { WorldCupEdition } from "./competitions/worldcup/types";
 import { isYouthMatch } from "./matchResolution";
@@ -362,7 +363,7 @@ function projectEuroQualifyingFixtures(
   return projected;
 }
 
-const WORLD_CUP_GROUP_PHASES: [string, keyof WorldCupEdition["regions"]][] = [
+const WORLD_CUP_GROUP_PHASES: [WorldCupPhaseName, keyof WorldCupEdition["regions"]][] = [
   ["SAWCQ", "CONMEBOL"], ["CAFWCQ", "CAF"],
   ["CCWCQ1", "CONCACAF"], ["CCWCQ2", "CONCACAF"], ["CCWCQ3", "CONCACAF"],
   ["AFCWCQ1", "AFC"], ["AFCWCQ2", "AFC"], ["AFCWCQ3", "AFC"],

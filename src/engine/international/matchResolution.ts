@@ -1,5 +1,5 @@
-import { parseKOMatchWinner, simulateMatch, simulatePenaltyShootoutOnly } from "../match/matchEngine";
-import type { MatchResult, MatchTeam } from "../match/types";
+import { resolveTwoLeggedTie, secondLegShootout, simulateFixtureResult } from "../match/fixtureResult";
+import type { MatchDecider, MatchTeam, Scoreline } from "../match/types";
 import { resolveAfcCupPreliminaryTie } from "./competitions/afcCup";
 import { resolveAfconPreliminaryTie } from "./competitions/afcon";
 import { resolveGoldCupPlayoffTie } from "./competitions/goldCup";
@@ -12,12 +12,11 @@ import { getAfconQualifier } from "./competitions/afcon";
 import { getAfcCupQualifier } from "./competitions/afcCup";
 import { MATCH_IMPORTANCE, rankingPointChange } from "./rankings";
 import type { MatchOutcome } from "./rankings";
-import { createGoalInfo, getFinals, getPlayoff, getQualifying, setMatchWinner } from "./matchInfo";
+import { createGoalInfo, getFinals, getPlayoff, getQualifying, isPlayed, setMatchWinner } from "./matchInfo";
 import type { CompetitionName, InternationalMatch, InternationalState } from "./types";
 import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
-type Scoreline = { homeGoals: number; awayGoals: number };
 
 /** U20 tournament matches are played by the nations' U20 teams. */
 export const isYouthMatch = (match: InternationalMatch): boolean => match.kind.startsWith("u20");
@@ -45,10 +44,7 @@ export function isKnockoutMatch(match: InternationalMatch): boolean {
 // Two-legged ties
 // ---------------------------------------------------------------------------
 
-interface TieResolution {
-  winner: string;
-  /** Set only when the tie is level on aggregate and goes to a shootout. */
-  shootout: MatchResult | null;
+interface TieResolution extends MatchDecider {
   /** Records the winner in the competition that owns the tie. */
   commit: () => void;
 }
@@ -59,27 +55,14 @@ interface TieRef {
   firstLeg: InternationalMatch;
 }
 
-/** Resolves the aggregate in the first leg's home/away order. */
-export function resolveTwoLeggedTie(
-  firstHome: MatchTeam, firstAway: MatchTeam, firstLeg: Scoreline, secondLeg: Scoreline
-) {
-  const firstHomeAggregate = firstLeg.homeGoals + secondLeg.awayGoals;
-  const firstAwayAggregate = firstLeg.awayGoals + secondLeg.homeGoals;
-  if (firstHomeAggregate !== firstAwayAggregate) {
-    return { winner: firstHomeAggregate > firstAwayAggregate ? firstHome.code : firstAway.code, shootout: null };
-  }
-  const shootout = simulatePenaltyShootoutOnly(firstHome, firstAway);
-  return { winner: parseKOMatchWinner(shootout).code, shootout };
-}
-
 /** Winner by aggregate over two legs, or by a penalty shootout when level. */
-function decideTie(state: InternationalState, tie: TieRef, secondLegHomeGoals: number, secondLegAwayGoals: number, youth = false) {
+function decideTie(state: InternationalState, tie: TieRef, secondLegScore: Scoreline, youth = false) {
   return resolveTwoLeggedTie(toMatchTeam(state, tie.team1, youth), toMatchTeam(state, tie.team2, youth),
-    tie.firstLeg.goalInfo!, { homeGoals: secondLegHomeGoals, awayGoals: secondLegAwayGoals });
+    tie.firstLeg.goalInfo!, secondLegScore);
 }
 
 function assertFirstLegPlayed(tie: TieRef | undefined | null, description: string): asserts tie is TieRef {
-  if (!tie || tie.firstLeg.goalInfo === null) {
+  if (!tie || !isPlayed(tie.firstLeg)) {
     throw new Error(`${description} has no completed first leg.`);
   }
 }
@@ -88,21 +71,17 @@ function assertFirstLegPlayed(tie: TieRef | undefined | null, description: strin
 function resolveSecondLeg(
   state: InternationalState,
   match: InternationalMatch,
-  homeGoals: number,
-  awayGoals: number
+  score: Scoreline
 ): TieResolution | null {
-  const shootoutPenalties = (shootout: MatchResult | null) =>
-    shootout ? { home: shootout.homeGoalInfo.penalties ?? [], away: shootout.awayGoalInfo.penalties ?? [] } : null;
-
   const goldCup = getPlayoff(match, "goldCup");
   if (goldCup?.playoffId && goldCup.tieId && goldCup.leg === 2) {
     const { playoffId, tieId } = goldCup;
     const tie = getGoldCupPlayoff(state.goldCup, playoffId).ties.find(candidate => candidate.id === tieId);
     assertFirstLegPlayed(tie, `Gold Cup playoff tie "${tieId}"`);
-    const { winner, shootout } = decideTie(state, tie, homeGoals, awayGoals);
+    const { winner, shootout } = decideTie(state, tie, score);
     return {
       winner, shootout,
-      commit: () => resolveGoldCupPlayoffTie(state.goldCup, playoffId, tie.id, winner, shootoutPenalties(shootout))
+      commit: () => resolveGoldCupPlayoffTie(state.goldCup, playoffId, tie.id, winner, shootout)
     };
   }
   const afcon = getQualifying(match, "afcon");
@@ -110,10 +89,10 @@ function resolveSecondLeg(
     const { qualifierId, tieId } = afcon;
     const tie = getAfconQualifier(state.afcon, qualifierId).preliminaryTies.find(candidate => candidate.id === tieId);
     assertFirstLegPlayed(tie, `AFCON preliminary tie "${tieId}"`);
-    const { winner, shootout } = decideTie(state, tie, homeGoals, awayGoals);
+    const { winner, shootout } = decideTie(state, tie, score);
     return {
       winner, shootout,
-      commit: () => resolveAfconPreliminaryTie(state.afcon, qualifierId, tie.id, winner, shootoutPenalties(shootout))
+      commit: () => resolveAfconPreliminaryTie(state.afcon, qualifierId, tie.id, winner, shootout)
     };
   }
   const afcCup = getQualifying(match, "afcCup");
@@ -121,10 +100,10 @@ function resolveSecondLeg(
     const { qualifierId, tieId } = afcCup;
     const tie = getAfcCupQualifier(state.afcCup, qualifierId).preliminaryTies.find(candidate => candidate.id === tieId);
     assertFirstLegPlayed(tie, `Asian Cup preliminary tie "${tieId}"`);
-    const { winner, shootout } = decideTie(state, tie, homeGoals, awayGoals);
+    const { winner, shootout } = decideTie(state, tie, score);
     return {
       winner, shootout,
-      commit: () => resolveAfcCupPreliminaryTie(state.afcCup, qualifierId, tie.id, winner, shootoutPenalties(shootout))
+      commit: () => resolveAfcCupPreliminaryTie(state.afcCup, qualifierId, tie.id, winner, shootout)
     };
   }
   const worldCupQualifying = getQualifying(match, "worldCup");
@@ -135,7 +114,7 @@ function resolveSecondLeg(
     const edition = state.worldCup.editions.find(item => item.id === worldCupEditionId);
     const tie = edition ? findWorldCupTie(edition, worldCup.tieId) : null;
     assertFirstLegPlayed(tie, `World Cup qualifying tie "${worldCup.tieId}"`);
-    const { winner, shootout } = decideTie(state, tie, homeGoals, awayGoals);
+    const { winner, shootout } = decideTie(state, tie, score);
     return { winner, shootout, commit: () => { tie.winner = winner; } };
   }
   const u20 = getQualifying(match, "u20Qualifier");
@@ -143,7 +122,7 @@ function resolveSecondLeg(
     const edition = state.u20Qualifying.editions.find(item => item.id === u20.qualifierId);
     const tie = edition?.confederations[u20.confederation ?? ""]?.ties.find(item => item.id === u20.tieId);
     assertFirstLegPlayed(tie, `U20 qualifying tie "${u20.tieId}"`);
-    const { winner, shootout } = decideTie(state, tie, homeGoals, awayGoals, true);
+    const { winner, shootout } = decideTie(state, tie, score, true);
     return { winner, shootout, commit: () => { tie.winner = winner; } };
   }
   return null;
@@ -221,17 +200,6 @@ function recordKnockoutWinner(state: InternationalState, match: InternationalMat
 // Playing a match
 // ---------------------------------------------------------------------------
 
-export function simulateFixtureScore(
-  home: MatchTeam, away: MatchTeam, kind: string, knockout: boolean, forced?: Scoreline
-): MatchResult {
-  if (!forced) return simulateMatch(home, away, knockout, kind);
-  const shootout = knockout && forced.homeGoals === forced.awayGoals ? simulatePenaltyShootoutOnly(home, away) : null;
-  return {
-    homeGoalInfo: { homeTeam: home, homeGoals: forced.homeGoals, penalties: shootout?.homeGoalInfo.penalties ?? null },
-    awayGoalInfo: { awayTeam: away, awayGoals: forced.awayGoals, penalties: shootout?.awayGoalInfo.penalties ?? null }
-  };
-}
-
 /** Plays one fixture: simulates it, updates both nations' ranking points and records its result. */
 export function playMatch(state: InternationalState, match: InternationalMatch): void {
   const home = state.nations[match.home];
@@ -240,19 +208,13 @@ export function playMatch(state: InternationalState, match: InternationalMatch):
   const homeTeam = toMatchTeam(state, match.home, youth);
   const awayTeam = toMatchTeam(state, match.away, youth);
 
-  const result = simulateFixtureScore(homeTeam, awayTeam, match.kind, isKnockoutMatch(match), match.rigged);
-  const homeGoals = result.homeGoalInfo.homeGoals;
-  const awayGoals = result.awayGoalInfo.awayGoals;
-  const tie = resolveSecondLeg(state, match, homeGoals, awayGoals);
+  const { score, decider } = simulateFixtureResult(homeTeam, awayTeam, match.kind, isKnockoutMatch(match), match.rigged);
+  const { homeGoals, awayGoals } = score;
+  const tie = resolveSecondLeg(state, match, score);
 
-  const tieShootout = tie?.shootout;
   // A shootout on aggregate does not change the ranking result of a decisive second leg.
-  const shootoutDecidesMatch = Boolean((result.homeGoalInfo.penalties && result.awayGoalInfo.penalties) ||
-    (tieShootout && homeGoals === awayGoals));
-
-  const homeWon = tieShootout
-    ? tie!.winner === match.home
-    : parseKOMatchWinner(result).code === homeTeam.code;
+  const shootoutDecidesMatch = Boolean(decider?.shootout || (tie?.shootout && homeGoals === awayGoals));
+  const homeWon = (tie?.shootout ? tie.winner : decider?.winner) === match.home;
   const homeOutcome: MatchOutcome = shootoutDecidesMatch
     ? (homeWon ? "win" : "loss")
     : homeGoals > awayGoals ? "win" : homeGoals < awayGoals ? "loss" : "draw";
@@ -270,13 +232,12 @@ export function playMatch(state: InternationalState, match: InternationalMatch):
     goalInfo.homeChange = round2(homeChange);
     goalInfo.awayChange = round2(awayChange);
   }
-  // The tie shootout was simulated with the first-leg home side first, so its sides are swapped here.
-  match.homePenalties = result.homeGoalInfo.penalties ??
-    (tieShootout ? [...(tieShootout.awayGoalInfo.penalties ?? [])] : undefined);
-  match.awayPenalties = result.awayGoalInfo.penalties ??
-    (tieShootout ? [...(tieShootout.homeGoalInfo.penalties ?? [])] : undefined);
+  const penalties = decider?.shootout ?? secondLegShootout(tie?.shootout ?? null);
+  match.homePenalties = penalties?.home;
+  match.awayPenalties = penalties?.away;
 
   tie?.commit();
 
-  recordKnockoutWinner(state, match, tie?.winner ?? parseKOMatchWinner(result).code);
+  const winner = tie?.winner ?? decider?.winner;
+  if (winner) recordKnockoutWinner(state, match, winner);
 }

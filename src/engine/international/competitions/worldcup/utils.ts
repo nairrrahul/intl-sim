@@ -7,26 +7,31 @@ import {
   setWindow, windowOptions
 } from "../../matchInfo";
 import type { CompetitionOptions, InternationalMatch, InternationalRound } from "../../types";
-import { WORLD_CUP_PLAYOFF_ONLY_PHASES } from "./phases";
+import { isWorldCupPhaseName, isWorldCupPlayoffOnlyStage } from "./phases";
+import type { WorldCupPhaseName } from "./phases";
 import type { WorldCupEdition, WorldCupPath, WorldCupPhase, WorldCupTie } from "./types";
 
-export function emptyWorldCupPhase(
-  groups: InternationalCompetitionGroup[] = [],
+export function createWorldCupPhase(
+  draw: { groups: InternationalCompetitionGroup[] } | { ties: WorldCupTie[] } | { paths: WorldCupPath[] } | { bye: true },
   seedRanks?: Record<string, number>
 ): WorldCupPhase {
-  return {
+  const base = {
     seedRanks,
-    groups,
+    groups: [] as [],
     roundsPlayed: 0,
     completed: false,
     qualifiers: [],
     playoffTeams: [],
     bottomSeeds: [],
-    ties: [],
-    paths: [],
+    ties: [] as [],
+    paths: [] as [],
     playoffRoundsPlayed: 0,
     playoffComplete: false
   };
+  if ("groups" in draw) return { ...base, format: "groups", groups: draw.groups };
+  if ("ties" in draw) return { ...base, format: "ties", ties: draw.ties };
+  if ("paths" in draw) return { ...base, format: "paths", paths: draw.paths };
+  return { ...base, format: "bye", completed: true };
 }
 
 export function findWorldCupTie(edition: WorldCupEdition, tieId: string): WorldCupTie | null {
@@ -110,11 +115,11 @@ export function worldCupTournamentYear(editionId: string): number {
  */
 export function worldCupQualifyingCompetition(
   editionId: string,
-  stage: string,
+  stage: WorldCupPhaseName,
   details: { group?: string; round?: number; matchIndex?: number; tieId?: string; leg?: 1 | 2 }
 ): CompetitionOptions {
   const tournamentYear = worldCupTournamentYear(editionId);
-  if (WORLD_CUP_PLAYOFF_ONLY_PHASES.has(stage)) {
+  if (isWorldCupPlayoffOnlyStage(stage)) {
     return playoffCompetition("worldCup", tournamentYear, {
       playoffId: editionId, stage, tieId: details.tieId, leg: details.leg, matchIndex: details.matchIndex
     });
@@ -148,8 +153,7 @@ export function createGroupFixtures(
 export function createWorldCupGroupRounds(
   phase: WorldCupPhase,
   editionId: string,
-  stage: string,
-  kind: InternationalRound["kind"],
+  stage: WorldCupPhaseName,
   year: number,
   windowId: string,
   roundsPerWindow: number,
@@ -168,7 +172,7 @@ export function createWorldCupGroupRounds(
     const roundIndex = scheduledStartRound + offset;
     const matches = phase.groups.flatMap(group => group.matches[roundIndex] ?? []);
     matches.forEach((match, matchIndex) => {
-      match.kind = kind ?? "worldCupQualifier";
+      match.kind = "worldCupQualifier";
       setWindow(match, year, windowId);
       setCompetitionInformation(match, worldCupQualifyingCompetition(editionId, stage, {
         round: roundIndex + 1,
@@ -177,7 +181,7 @@ export function createWorldCupGroupRounds(
       }));
     });
     return {
-      kind,
+      kind: "worldCupQualifier",
       label: `${stage} · Matchday ${roundIndex + 1}`,
       leftOut: null,
       worldCupEditionId: editionId,
@@ -185,7 +189,7 @@ export function createWorldCupGroupRounds(
       worldCupPhase: stage,
       worldCupRound: roundIndex + 1,
       matches
-    } as InternationalRound;
+    };
   });
 }
 
@@ -253,10 +257,10 @@ export function rankGroupPlaces(
 
 export function makeTies(teams: string[], idPrefix: string, year: number, windowId: string): WorldCupTie[] {
   if (teams.length % 2 !== 0) throw new Error(`${idPrefix} needs an even number of teams to form ties.`);
+  const [stage, tournamentYear] = idPrefix.split("-");
+  if (!isWorldCupPhaseName(stage)) throw new Error(`Unknown World Cup phase in tie prefix "${idPrefix}".`);
   return pairSeededOpponents(teams).map(({ home: team1, away: team2 }, index) => {
     const tieId = `${idPrefix}-${index + 1}`;
-    // The tie ID prefix is `<phase>-<tournament year>`, which identifies the phase before the ties are scheduled.
-    const [stage, tournamentYear] = idPrefix.split("-");
     const leg = (home: string, away: string, legNumber: 1 | 2): InternationalMatch => createMatch(home, away, "worldCupQualifier", {
       windowInfo: windowOptions(year, windowId),
       competitionInformation: worldCupQualifyingCompetition(`WCQ-${tournamentYear}`, stage, { tieId, leg: legNumber })
@@ -273,11 +277,11 @@ export function makeTies(teams: string[], idPrefix: string, year: number, window
 export function getWorldCupTieRounds(
   phase: WorldCupPhase,
   editionId: string,
-  phaseName: string,
+  phaseName: WorldCupPhaseName,
   year: number,
   windowId: string): InternationalRound[] {
   if (phase.ties.length === 0) return [];
-  return [1, 2].map(leg => ({
+  return ([1, 2] as const).map(leg => ({
     kind: "worldCupQualifier",
     label: `${phaseName} · ${leg === 1 ? "First" : "Second"} leg`,
     leftOut: null,
@@ -290,7 +294,7 @@ export function getWorldCupTieRounds(
       match.kind = "worldCupQualifier";
       setWindow(match, year, windowId);
       setCompetitionInformation(match, worldCupQualifyingCompetition(editionId, phaseName, {
-        tieId: tie.id, leg: leg as 1 | 2
+        tieId: tie.id, leg
       }));
       return match;
     })
@@ -312,7 +316,7 @@ function settleWorldCupByes(paths: WorldCupPath[], roundIndex: number): void {
 export function getWorldCupPathRound(
   phase: WorldCupPhase,
   editionId: string,
-  phaseName: string,
+  phaseName: WorldCupPhaseName,
   year: number,
   windowId: string): InternationalRound | null {
   const roundIndex = phase.playoffRoundsPlayed;

@@ -266,7 +266,7 @@ export function advanceInternationalCupRound(
       makeKnockoutMatch(edition, `QF${index + 1}`, home, away, competition)
     );
     edition.knockout = [{ label: "Quarter-Finals", matches }];
-    return { kind: competition, label: `${competitionLabel} · Quarter-Finals`, leftOut: null, matches: matches.map(match => match.fixture) };
+    return { kind: competition, editionId: edition.id, stage: "knockout", label: `${competitionLabel} · Quarter-Finals`, leftOut: null, matches: matches.map(match => match.fixture) };
   }
 
   const knockout = edition.knockout;
@@ -290,7 +290,7 @@ export function advanceInternationalCupRound(
         return match.winner === match.home ? match.away : match.home;
       });
     }
-    return { kind: competition, label: `${competitionLabel} · ${label}`, leftOut: null, matches: nextMatches.map(match => match.fixture) };
+    return { kind: competition, editionId: edition.id, stage: "knockout", label: `${competitionLabel} · ${label}`, leftOut: null, matches: nextMatches.map(match => match.fixture) };
   }
 
   const final = round.matches[0];

@@ -37,29 +37,26 @@ import {
 } from "./competitions/worldcup/oceania";
 import { completeSouthAmericaQualifying } from "./competitions/worldcup/southAmerica";
 import { advanceWorldCupKnockout, startWorldCupRoundOf32 } from "./competitions/worldcup/tournament";
+import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
 import { getWorldCupEdition } from "./competitions/worldcup/worldCup";
 import { getWorldCupPathRound, recordWorldCupPathRound } from "./competitions/worldcup/utils";
 import { addRoundToWindow } from "./lanes";
 import { getWorldRanks } from "./rankings";
-import { getFinals, getPlayoff, getQualifying } from "./matchInfo";
-import type { CompetitionName, InternationalRound, InternationalState, ScheduledRound, WindowRecord } from "./types";
+import type { CupRoundKind, InternationalRound, InternationalState, RoundKind, ScheduledRound, WindowRecord } from "./types";
 
-/** The finals metadata of the first match of a round (tournament rounds contain finals matches only). */
-const finalsOfRound = (round: InternationalRound, name: CompetitionName) =>
-  round.matches[0] ? getFinals(round.matches[0], name) : undefined;
 import { advanceU20Playoff, advanceU20ConmebolKnockout, settleU20Qualifying } from "./competitions/u20Qualifying";
 
 /**
  * What happens once a round has been played: standings are completed, qualifying phases are
  * closed, and the next round of a knockout is drawn into the same lane of the window.
  */
-export function onRoundPlayed(
+export function onRoundPlayed<K extends RoundKind>(
   state: InternationalState,
   window: WindowRecord,
-  round: ScheduledRound,
+  round: ScheduledRound<K>,
   awardTrophy: TrophyAwarder
 ): void {
-  const handler = HANDLERS[round.kind ?? "friendly"];
+  const handler = HANDLERS[round.kind];
   handler?.(state, window, round, awardTrophy);
 }
 
@@ -69,7 +66,7 @@ export type TrophyTeam = "senior" | "u20";
 /** Gives a trophy to every player in a nation's squad for the given team. */
 export type TrophyAwarder = (nationCode: string, trophy: string, team: TrophyTeam) => void;
 
-type Handler = (state: InternationalState, window: WindowRecord, round: ScheduledRound, awardTrophy: TrophyAwarder) => void;
+type Handler<K extends RoundKind> = (state: InternationalState, window: WindowRecord, round: ScheduledRound<K>, awardTrophy: TrophyAwarder) => void;
 
 const addNext = (window: WindowRecord, next: InternationalRound | null): void => {
   if (next) addRoundToWindow(window, next);
@@ -88,8 +85,6 @@ const findKnockoutRoundIndex: KnockoutRoundIndexFinder = (edition, round) =>
 
 export interface TournamentRules {
   editions: (state: InternationalState) => InternationalCompetitionEdition[];
-  editionId: (round: ScheduledRound) => string | undefined;
-  stage: (round: ScheduledRound) => string | undefined;
   name: string;
   /** Name of the trophy won (shown on players' histories). */
   trophy: string;
@@ -99,14 +94,12 @@ export interface TournamentRules {
   afterKnockout: (edition: InternationalCompetitionEdition, roundIndex: number) => InternationalRound | null;
 }
 
-export const TOURNAMENTS: Record<string, TournamentRules> = {
+export const TOURNAMENTS: Record<CupRoundKind, TournamentRules> = {
   goldCup: {
     name: "Gold Cup",
     trophy: "Gold Cup",
     team: "senior",
     editions: s => s.goldCup.editions,
-    editionId: r => finalsOfRound(r, "goldCup")?.editionId,
-    stage: r => finalsOfRound(r, "goldCup")?.stage,
     afterGroup: edition => advanceInternationalCupRound(edition, -1),
     afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index)
   },
@@ -115,8 +108,6 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "Copa América",
     team: "senior",
     editions: s => s.copaAmerica.editions,
-    editionId: r => finalsOfRound(r, "copaAmerica")?.editionId,
-    stage: r => finalsOfRound(r, "copaAmerica")?.stage,
     afterGroup: edition => advanceInternationalCupRound(edition, -1, "copaAmerica"),
     afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index, "copaAmerica")
   },
@@ -125,8 +116,6 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "Confederations Cup",
     team: "senior",
     editions: s => s.confedCup.editions,
-    editionId: r => finalsOfRound(r, "confedCup")?.editionId,
-    stage: r => finalsOfRound(r, "confedCup")?.stage,
     afterGroup: edition => advanceConfedCupRound(edition, -1),
     afterKnockout: (edition, index) => advanceConfedCupRound(edition, index)
   },
@@ -135,8 +124,6 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "U20 World Cup",
     team: "u20",
     editions: s => s.u20WorldCup.editions,
-    editionId: r => finalsOfRound(r, "u20WorldCup")?.editionId,
-    stage: r => finalsOfRound(r, "u20WorldCup")?.stage,
     afterGroup: edition => startTwentyFourTeamRoundOf16(edition, "u20WorldCup", "U20 World Cup"),
     afterKnockout: (edition, index) => advanceTwentyFourTeamKnockout(edition, index, "u20WorldCup", "U20 World Cup")
   },
@@ -145,8 +132,6 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "AFCON",
     team: "senior",
     editions: s => s.afcon.editions,
-    editionId: r => finalsOfRound(r, "afcon")?.editionId,
-    stage: r => finalsOfRound(r, "afcon")?.stage,
     afterGroup: startAfconRoundOf16,
     afterKnockout: advanceAfconKnockoutRound
   },
@@ -155,8 +140,6 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "Asian Cup",
     team: "senior",
     editions: s => s.afcCup.editions,
-    editionId: r => finalsOfRound(r, "afcCup")?.editionId,
-    stage: r => finalsOfRound(r, "afcCup")?.stage,
     afterGroup: startAfcCupRoundOf16,
     afterKnockout: advanceAfcCupKnockoutRound
   },
@@ -165,8 +148,6 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "OFC Cup",
     team: "senior",
     editions: s => s.ofcCup.editions,
-    editionId: r => finalsOfRound(r, "ofcCup")?.editionId,
-    stage: r => finalsOfRound(r, "ofcCup")?.stage,
     afterGroup: startOfcCupSemiFinals,
     afterKnockout: advanceOfcCupKnockoutRound
   },
@@ -175,21 +156,17 @@ export const TOURNAMENTS: Record<string, TournamentRules> = {
     trophy: "EURO",
     team: "senior",
     editions: s => s.euro.editions,
-    editionId: r => finalsOfRound(r, "euro")?.editionId,
-    stage: r => finalsOfRound(r, "euro")?.stage,
     afterGroup: startEuroRoundOf16,
     afterKnockout: advanceEuroKnockoutRound
   }
 };
 
-function tournamentHandler(rules: TournamentRules): Handler {
+function tournamentHandler(rules: TournamentRules): Handler<CupRoundKind> {
   return (state, window, round, awardTrophy) => {
-    const editionId = rules.editionId(round);
-    if (!editionId) return;
+    const { editionId, stage } = round;
     const edition = rules.editions(state).find(candidate => candidate.id === editionId);
     if (!edition) throw new Error(`Unknown ${rules.name} edition "${editionId}".`);
 
-    const stage = rules.stage(round);
     if (stage === "group") addNext(window, rules.afterGroup(edition));
     else if (stage === "knockout") addNext(window, rules.afterKnockout(edition, findKnockoutRoundIndex(edition, round)));
 
@@ -216,17 +193,15 @@ function drawGoldCupAfterPlayoff(state: InternationalState, playoffId: string, y
   );
 }
 
-const goldCupPlayoff: Handler = (state, window, round) => {
-  if (!round.label?.endsWith("Second leg")) return;
-  const playoffId = (round.matches[0] && getPlayoff(round.matches[0], "goldCup")?.playoffId);
-  if (!playoffId) return;
+const goldCupPlayoff: Handler<"goldCupPlayoff"> = (state, window, round) => {
+  if (round.leg !== 2) return;
+  const { playoffId } = round;
   completeGoldCupPlayoff(state.goldCup, playoffId);
   drawGoldCupAfterPlayoff(state, playoffId, window.year, window.windowId);
 };
 
-const afconQualifier: Handler = (state, window, round) => {
+const afconQualifier: Handler<"afconQualifier"> = (state, window, round) => {
   const qualifierId = round.afconQualifierId;
-  if (!qualifierId) return;
   const qualifier = getAfconQualifier(state.afcon, qualifierId);
   if (round.afconStage === "preliminary") {
     if (qualifier.preliminaryTies.every(tie => tie.winner !== null) && !qualifier.preliminaryComplete) {
@@ -240,9 +215,8 @@ const afconQualifier: Handler = (state, window, round) => {
   }
 };
 
-const afcCupQualifier: Handler = (state, window, round) => {
+const afcCupQualifier: Handler<"afcCupQualifier"> = (state, window, round) => {
   const qualifierId = round.afcCupQualifierId;
-  if (!qualifierId) return;
   const qualifier = getAfcCupQualifier(state.afcCup, qualifierId);
   if (round.afcCupStage === "preliminary") {
     if (qualifier.preliminaryTies.every(tie => tie.winner !== null) && !qualifier.preliminaryComplete) {
@@ -256,8 +230,7 @@ const afcCupQualifier: Handler = (state, window, round) => {
   }
 };
 
-const ofcCupQualifier: Handler = (state, window, round) => {
-  if (!round.ofcCupQualifierId) return;
+const ofcCupQualifier: Handler<"ofcCupQualifier"> = (state, window, round) => {
   const qualifier = getOfcCupQualifier(state.ofcCup, round.ofcCupQualifierId);
   qualifier.roundsPlayed++;
   if (qualifier.roundsPlayed === 10) {
@@ -265,8 +238,7 @@ const ofcCupQualifier: Handler = (state, window, round) => {
   }
 };
 
-const euroQualifier: Handler = (state, window, round) => {
-  if (!round.euroQualifierId) return;
+const euroQualifier: Handler<"euroQualifier"> = (state, window, round) => {
   const qualifier = getEuroQualifyingEdition(state.euroQualifiers, round.euroQualifierId);
 
   if (round.euroStage === "qualifying") {
@@ -301,8 +273,7 @@ const euroQualifier: Handler = (state, window, round) => {
 // World Cup
 // ---------------------------------------------------------------------------
 
-const worldCupQualifier: Handler = (state, window, round) => {
-  if (!round.worldCupEditionId || !round.worldCupPhase) return;
+const worldCupQualifier: Handler<"worldCupQualifier"> = (state, window, round) => {
   const edition = getWorldCupEdition(state.worldCup, round.worldCupEditionId);
   edition.seedRanks = getWorldRanks(state);
   const phaseName = round.worldCupPhase;
@@ -312,12 +283,12 @@ const worldCupQualifier: Handler = (state, window, round) => {
   const phase = region?.phases[phaseName];
   if (!phase) throw new Error(`Unknown World Cup qualifying phase "${phaseName}".`);
 
-  if (phase.groups.length > 0) {
+  if (phase.format === "groups") {
     phase.roundsPlayed++;
     const totalRounds = Math.max(...phase.groups.map(group => group.matches.length));
     if (phase.roundsPlayed < totalRounds) return;
     phase.completed = true;
-    const completeGroupPhase: Record<string, () => void> = {
+    const completeGroupPhase: Partial<Record<WorldCupPhaseName, () => void>> = {
       SAWCQ: () => completeSouthAmericaQualifying(edition),
       CAFWCQ: () => completeAfricaQualifying(edition, window.year, window.windowId),
       CCWCQ2: () => completeConcacafSecondRound(edition),
@@ -328,12 +299,12 @@ const worldCupQualifier: Handler = (state, window, round) => {
       UEFAWCQM: () => completeEuropeQualifying(edition, state.nationsLeague.editions)
     };
     completeGroupPhase[phaseName]?.();
-  } else if (phase.ties.length > 0 && round.worldCupRound === 2) {
+  } else if (phase.format === "ties" && round.worldCupRound === 2) {
     if (phase.ties.some(tie => tie.winner === null)) {
       throw new Error(`World Cup qualifying ties in ${phaseName} have not all completed.`);
     }
     phase.completed = true;
-    const completeTiePhase: Record<string, () => void> = {
+    const completeTiePhase: Partial<Record<WorldCupPhaseName, () => void>> = {
       CCWCQ1: () => completeConcacafPreliminary(edition),
       AFCWCQ1: () => completeAsiaPreliminary(edition),
       CAFWCQ1: () => completeAfricaPreliminary(edition),
@@ -341,12 +312,12 @@ const worldCupQualifier: Handler = (state, window, round) => {
       OFCWCQ3: () => completeOceaniaThirdRound(edition)
     };
     completeTiePhase[phaseName]?.();
-  } else if (phase.paths.length > 0) {
+  } else if (phase.format === "paths") {
     const pathsComplete = phaseName === "ICPO"
       ? recordIntercontinentalPlayoffRound(edition, round.matches)
       : recordWorldCupPathRound(phase, round.matches);
     if (pathsComplete) {
-      const completePathPhase: Record<string, () => void> = {
+      const completePathPhase: Partial<Record<WorldCupPhaseName, () => void>> = {
         OFCWCQ1: () => completeOceaniaPreliminary(edition),
         OFCWCQ3: () => completeOceaniaThirdRound(edition),
         CAFWCQP: () => completeAfricaPlayoff(edition),
@@ -362,8 +333,7 @@ const worldCupQualifier: Handler = (state, window, round) => {
   }
 };
 
-const worldCupFinals: Handler = (state, window, round, awardTrophy) => {
-  if (!round.worldCupEditionId || !round.worldCupStage) return;
+const worldCupFinals: Handler<"worldCup"> = (state, window, round, awardTrophy) => {
   const edition = getWorldCupEdition(state.worldCup, round.worldCupEditionId);
   const tournament = edition.tournament;
   if (!tournament) return;
@@ -384,21 +354,15 @@ const worldCupFinals: Handler = (state, window, round, awardTrophy) => {
 };
 
 /** After a U20 qualifying round: work out who has qualified, and run the intercontinental playoff. */
-const u20Qualifier: Handler = (state, window, round) => {
-  const match = round.matches[0];
-
-  const u20Playoff = match && getPlayoff(match, "u20Qualifier");
-  const editionId = (match && getQualifying(match, "u20Qualifier")?.qualifierId) ?? u20Playoff?.playoffId;
-  const edition = state.u20Qualifying.editions.find(
-    item => item.id === editionId
-  );
-
+const u20Qualifier: Handler<"u20Qualifier"> = (state, window, round) => {
+  if (round.stage === "empty") return;
+  const edition = state.u20Qualifying.editions.find(item => item.id === round.editionId);
   if (!edition) return;
 
-  if (u20Playoff?.stage === "playoff") {
-    if (u20Playoff.confederation === "CONMEBOL") {
+  if (round.stage === "playoff") {
+    if (round.confederation === "CONMEBOL") {
       addNext(window, advanceU20ConmebolKnockout(edition));
-    } else if (u20Playoff.confederation === "ICPO") {
+    } else if (round.confederation === "ICPO") {
       addNext(window, advanceU20Playoff(edition, window.windowId));
     }
   }
@@ -406,8 +370,10 @@ const u20Qualifier: Handler = (state, window, round) => {
   settleU20Qualifying(edition);
 };
 
-const HANDLERS: Record<string, Handler> = {
-  u20Qualifier, 
+const HANDLERS: { [Kind in RoundKind]: Handler<Kind> | undefined } = {
+  friendly: undefined,
+  nationsLeague: undefined,
+  u20Qualifier,
   goldCupPlayoff,
   goldCup: tournamentHandler(TOURNAMENTS.goldCup),
   copaAmerica: tournamentHandler(TOURNAMENTS.copaAmerica),
