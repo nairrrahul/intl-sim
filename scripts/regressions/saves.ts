@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { Game } from "../../src/engine/game";
+import { simulateNextMatchday } from "../../src/engine/game";
 import { getActiveWindow } from "../../src/engine/international/calendar/windows";
+import { createU20QualifyingState } from "../../src/engine/international/competitions/u20Qualifying";
 import { COMPETITIONS } from "../../src/engine/international/editionInsights";
 import { createLegacyPrimaryDecision } from "../../src/engine/international/nationalityCommitment";
 import type { InternationalMatch } from "../../src/engine/international/types";
+import { createUpsetHistory } from "../../src/engine/international/upsets";
+import { createYearlyAwards } from "../../src/engine/players/awards";
+import { goldenBootName } from "../../src/engine/players/trophies";
+import { readSaveText } from "../../src/engine/save/compression";
 import { compareGraphs, serializeGraph } from "../../src/engine/save/graphSerializer";
-import { gameFromSave, gameToSave, parseSaveText, verifySave } from "../../src/engine/save/saveFile";
+import { createVerifiedSave, gameFromSave, gameToSave, parseSaveFile, parseSaveText, verifySave } from "../../src/engine/save/saveFile";
+import { useGameStore } from "../../src/store/gameStore";
 import { loadGameFile, writeGameFile } from "../save-io";
 
 export function pendingKnockout(game: Game) {
@@ -95,7 +102,11 @@ export function checkLegacySaves(game: Game) {
     change.playerId === player.id && change.originalNation === originalNation && change.newNation === newNation));
   assert.equal(upgraded.world.superstarRegens, true);
   assert.deepEqual(upgraded.world.nationKitOverrides, {});
-  assert.equal(verifySave(upgraded, gameToSave(upgraded)), null);
+  const reloaded = gameFromSave(parseSaveText(createVerifiedSave(upgraded).json));
+  assert.deepEqual(reloaded.world.associationChanges, upgraded.world.associationChanges);
+  assert.ok(simulateNextMatchday(reloaded).ok, "The upgraded v2 save should resume");
+  legacyWorld.associationChanges = upgraded.world.associationChanges;
+  assert.deepEqual(loadFixture(2).world.associationChanges, upgraded.world.associationChanges);
 
   legacyRound[0] = match;
   player.caps = 1;
@@ -109,4 +120,78 @@ export function checkLegacySaves(game: Game) {
   const version12 = loadFixture(12, preKits);
   assert.deepEqual(version12.world.nationKitOverrides, {});
   assert.equal(verifySave(version12, gameToSave(version12)), null);
+
+  preKits.players = [];
+  Object.assign(preKits, { yearlyAwards: undefined });
+  Object.assign(preKits.international, { upsets: undefined, u20Qualifying: undefined });
+  const withoutProgression = loadFixture(2, preKits).world;
+  assert.deepEqual(withoutProgression.yearlyAwards, createYearlyAwards());
+  assert.deepEqual(withoutProgression.international.upsets, createUpsetHistory());
+  assert.deepEqual(withoutProgression.international.u20Qualifying, createU20QualifyingState());
+}
+
+export async function checkSaveValidation(game: Game) {
+  const file = gameToSave(game);
+  for (const version of [2.5, NaN, Infinity, "13"]) {
+    assert.throws(() => parseSaveFile({ ...file, version }), /invalid version/);
+  }
+  assert.throws(() => parseSaveFile({ ...file, version: 1 }), /older version/);
+  assert.throws(() => parseSaveFile({ ...file, version: file.version + 1 }), /newer version/);
+  for (const invalid of [{ season: false }, { year: 2026.5 }, { window: undefined }, { savedAt: "unknown" }]) {
+    assert.throws(() => parseSaveFile({ ...file, meta: { ...file.meta, ...invalid } }), /invalid.*metadata/);
+  }
+  assert.throws(() => parseSaveText("not JSON"), /not valid JSON/);
+  assert.throws(() => gameFromSave({ ...file, root: { $r: -1 } }), /invalid reference/);
+  await assert.rejects(readSaveText(Uint8Array.of(0x1f, 0x8b, 0x08)), /could not be decompressed/);
+
+  const { world } = gameFromSave(file);
+  const open = getActiveWindow(world.international.windows);
+  assert.ok(open);
+  world.international.windows.push({ ...open });
+  const twoWindows = { ...file, ...serializeGraph({ world }) };
+  const store = useGameStore.getState();
+  assert.equal(store.loadSave(file), null);
+  const installed = useGameStore.getState().game;
+  assert.match(store.loadSave(twoWindows) ?? "", /invalid open international window/);
+  assert.strictEqual(useGameStore.getState().game, installed, "A rejected file must not replace the current game");
+  world.international.windows.pop();
+
+  open.matchdaysPlayed = 999;
+  assert.throws(() => gameFromSave({ ...file, ...serializeGraph({ world }) }), /invalid open-window matchday schedule/);
+  open.matchdaysPlayed = 0;
+  const editions = world.international.worldCup.editions;
+  Object.assign(world.international.worldCup, { editions: null });
+  assert.throws(() => gameFromSave({ ...file, ...serializeGraph({ world }) }), /invalid worldCup editions/);
+  world.international.worldCup.editions = editions;
+}
+
+export function checkTournamentBackfill(game: Game) {
+  const file = gameToSave(game);
+  const { world } = gameFromSave(file);
+  const goldCup = world.international.goldCup.editions.find(edition => edition.completed);
+  assert.ok(goldCup, "The rollover checkpoint needs a completed Gold Cup");
+  const semiFinal = goldCup.knockout?.find(round => round.label === "Semi-Finals");
+  assert.ok(semiFinal, "The completed Gold Cup needs a semifinal round");
+  Object.assign(semiFinal, { label: "Semi-finals" });
+  for (const info of Object.values(COMPETITIONS)) {
+    for (const edition of info.editions(world.international)) {
+      if (!edition.completed || !edition.statLeaders?.goals[0]) continue;
+      const scorer = edition.statLeaders.goals[0].playerId;
+      const season = world.players.find(player => player.id === scorer)?.progression.find(row => row.year === edition.year);
+      const award = goldenBootName(info.name);
+      if (!season?.trophies.includes(award)) continue;
+
+      const previousTrophies = [...season.trophies];
+      edition.actualRanking = undefined;
+      const upgraded = gameFromSave({ ...file, ...serializeGraph({ world }) });
+      const newSeason = upgraded.world.players.find(player => player.id === scorer)?.progression.find(row => row.year === edition.year);
+      assert.deepEqual(newSeason?.trophies, previousTrophies, "Backfilling a snapshot must not repeat an existing award");
+      assert.ok(info.editions(upgraded.world.international).some(candidate => candidate.year === edition.year && candidate.actualRanking));
+      assert.ok(upgraded.world.international.goldCup.editions.find(candidate => candidate.id === goldCup.id)
+        ?.knockout?.some(round => round.label === "Semi-Finals"), "Historical Gold Cup brackets must support the Copa América draw");
+      assert.equal(verifySave(upgraded, gameToSave(upgraded)), null);
+      return;
+    }
+  }
+  assert.fail("The rollover checkpoint needs a completed tournament with a Golden Boot recipient");
 }

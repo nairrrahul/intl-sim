@@ -11,7 +11,7 @@ import {
 import type { AddPlayerInput, SquadTeam } from "../engine/godMode";
 import type { InternationalMatch } from "../engine/international/types";
 import type { NationKitsConfig } from "../engine/nations/jerseys";
-import { gameFromSave, gameToSave, saveFileName, verifySave } from "../engine/save/saveFile";
+import { createVerifiedSave, gameFromSave, saveFileName } from "../engine/save/saveFile";
 import { importNationKits } from "../engine/save/kitFiles";
 import type { SaveFile } from "../engine/save/saveFile";
 
@@ -103,14 +103,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const game = get().game;
       if (!game) return null;
       try {
-        const file = gameToSave(game);
-        // Prove the save is lossless before letting the user download it.
-        const problem = verifySave(game, file);
-        if (problem) {
-          pushToast("error", `Save cancelled: the saved copy did not match the live game (${problem}). Nothing was written.`);
-          return null;
-        }
-        return { filename: saveFileName(game), json: JSON.stringify(file) };
+        const { json } = createVerifiedSave(game);
+        return { filename: saveFileName(game), json };
       } catch (error) {
         pushToast("error", `Save cancelled: ${(error as Error).message}`);
         return null;

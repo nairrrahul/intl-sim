@@ -13,6 +13,14 @@
 
 type Kind = "array" | "plain";
 
+function setGraphProperty(record: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === "__proto__") {
+    Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true });
+  } else {
+    record[key] = value;
+  }
+}
+
 function classify(value: object, where: string): Kind {
   if (Array.isArray(value)) return "array";
   const proto = Object.getPrototypeOf(value);
@@ -87,7 +95,7 @@ export function serializeGraph(root: unknown): { root: unknown; nodes: unknown[]
     for (const key of Object.keys(record)) {
       const child = record[key];
       if (child === undefined) continue; // absent and undefined are equivalent for objects
-      out[key] = encode(child);
+      setGraphProperty(out, key, encode(child));
     }
     return out;
   };
@@ -127,7 +135,7 @@ export function deserializeGraph(encodedRoot: unknown, nodes: unknown[]): unknow
     }
     for (const key of Object.keys(raw)) {
       if (key === "$class") throw new Error(`Unknown saved class "${String(raw.$class)}".`);
-      out[key] = decode(raw[key]);
+      setGraphProperty(out, key, decode(raw[key]));
     }
     return out;
   };

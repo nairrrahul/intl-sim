@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
-import { loadGameFile, verifiedGameFile } from "./save-io";
+import { createVerifiedSave } from "../src/engine/save/saveFile";
+import { loadGameFile } from "./save-io";
 
 export async function main(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -9,10 +10,11 @@ export async function main(args: string[]) {
   });
   if (values.help) {
     console.log("Usage: npm run sim:verify-save -- FILE");
+    console.log("Loads and upgrades the save, then verifies a fresh round trip of the loaded world.");
     return;
   }
   if (positionals.length !== 1) throw new Error("Provide one .json or .json.gz save file.");
   const game = await loadGameFile(positionals[0]);
-  const save = verifiedGameFile(game);
-  console.log(`Verified ${positionals[0]} (${save.meta.season}, ${game.world.players.length} players).`);
+  const { file } = createVerifiedSave(game);
+  console.log(`Verified ${positionals[0]} (${file.meta.season}, ${game.world.players.length} players) by round-tripping the loaded world.`);
 }

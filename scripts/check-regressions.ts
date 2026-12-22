@@ -8,7 +8,7 @@ import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calend
 import { checkArena } from "./regressions/arena";
 import { checkLifecycle } from "./regressions/lifecycle";
 import baseline from "./regressions/season-baseline.json";
-import { checkLegacySaves, checkSaveCheckpoint, pendingKnockout } from "./regressions/saves";
+import { checkLegacySaves, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
 import { checkTie } from "./regressions/tie";
 import { loadGameFile } from "./save-io";
@@ -47,6 +47,7 @@ async function runCycle(directory?: string) {
       assert.deepEqual(open.map(window => [window.year, window.windowId, window.matchdaysPlayed]),
         [[year + 1, WINDOW_DEFS[0].id, 0]]);
       await checkSaveCheckpoint(game, directory, "rollover");
+      checkTournamentBackfill(game);
     }
   }
   if (directory) assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
@@ -80,6 +81,7 @@ export async function main(args: string[]) {
       Math.random = seededRandom(BASELINE_SEED);
       const game = createGame();
       checkLegacySaves(game);
+      await checkSaveValidation(game);
       checkTie();
       checkArena(game.world);
       console.log("Legacy save fixtures, aggregate ranking, and Arena replay cases passed.");

@@ -13,10 +13,14 @@ export function SaveGameButton(props: { className?: string }) {
   const save = async () => {
     const result = exportSave();
     if (!result) return;
-    const filename = `${result.filename}.gz`;
-    const blob = new Blob([await compressText(result.json) as unknown as BlobPart], { type: "application/gzip" });
-    downloadFile(blob, filename);
-    notify("success", `Game saved as ${filename} (${(blob.size / 1048576).toFixed(2)} MB).`);
+    try {
+      const filename = `${result.filename}.gz`;
+      const blob = new Blob([await compressText(result.json) as unknown as BlobPart], { type: "application/gzip" });
+      downloadFile(blob, filename);
+      notify("success", `Game saved as ${filename} (${(blob.size / 1048576).toFixed(2)} MB).`);
+    } catch (error) {
+      notify("error", `The save could not be downloaded. ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   return (

@@ -397,19 +397,20 @@ export function freezeTournamentPredictions(state: InternationalState): void {
   }
 }
 
-function awardGoldenBoot(competitionName: string, edition: CupEditionLike, playersById: Map<string, Player>): void {
+function awardGoldenBoot(
+  competitionName: string, edition: CupEditionLike, playersById: Map<string, Player>, source: "simulation" | "save"
+): void {
   const topScorer = edition.statLeaders?.goals[0];
   const player = topScorer && playersById.get(topScorer.playerId);
   const season = player && getSeasonRow(player.progression, edition.year);
-  if (season) season.trophies.push(goldenBootName(competitionName));
+  if (!season) return;
+  const trophy = goldenBootName(competitionName);
+  if (source === "save" && season.trophies.includes(trophy)) return;
+  season.trophies.push(trophy);
 }
 
-
-/** Freezes predictions for drawn tournaments and actual results/stats for every completed edition. */
-export function freezeCompletedEditions(
-  state: InternationalState,
-  playersById: Map<string, Player>,
-  applyYouthImpacts = true
+function freezeMissingTournamentInsights(
+  state: InternationalState, playersById: Map<string, Player>, source: "simulation" | "save"
 ): void {
   freezeTournamentPredictions(state);
   for (const [key, info] of Object.entries(COMPETITIONS) as [CompetitionKey, CompetitionInfo][]) {
@@ -418,15 +419,20 @@ export function freezeCompletedEditions(
       const strength = createTeamStrength(state, info.youth);
       edition.actualRanking ??= rankActualResults(edition, strength);
       edition.statLeaders ??= computeStatLeaders(edition, playersById, strength);
-      awardGoldenBoot(info.name, edition, playersById);
+      awardGoldenBoot(info.name, edition, playersById, source);
     }
   }
-  if (applyYouthImpacts) applyYouthRatingImpacts(state);
 }
 
-/** Freezes missing snapshots when loading a save without applying tournament effects retroactively. */
+/** Freezes live results and applies the effects of completed tournaments. */
+export function freezeCompletedEditions(state: InternationalState, playersById: Map<string, Player>): void {
+  freezeMissingTournamentInsights(state, playersById, "simulation");
+  applyYouthRatingImpacts(state);
+}
+
+/** Restores missing snapshots and Golden Boots. Saved youth ratings already include historical effects. */
 export function initializeSavedTournamentInsights(state: InternationalState, playersById: Map<string, Player>): void {
-  freezeCompletedEditions(state, playersById, false);
+  freezeMissingTournamentInsights(state, playersById, "save");
   for (const [key, info] of Object.entries(COMPETITIONS) as [CompetitionKey, CompetitionInfo][]) {
     if (info.youth) continue;
     for (const edition of info.editions(state)) {
