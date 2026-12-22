@@ -101,12 +101,17 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   for (const side of ["home", "away"] as const) {
     const nationCode = match[side];
     for (const player of details.appearances[side]) {
+      let capNation = nationCode;
       if (player.secondaryNationality && !player.nationalityDecision?.commitment) {
         if (!player.nationalityDecision) initializeNationalityDecision(world, player);
-        commitPlayerToNation(world, player, nationCode, "senior-cap", getWindowCalendarYear(window.year, window.windowId));
+        // The call-up already belongs to this nation. Lock eligibility and leave the window's squads intact.
+        const commitment = commitPlayerToNation(
+          world, player, nationCode, "senior-cap", getWindowCalendarYear(window.year, window.windowId)
+        );
+        capNation = commitment.nationCode;
       }
       player.caps += 1;
-      player.seniorCapsByNation[nationCode] = (player.seniorCapsByNation[nationCode] ?? 0) + 1;
+      player.seniorCapsByNation[capNation] = (player.seniorCapsByNation[capNation] ?? 0) + 1;
       const row = season(player);
       if (row) row.caps += 1;
     }

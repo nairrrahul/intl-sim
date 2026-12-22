@@ -1,7 +1,7 @@
 import { createConfedCupState } from "../international/competitions/confedCup";
 import { createU20WorldCupState } from "../international/competitions/u20WorldCup";
 import { COMPETITIONS } from "../international/editionInsights";
-import { createEmptySquadState, getMatchdaySquads, refreshAllNationSquads, refreshNationSquad } from "../international/squads";
+import { createEmptySquadState, getMatchdaySquads, refreshAllNationSquads } from "../international/squads";
 import { getPlayerName } from "../players/display";
 import { migrateLegacyMatches } from "./legacyMatches";
 import { migrateLegacyRounds } from "./legacyRounds";
@@ -14,7 +14,7 @@ import {
 } from "../international/competitions/fixedHosts";
 import { FIRST_WINDOW_ID, getActiveWindow } from "../international/calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "../international/calendar/windowCalendar";
-import { createLegacyPrimaryDecision } from "../international/nationalityCommitment";
+import { createLegacyPrimaryDecision, refreshNationalitySquads } from "../international/nationalityCommitment";
 import { getSeniorNationCode, swapPrimaryAndSecondaryNationalities } from "../players/nationality";
 import type { InternationalState } from "../international/types";
 
@@ -117,15 +117,7 @@ function restoreSeniorCapCommitments(world: World): void {
 
   const activeWindow = getActiveWindow(world.international.windows);
   if (activeWindow) activeWindow.callUps ??= {};
-  for (const code of changedNations) {
-    const nation = world.international.nations[code];
-    if (!nation) continue;
-    refreshNationSquad(world, nation);
-    if (!activeWindow) continue;
-    const callUp = getMatchdaySquads({ [code]: nation })[code];
-    if (callUp) activeWindow.callUps[code] = callUp;
-    else delete activeWindow.callUps[code];
-  }
+  refreshNationalitySquads(world, changedNations, { window: activeWindow ?? undefined });
 }
 
 function migratePlayerNationalities(world: World, version: number): void {

@@ -49,6 +49,9 @@ export type CommitmentRule =
   | "age-28-deadline"
   | "age-28-roster-safety";
 
+export type LiveCommitmentRule = Exclude<CommitmentRule, "legacy">;
+export type AutomaticCommitmentRule = Exclude<LiveCommitmentRule, "manual" | "senior-cap">;
+
 export interface InternationalCommitment {
   nationCode: string;
   year: number | null;
@@ -122,3 +125,5 @@ export interface Player {
   retirementYear: number | null;
   isRetired: boolean;
 }
+
+export type DualNationalPlayer = Player & { secondaryNationality: string };

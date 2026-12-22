@@ -81,10 +81,10 @@ export function selectBestStartingXI<P extends RatedPlayer>(players: P[], format
  * Emergency XI for squads that cannot fill a formation properly: each slot takes the best player of its
  * position, else of its position group, else the best player left (goalkeepers only in goal where possible).
  */
-function selectFallbackXI(players: Player[], formation: string): (Player | null)[] {
+function selectFallbackXI<P extends RatedPlayer>(players: P[], formation: string): (P | null)[] {
   const requirements = getFormationRequirements(formation);
   const unused = new Set(players);
-  const selected: (Player | null)[] = new Array(requirements.length).fill(null);
+  const selected: (P | null)[] = new Array(requirements.length).fill(null);
 
   for (const slotIndex of getFillOrder(requirements)) {
     const required = requirements[slotIndex];
@@ -121,15 +121,15 @@ export function getViableFormations<P extends RatedPlayer>(players: P[], ranked 
 }
 
 /** Selects the bench by position-group quotas, then orders it by overall. */
-export function selectSubstitutes(
-  players: Player[],
-  startingXI: (Player | null)[],
+export function selectSubstitutes<P extends RatedPlayer>(
+  players: P[],
+  startingXI: (P | null)[],
   ranked = rankByOverall(players),
   team: keyof typeof BENCH_QUOTAS = "senior"
-): Player[] {
+): P[] {
   const starters = new Set(startingXI);
   const quotas = BENCH_QUOTAS[team];
-  const selected: Player[] = [];
+  const selected: P[] = [];
 
   for (const [group, quota] of Object.entries(quotas) as [keyof typeof quotas, number][]) {
     let count = 0;
@@ -178,18 +178,18 @@ export function buildNationSquad(players: Player[], preferredFormation: string |
 }
 
 /** Whether a player makes a hypothetical call-up without constructing all formation options. */
-export function isPlayerSelectedInNationSquad(
-  players: Player[],
+export function isPlayerSelectedInNationSquad<P extends RatedPlayer & Pick<Player, "id">>(
+  players: P[],
   preferredFormation: string | null,
   playerId: string,
   ranked = rankByOverall(players)
 ): boolean {
-  let startingXI: (Player | null)[] | null = preferredFormation
+  let startingXI: (P | null)[] | null = preferredFormation
     ? selectBestStartingXI(players, preferredFormation, ranked)
     : null;
 
   if (!startingXI) {
-    let bestStartingXI: Player[] | null = null;
+    let bestStartingXI: P[] | null = null;
     let bestOverall = Number.NEGATIVE_INFINITY;
     for (const formation of Object.keys(FORMATIONS)) {
       if (formation === preferredFormation) continue;
@@ -280,11 +280,16 @@ export function refreshAllNationSquads(world: World): void {
   }
 }
 
+/** The senior starting XI and substitutes in window call-up order. */
+export function getMatchdayCallUp(nation: NationTeam): string[] {
+  return [...nation.startingXI.filter((id): id is string => id !== null), ...nation.substitutes];
+}
+
 /** Each nation's matchday squad for a window: the starting XI followed by the substitutes. */
 export function getMatchdaySquads(nations: Record<string, NationTeam>): Record<string, string[]> {
   const squads: Record<string, string[]> = {};
   for (const nation of Object.values(nations)) {
-    const ids = [...nation.startingXI.filter((id): id is string => id !== null), ...nation.substitutes];
+    const ids = getMatchdayCallUp(nation);
     if (ids.length > 0) squads[nation.code] = ids;
   }
   return squads;

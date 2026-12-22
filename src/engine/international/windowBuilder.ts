@@ -1,8 +1,9 @@
 import { getMatchdaySquads, refreshAllNationSquads } from "./squads";
 import {
-  initializeNationalityDecisions, invalidateNationalityOpportunityCache, processNationalityCommitmentWindow,
+  initializeNationalityDecisions, processNationalityCommitmentWindow,
   updateAnnualNationalityPreferences
 } from "./nationalityCommitment";
+import { invalidateNationalityOpportunityCache } from "./nationalityOpportunity";
 import { FIRST_WINDOW_ID, formatWindowLabel, getActiveWindow, getFollowingWindow, getWindowCalendarYear } from "./calendar/windows";
 import { getInternationalWindowType, getNextCompetitionWindow } from "./calendar/windowCalendar";
 import { isInternationalTeamCompetitivelyEligible } from "./competitions/eligibility";

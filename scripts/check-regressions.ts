@@ -8,6 +8,7 @@ import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calend
 import { checkArena, checkArenaExports } from "./regressions/arena";
 import { checkCompetitionProgression } from "./regressions/competitionProgression";
 import { checkLifecycle } from "./regressions/lifecycle";
+import { checkNationalityCommitments } from "./regressions/nationality";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
@@ -100,6 +101,8 @@ export async function main(args: string[]) {
       checkTie();
       checkArena(game.world);
       console.log("Legacy save fixtures, aggregate ranking, and Arena replay cases passed.");
+      checkNationalityCommitments(game);
+      console.log("Nationality policy, roster arbitration, cap locks, and manual switch reload passed.");
 
       checkCli(["verify-save", join(directory, "knockout.json.gz")], 0, /Verified .*knockout\.json\.gz/);
       const resumedPath = join(directory, "resumed.json.gz");

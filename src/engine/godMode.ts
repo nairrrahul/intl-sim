@@ -5,8 +5,9 @@ import type { NationKitsConfig } from "./nations/jerseys";
 import {
   isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
 } from "./international/competitions/fixedHosts";
-import { getMatchdaySquads, getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
-import { commitPlayerToNation, initializeNationalityDecision, invalidateNationalityOpportunityCache } from "./international/nationalityCommitment";
+import { getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
+import { commitPlayerToNation, initializeNationalityDecision, refreshNationalitySquads } from "./international/nationalityCommitment";
+import { invalidateNationalityOpportunityCache } from "./international/nationalityOpportunity";
 import { getActiveWindow, getWindowCalendarYear } from "./international/calendar/windows";
 import type { InternationalMatch } from "./international/types";
 import { clearMatchRig, setMatchRig } from "./international/matchInfo";
@@ -178,8 +179,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
   world.players.push(player);
   initializeNationalityDecision(world, player);
   if (input.commitToPrimary) commitPlayerToNation(world, player, primaryNationality, "manual", world.year);
-  refreshNationSquad(world, world.international.nations[primaryNationality]);
-  invalidateNationalityOpportunityCache(world);
+  refreshNationalitySquads(world, [primaryNationality]);
   return {
     ok: true,
     message: `Added ${getPlayerName(player)}.`,
@@ -272,25 +272,12 @@ export function forcePlayerCommitment(game: Game, playerId: string, nationCode: 
     return fail("This player is not eligible for that nation.");
   }
 
-  const previousNation = getSeniorNationCode(player);
   if (!player.nationalityDecision) initializeNationalityDecision(world, player);
   const activeWindow = getActiveWindow(world.international.windows);
   const calendarYear = activeWindow ? getWindowCalendarYear(activeWindow.year, activeWindow.windowId) : world.year;
-  commitPlayerToNation(world, player, nationCode, "manual", calendarYear);
-  if (previousNation !== nationCode) {
-    for (const code of [previousNation, nationCode]) {
-      const nation = world.international.nations[code];
-      if (!nation) continue;
-      refreshNationSquad(world, nation);
-      if (activeWindow) {
-        const callUp = getMatchdaySquads({ [code]: nation })[code];
-        if (callUp) activeWindow.callUps[code] = callUp;
-        else delete activeWindow.callUps[code];
-      }
-    }
-    invalidateNationalityOpportunityCache(world);
-  }
-  return { ok: true, message: `${getPlayerName(player)} committed to ${getNationName(nationCode)}.` };
+  const result = commitPlayerToNation(world, player, nationCode, "manual", calendarYear);
+  refreshNationalitySquads(world, result.affectedSquads, { window: activeWindow ?? undefined });
+  return { ok: true, message: `${getPlayerName(player)} committed to ${getNationName(result.nationCode)}.` };
 }
 
 /** Forces the result of an unplayed match (a drawn knockout match goes to a randomized shootout). */

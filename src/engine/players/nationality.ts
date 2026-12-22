@@ -1,4 +1,4 @@
-import type { Player } from "./types";
+import type { DualNationalPlayer, Player } from "./types";
 
 const RESTRICTED_SECONDARY_WEIGHT = 0.05;
 const RECIPROCAL_RESTRICTED_PAIRS = [
@@ -12,6 +12,10 @@ const RESTRICTED_SWITCH_ROUTES = new Set([
   "UKR:BLR",
   ...RECIPROCAL_RESTRICTED_PAIRS.flatMap(([a, b]) => [`${a}:${b}`, `${b}:${a}`])
 ]);
+
+export function isDualNational(player: Player): player is DualNationalPlayer {
+  return Boolean(player.secondaryNationality);
+}
 
 /** Preference used by the UI and decision rules. Apply the weighting once to the evolving ratio. */
 export function getPrimaryNationalityPreference(player: Player): number {

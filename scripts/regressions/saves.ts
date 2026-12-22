@@ -169,6 +169,28 @@ export function checkLegacySaves(game: Game) {
   assert.deepEqual(capped?.nationalityDecision?.commitment,
     { nationCode: originalNation, age: null, year: null, rule: "senior-cap" });
 
+  player.caps = 3;
+  player.seniorCapsByNation = { [newNation]: 1, [originalNation]: 2 };
+  player.nationalityDecision.commitment = { nationCode: originalNation, age: null, year: null, rule: "legacy" };
+  const conflictingCaps = loadFixture(9);
+  const restoredLock = conflictingCaps.world.players.find(candidate => candidate.id === player.id);
+  assert.equal(restoredLock?.primaryNationality, newNation);
+  assert.deepEqual(restoredLock?.seniorCapsByNation, player.seniorCapsByNation);
+  assert.deepEqual(restoredLock?.nationalityDecision?.commitment,
+    { nationCode: newNation, age: null, year: null, rule: "senior-cap" });
+  assert.deepEqual(conflictingCaps.world.associationChanges, legacyWorld.associationChanges);
+  assert.ok(!getActiveWindow(conflictingCaps.world.international.windows)?.callUps[originalNation]?.includes(player.id));
+
+  player.caps = 0;
+  player.seniorCapsByNation = {};
+  player.nationalityDecision.commitment = { nationCode: newNation, age: null, year: null, rule: "legacy" };
+  legacyWorld.associationChanges = legacyWorld.associationChanges.filter(change => change.playerId !== player.id);
+  const undated = loadFixture(6);
+  const undatedPlayer = undated.world.players.find(candidate => candidate.id === player.id);
+  assert.equal(undatedPlayer?.primaryNationality, newNation);
+  assert.deepEqual(undatedPlayer?.nationalityDecision?.commitment, player.nationalityDecision.commitment);
+  assert.ok(!undated.world.associationChanges.some(change => change.playerId === player.id));
+
   const preKits = gameFromSave(current).world;
   Object.assign(preKits, { nationKitOverrides: undefined });
   const version12 = loadFixture(12, preKits);
