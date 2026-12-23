@@ -181,7 +181,8 @@ function normalizeStage(value: unknown, index: number): StageDefinition {
   }
   const { id, label, number, drawn, teams, seeding, format, groups, ties, rounds, paths } = value;
   const base = { id, label, number, drawn, teams, seeding, rules: parseRules(value.rules, label) };
-  if ((format === "GROUP" || format === "GROUPHA") && ties === undefined && rounds === undefined && paths === undefined &&
+  if ((format === "GROUP" || format === "GROUPHA" || (format === "SWISS" && drawn)) &&
+    ties === undefined && rounds === undefined && paths === undefined &&
     (groups === undefined || list(groups, group))) {
     return { ...base, kind: "group", format, groups };
   }

@@ -18,7 +18,7 @@ import { computeRankings, MATCH_IMPORTANCE } from "../international/rankings";
 import { getConfederation, getNationName } from "../nations/nations";
 import thirdPlace24 from "../international/data/p3_24.json";
 import thirdPlace48 from "../international/data/p3_48.json";
-import type { CompetitionExportStage, CompetitionFile, CompetitionFixture, Seeds, StageRules } from "./competitionFile";
+import type { CompetitionExportStage, CompetitionFile, CompetitionFixture, GroupStageFormat, Seeds, StageRules } from "./competitionFile";
 
 type Group = { name: string; teams: string[]; matches: InternationalMatch[][] };
 type Tie = { id: string; team1: string; team2: string; firstLeg: InternationalMatch; secondLeg: InternationalMatch };
@@ -49,7 +49,7 @@ function fixture(match: InternationalMatch, id?: string): CompetitionFixture {
   };
 }
 
-function grouped(id: string, label: string, format: "GROUP" | "GROUPHA", groups: Group[] | null | undefined,
+function grouped(id: string, label: string, format: GroupStageFormat, groups: Group[] | null | undefined,
   options: Partial<Pick<CompetitionExportStage, "teams" | "seeding" | "rules">> = {}
 ): CompetitionExportStage {
   return {
@@ -60,7 +60,7 @@ function grouped(id: string, label: string, format: "GROUP" | "GROUPHA", groups:
     })) } : {}),
     seeding: options.seeding,
     rules: {
-      legsPerPair: format === "GROUPHA" ? 2 : 1,
+      ...(format === "SWISS" ? {} : { legsPerPair: format === "GROUPHA" ? 2 : 1 }),
       points: { win: 3, draw: 1, loss: 0 },
       tieBreakers: ["points", "goalDifference", "goalsFor", "seedRank", "drawOrder"],
       ...options.rules
@@ -377,13 +377,13 @@ export function exportNationsLeague(edition: NationsLeagueEdition): CompetitionE
       (rounds[info.leagueRound - 1] ??= []).push(match);
       fixtures.set(info.leagueGroup, rounds);
     }
-    return grouped(division, `Division ${division}`, "GROUPHA",
+    return grouped(division, `Division ${division}`, edition.format === "swiss" ? "SWISS" : "GROUPHA",
       groups.map(group => ({ ...group, matches: fixtures.get(group.name) ?? [] })), {
         seeding: { pots: edition.drawPots?.[division], source: "Nations League division pots" },
         rules: {
           tieBreakers: ["points", "goalDifference", "goalsFor", "countryCode"],
           divisionOrder: ["groupPlace", "points", "goalDifference", "goalsFor", "countryCode"],
-          ...getNationsLeagueMovement(edition.confederation, division)
+          ...getNationsLeagueMovement(edition, division)
         }
       });
   });

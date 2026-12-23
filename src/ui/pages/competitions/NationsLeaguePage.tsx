@@ -5,6 +5,7 @@ import {
   getNationsLeagueDivisionHistory, getNationsLeagueStandings, isNationsLeagueConfederation
 } from "../../../engine/international/competitions/nationsLeague";
 import type { NationsLeagueEdition, NationsLeagueGroup } from "../../../engine/international/competitions/nationsLeague";
+import { getSwissNationsLeagueMovement } from "../../../engine/international/competitions/nationsLeagueSwiss";
 import { seasonDisplay } from "../../../engine/config";
 import { computeRankings } from "../../../engine/international/rankings";
 import { useGame } from "../../../store/gameStore";
@@ -23,7 +24,15 @@ type Tab = "current" | "history" | "divisionHistory";
  * Position highlights for a Nations League group: green for promotion, red for relegation.
  * Rules differ by confederation and League (A is the top division).
  */
-function getGroupHighlights(confederation: string, division: string, groupSize: number): RowHighlights {
+function getGroupHighlights(edition: NationsLeagueEdition, division: string, groupSize: number): RowHighlights {
+  if (edition.format === "swiss") {
+    const { promotion, relegation } = getSwissNationsLeagueMovement(division);
+    const highlights: RowHighlights = {};
+    for (let place = 1; place <= promotion; place++) highlights[place] = ROW_HIGHLIGHT.GREEN;
+    for (let place = groupSize - relegation + 1; place <= groupSize; place++) highlights[place] = ROW_HIGHLIGHT.RED;
+    return highlights;
+  }
+  const { confederation } = edition;
   const first = { 1: ROW_HIGHLIGHT.GREEN };
   const lastRed = { [groupSize]: ROW_HIGHLIGHT.RED };
   if (confederation === "CONCACAF") {
@@ -59,7 +68,7 @@ function GroupTable(props: {
   const rows = getNationsLeagueStandings(edition, division, group);
   return (
     <Panel title={`Group ${group.name}`}>
-      <InternationalGroupTable rows={rows} highlights={getGroupHighlights(edition.confederation, division, rows.length)} />
+      <InternationalGroupTable rows={rows} highlights={getGroupHighlights(edition, division, rows.length)} />
       <InternationalGroupMatchdays rounds={getGroupRounds(edition, division, group)} />
     </Panel>
   );
@@ -249,7 +258,9 @@ export default function NationsLeaguePage() {
     <div>
       <PageHeader
         title={`${confederation} Nations League`}
-        subtitle="Home-and-away group stage played during designated international windows"
+        subtitle={selectedEdition?.format === "swiss"
+          ? "Six Swiss-style group matches per team, with three at home and three away"
+          : "Nations League group standings, fixtures, and results"}
         right={<CompetitionExportActions competition={selectedEdition ? exportNationsLeague(selectedEdition) : null} selectStage />}
       />
       <Tabs
@@ -278,7 +289,7 @@ export default function NationsLeaguePage() {
                 <p className="px-3 py-2 text-sm text-navy-300">League standings update as each international window is simulated.</p>
               )}
               {current.status === "complete" && (
-                <p className="px-3 py-2 text-sm text-navy-300">The league stage is complete. Promotion and relegation have been applied for the next edition.</p>
+                <p className="px-3 py-2 text-sm text-navy-300">The league stage is complete. See History for final standings and movement.</p>
               )}
             </Panel>
             <EditionTables edition={current} goldCupWorldRanks={currentWorldRanks} />

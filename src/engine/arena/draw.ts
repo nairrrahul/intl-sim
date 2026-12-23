@@ -84,7 +84,11 @@ function matchKind(arena: Arena, definition: StageDefinition): string {
 
 export function groupSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
   const { definition, teams } = stage;
-  const groups = definition.drawn && definition.groups?.length && sameField(definition.teams, teams)
+  const useDraw = definition.drawn && definition.groups?.length && sameField(definition.teams, teams);
+  if (definition.format === "SWISS" && !useDraw) {
+    throw new Error(`${definition.label} requires its original Swiss draw and teams.`);
+  }
+  const groups = useDraw && definition.groups
     ? definition.groups.map(group => ({
         name: group.name, teams: group.teams,
         matches: group.matchdays.map(day => day.map(match =>

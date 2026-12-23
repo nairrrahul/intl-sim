@@ -1,5 +1,5 @@
 import type { InternationalMatch } from "../international/types";
-import type { CompetitionExportStage, CompetitionFile, StageRules } from "../save/competitionFile";
+import type { CompetitionExportStage, CompetitionFile, GroupStageFormat, StageRules } from "../save/competitionFile";
 import type { SquadFileRoster } from "../save/squadFile";
 
 type DrawKey = "groups" | "ties" | "rounds" | "paths";
@@ -7,7 +7,7 @@ type StageDraw<Key extends DrawKey> = Pick<CompetitionExportStage, Key> &
   { [Other in Exclude<DrawKey, Key>]?: never };
 type StageBase = Omit<CompetitionExportStage, DrawKey | "rules" | "format"> & { number: number; rules: StageRules };
 export type StageDefinition = StageBase & (
-  | ({ kind: "group"; format: "GROUP" | "GROUPHA" } & StageDraw<"groups">)
+  | ({ kind: "group"; format: GroupStageFormat } & StageDraw<"groups">)
   | ({ kind: "series"; format: "HA" } & StageDraw<"ties">)
   | ({ kind: "knockout"; format: "KO" | "PO" } & StageDraw<"rounds">)
   | ({ kind: "path"; format: "PO" } & StageDraw<"paths">)

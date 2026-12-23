@@ -259,23 +259,30 @@ function addFriendlies(
 
 function addNationsLeagueRounds(build: WindowBuild): void {
   const { state, year, windowId } = build;
-  // Every confederation's matchday N is merged into one round per label.
-  const roundsByLabel = new Map<string, InternationalRound>();
+  // Every confederation's matchday N is merged into one round.
+  const roundsByNumber = new Map<number, InternationalRound>();
+  let includesSwiss = false;
   for (const confederation of Object.keys(state.nationsLeague.divisions)) {
     const scheduled = getNationsLeagueRoundsForWindow(state.nationsLeague, confederation, year, windowId);
     if (!scheduled) continue;
+    includesSwiss ||= scheduled.edition.format === "swiss";
     for (const item of scheduled.rounds) {
-      const round = roundsByLabel.get(item.label) ?? {
+      const round = roundsByNumber.get(item.number) ?? {
         kind: "nationsLeague" as const,
         label: item.label,
         matches: [],
         leftOut: null
       };
       round.matches.push(...item.matches);
-      roundsByLabel.set(item.label, round);
+      roundsByNumber.set(item.number, round);
     }
   }
-  build.rounds.push(...roundsByLabel.values());
+  if (includesSwiss) {
+    // Other confederations can start the window on a later matchday number.
+    for (const [, round] of [...roundsByNumber].sort(([a], [b]) => a - b)) build.rounds.push(round);
+  } else {
+    build.rounds.push(...roundsByNumber.values());
+  }
 }
 
 function addGoldCupRounds(build: WindowBuild): void {

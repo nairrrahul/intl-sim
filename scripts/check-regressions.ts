@@ -10,6 +10,7 @@ import { checkCompetitionProgression } from "./regressions/competitionProgressio
 import { checkLifecycle } from "./regressions/lifecycle";
 import { checkNationalityCommitments } from "./regressions/nationality";
 import { checkNationFixtures } from "./regressions/nationFixtures";
+import { checkNationsLeague, checkSwissSave } from "./regressions/nationsLeague";
 import { checkRandomness } from "./regressions/randomness";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
@@ -32,6 +33,7 @@ async function runCycle(directory?: string) {
   let checkedKnockout = false;
   let checkedSecondLeg = false;
   let checkedNationFixture = false;
+  let checkedSwissSave = false;
   while (game.world.year <= FINAL_SEASON) {
     const year = game.world.year;
     while (game.world.year === year) {
@@ -43,6 +45,10 @@ async function runCycle(directory?: string) {
       const result = simulateNextMatchday(game);
       if (!result.ok) assert.fail(result.error);
       const open = getActiveWindow(game.world.international.windows);
+      if (directory && !checkedSwissSave && open?.year === 2028 && open.windowId === "IW2") {
+        checkSwissSave(game);
+        checkedSwissSave = true;
+      }
       if (directory && !checkedSecondLeg && open?.rounds.some(round =>
         round.kind === "goldCupPlayoff" && round.leg === 2 && round.matchday === open.matchdaysPlayed + 1)) {
         checkRoundMetadataMigration(game, true);
@@ -69,6 +75,8 @@ async function runCycle(directory?: string) {
     assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
     assert.ok(checkedSecondLeg, "The cycle must exercise migration with a scheduled second leg");
     assert.ok(checkedNationFixture, "The cycle must exercise rigging a projected fixture through its original match");
+    assert.ok(checkedSwissSave, "The cycle must exercise reloading the UEFA Nations League Swiss schedule");
+    checkNationsLeague(game.world);
     checkRoundMetadataMigration(game);
     checkCompetitionProgression(game);
     checkArenaExports(game.world, true);

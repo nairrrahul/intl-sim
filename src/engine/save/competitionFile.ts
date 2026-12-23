@@ -1,6 +1,7 @@
 import type { WindowOptions } from "../international/types";
 
-export type StageFormat = "GROUP" | "GROUPHA" | "HA" | "PO" | "KO";
+export type GroupStageFormat = "GROUP" | "GROUPHA" | "SWISS";
+export type StageFormat = GroupStageFormat | "HA" | "PO" | "KO";
 export type Seeds = Record<string, number>;
 
 export interface CompetitionFixture {
