@@ -15,8 +15,8 @@ export function NationMatches(props: { code: string; team?: "senior" | "u20" }) 
   const interactions = useMatchInteractions();
   const team = props.team ?? "senior";
   const matches = useMemo(
-    () => getNationMatches(game.world.international, props.code, game.world.year, { team, version: game.version }),
-    [game.world.international, game.world.year, game.version, props.code, team]
+    () => getNationMatches(game.world.international, props.code, game.world.year, { team, revision: game.revision }),
+    [game.world.international, game.world.year, game.revision, props.code, team]
   );
   const matchYears = matches.map(match => match.year);
   const firstYear = Math.min(game.world.year, ...matchYears);
@@ -87,4 +87,3 @@ export function NationMatches(props: { code: string; team?: "senior" | "u20" }) 
     </div>
   );
 }
-

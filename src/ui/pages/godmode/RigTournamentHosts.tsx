@@ -16,7 +16,6 @@ const COMP_LABELS = {
 type CompetitionCode = keyof typeof COMP_LABELS;
 
 export default function RigTournamentHosts() {
-  useGameStore(state => state.tick);
   const game = useGameStore(state => state.game);
   const setCompetitionHosts = useGameStore(state => state.godSetCompetitionHosts);
   const [selectedComp, setSelectedComp] = useState<CompetitionCode>("WC");
@@ -36,7 +35,7 @@ export default function RigTournamentHosts() {
     const hosts = value.split(",").map(host => host.trim().toUpperCase()).filter(Boolean);
     const result = setCompetitionHosts(selectedComp, year, hosts, mode);
     if (!result.ok) {
-      setError(result.error ?? "Unable to update tournament hosts.");
+      setError(result.error);
       return false;
     }
     setError(null);

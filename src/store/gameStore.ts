@@ -1,9 +1,10 @@
 import { create } from "zustand";
 import {
-  createGame, finishSeason, initializeGoalDisplayMinutes as initializeGoalDisplayMinutesAction,
+  createGame, finishSeason,
   simulateNextMatchday, simulateRestOfWindow, simulateWindows, toggleShortlist
 } from "../engine/game";
 import type { ActionResult, Game } from "../engine/game";
+import { actionFailed } from "../engine/actionResult";
 import {
   addPlayer, clearRiggedMatch, forcePlayerCommitment, resetNationFormation, rigMatch, setGodMode, setNationFormation, setNationYouthRating,
   setPlayerRatings, setCompetitionHosts, setNationKits
@@ -26,38 +27,33 @@ interface GameStore {
   game: Game | null;
   /** Bumped whenever a different game is started/loaded so every page remounts fresh. */
   gameId: number;
-  /** Bumped after every mutation so subscribed components re-render. */
-  tick: number;
   toasts: Toast[];
 
   startGame: () => void;
   notify: (kind: Toast["kind"], text: string) => void;
-  /** Builds and verifies a save. Returns null (and raises an error toast) if it cannot be saved losslessly. */
-  exportSave: () => { filename: string; json: string } | null;
-  /** Replaces the current game with a parsed save file. Returns an error message, or null on success. */
-  loadSave: (file: SaveFile) => string | null;
+  /** Builds and verifies a save, or raises an error toast. */
+  exportSave: () => ActionResult<{ filename: string; json: string }>;
+  loadSave: (file: SaveFile) => ActionResult;
   dismissToast: (id: number) => void;
 
   /** Plays the next matchday of the open window. */
-  playMatchday: () => void;
+  playMatchday: () => ActionResult;
   /** Plays the rest of the open window. */
-  playWindow: () => void;
+  playWindow: () => ActionResult;
   /** Plays several whole windows. */
-  playWindows: (count: number) => void;
+  playWindows: (count: number) => ActionResult;
   /** Plays windows until the end of the current season. */
-  finishSeason: () => void;
+  finishSeason: () => ActionResult;
   /** Adds/removes a player from the shortlist (silent). */
-  toggleShortlist: (playerId: string) => void;
-  /** Stores random stoppage-time labels for a match's goals on first open. */
-  initializeGoalDisplayMinutes: (matches: InternationalMatch[]) => void;
-  setSuperstarRegens: (enabled: boolean) => void;
+  toggleShortlist: (playerId: string) => ActionResult;
+  setSuperstarRegens: (enabled: boolean) => ActionResult;
   importKits: (data: unknown) => ActionResult;
 
   /** God Mode. */
-  setGodMode: (enabled: boolean) => void;
+  setGodMode: (enabled: boolean) => ActionResult;
   godSetYouthRating: (code: string, rating: number) => ActionResult;
   godSetNationKits: (code: string, kits: NationKitsConfig) => ActionResult;
-  godAddPlayer: (input: AddPlayerInput) => ActionResult;
+  godAddPlayer: (input: AddPlayerInput) => ActionResult<{ playerID: string }>;
   godSetFormation: (code: string, formation: string, team: SquadTeam) => ActionResult;
   godResetFormation: (code: string, team: SquadTeam) => ActionResult;
   godSetPlayerRatings: (playerId: string, overall: number, potential: number) => ActionResult;
@@ -77,78 +73,76 @@ export const useGameStore = create<GameStore>()((set, get) => {
   };
 
   /** Runs a mutation, refreshes subscribers and surfaces the result as a toast. */
-  const act = (fn: (game: Game) => ActionResult, quiet = false): ActionResult => {
+  const act = <Payload extends object>(fn: (game: Game) => ActionResult<Payload>, quiet = false): ActionResult<Payload> => {
     const game = get().game;
-    if (!game) return { ok: false, error: "No game in progress." };
+    if (!game) return actionFailed("No game in progress.");
     const result = fn(game);
-    game.version++;
-    if (result.ok && result.message && !quiet) pushToast("success", result.message, result.link);
-    if (!result.ok && result.error) pushToast("error", result.error);
-    set(state => ({ tick: state.tick + 1 }));
+    const toast = result.ok
+      ? !quiet && result.message ? { kind: "success" as const, text: result.message, link: result.link } : null
+      : { kind: "error" as const, text: result.error };
+    if (result.changed || toast) {
+      set(state => ({
+        game: result.changed ? { world: game.world, revision: game.revision + 1 } : game,
+        toasts: toast ? [...state.toasts.slice(-3), { id: toastId++, ...toast }] : state.toasts
+      }));
+    }
     return result;
   };
 
   return {
     game: null,
     gameId: 0,
-    tick: 0,
     toasts: [],
 
     startGame: () => {
       const game = createGame();
-      set(state => ({ game, gameId: state.gameId + 1, tick: 0, toasts: [] }));
+      set(state => ({ game, gameId: state.gameId + 1, toasts: [] }));
     },
     notify: (kind, text) => pushToast(kind, text),
     exportSave: () => {
       const game = get().game;
-      if (!game) return null;
+      if (!game) return actionFailed("No game in progress.");
       try {
         const { json } = createVerifiedSave(game);
-        return { filename: saveFileName(game), json };
+        return { ok: true, changed: false, filename: saveFileName(game), json };
       } catch (error) {
-        pushToast("error", `Save cancelled: ${(error as Error).message}`);
-        return null;
+        const message = `Save cancelled: ${error instanceof Error ? error.message : String(error)}`;
+        pushToast("error", message);
+        return actionFailed(message);
       }
     },
     loadSave: file => {
       try {
         const game = gameFromSave(file);
-        set(state => ({ game, gameId: state.gameId + 1, tick: state.tick + 1, toasts: [] }));
-        pushToast("success", `Loaded season ${file.meta.season}${file.meta.window ? ` — ${file.meta.window}` : ""}.`);
-        return null;
+        const text = `Loaded season ${file.meta.season}${file.meta.window ? ` — ${file.meta.window}` : ""}.`;
+        set(state => ({ game, gameId: state.gameId + 1, toasts: [{ id: toastId++, kind: "success", text }] }));
+        return { ok: true, changed: true };
       } catch (error) {
-        return (error as Error).message;
+        return actionFailed(error instanceof Error ? error.message : String(error));
       }
     },
     dismissToast: id => set(state => ({ toasts: state.toasts.filter(toast => toast.id !== id) })),
 
-    playMatchday: () => { act(simulateNextMatchday); },
-    playWindow: () => { act(simulateRestOfWindow); },
-    playWindows: count => { act(game => simulateWindows(game, count)); },
-    finishSeason: () => { act(finishSeason); },
-    toggleShortlist: playerId => { act(game => toggleShortlist(game, playerId), true); },
-    initializeGoalDisplayMinutes: matches => {
-      const needsInitialization = matches.some(match =>
-        match.goalInfo?.goals.some(goal => goal.displayMinute === undefined && [45, 90, 105, 120].includes(goal.minute))
-      );
-      if (needsInitialization) act(game => initializeGoalDisplayMinutesAction(game, matches), true);
-    },
+    playMatchday: () => act(simulateNextMatchday),
+    playWindow: () => act(simulateRestOfWindow),
+    playWindows: count => act(game => simulateWindows(game, count)),
+    finishSeason: () => act(finishSeason),
+    toggleShortlist: playerId => act(game => toggleShortlist(game, playerId), true),
 
-    setSuperstarRegens: enabled => {
-      act(game => {
-        game.world.superstarRegens = enabled;
-        return { ok: true };
-      }, true);
-    },
+    setSuperstarRegens: enabled => act(game => {
+      const changed = game.world.superstarRegens !== enabled;
+      game.world.superstarRegens = enabled;
+      return { ok: true, changed };
+    }, true),
     importKits: data => act(game => {
       try {
-        const count = importNationKits(game.world, data);
-        return { ok: true, message: `Imported kits for ${count} ${count === 1 ? "nation" : "nations"}.` };
+        const { count, changed } = importNationKits(game.world, data);
+        return { ok: true, changed, message: `Imported kits for ${count} ${count === 1 ? "nation" : "nations"}.` };
       } catch (error) {
-        return { ok: false, error: (error as Error).message };
+        return actionFailed(error instanceof Error ? error.message : String(error));
       }
     }),
-    setGodMode: enabled => { act(game => setGodMode(game, enabled), true); },
+    setGodMode: enabled => act(game => setGodMode(game, enabled), true),
     godSetYouthRating: (code, rating) => act(game => setNationYouthRating(game, code, rating), true),
     godSetNationKits: (code, kits) => act(game => setNationKits(game, code, kits)),
     godAddPlayer: input => act(game => addPlayer(game, input)),
@@ -163,10 +157,9 @@ export const useGameStore = create<GameStore>()((set, get) => {
   };
 });
 
-/** Returns the live game and subscribes the caller to every state change. */
+/** Subscribes to world replacement and to actions that changed the current world. */
 export function useGame(): Game {
-  useGameStore(state => state.tick);
-  const game = useGameStore.getState().game;
+  const game = useGameStore(state => state.game);
   if (!game) throw new Error("No game in progress.");
   return game;
 }

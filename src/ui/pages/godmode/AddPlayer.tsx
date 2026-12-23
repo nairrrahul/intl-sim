@@ -98,7 +98,7 @@ export default function AddPlayer() {
     };
     const result = addPlayer(input);
     if (!result.ok) {
-      setError(result.error ?? "Unable to add player.");
+      setError(result.error);
       return;
     }
     setError(null);

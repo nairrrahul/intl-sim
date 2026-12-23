@@ -369,7 +369,7 @@ function PlayerMetrics({ player, editable }: { player: Player; editable: boolean
       event.preventDefault();
       if (!changed || !overall || !potential) return;
       const result = setRatings(player.id, Number(overall), Number(potential));
-      setError(result.ok ? null : result.error ?? "Unable to update the player.");
+      setError(result.ok ? null : result.error);
     }}>
       <div className="flex flex-wrap items-center gap-3">
         {fields}

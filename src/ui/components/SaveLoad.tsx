@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGameStore } from "../../store/gameStore";
 import { compressText, readSaveText } from "../../engine/save/compression";
 import { parseSaveText } from "../../engine/save/saveFile";
@@ -12,7 +12,7 @@ export function SaveGameButton(props: { className?: string }) {
 
   const save = async () => {
     const result = exportSave();
-    if (!result) return;
+    if (!result.ok) return;
     try {
       const filename = `${result.filename}.gz`;
       const blob = new Blob([await compressText(result.json) as unknown as BlobPart], { type: "application/gzip" });
@@ -30,27 +30,50 @@ export function SaveGameButton(props: { className?: string }) {
   );
 }
 
+type LoadState =
+  | { kind: "idle" | "reading" }
+  | { kind: "confirming"; file: SaveFile; gameId: number }
+  | { kind: "failed"; error: string };
+
 export function LoadGameButton(props: { className?: string; label?: string; confirmReplace?: boolean; onLoaded?: () => void }) {
   const loadSave = useGameStore(s => s.loadSave);
   const input = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<SaveFile | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<LoadState>({ kind: "idle" });
+  const read = useRef<AbortController | null>(null);
+  useEffect(() => () => read.current?.abort(), []);
 
-  const load = (file: SaveFile) => {
-    const problem = loadSave(file);
-    if (problem) setError(problem);
-    setPending(null);
-    if (!problem) props.onLoaded?.();
+  const reset = () => setState({ kind: "idle" });
+  const load = (file: SaveFile, gameId: number) => {
+    if (useGameStore.getState().gameId !== gameId) {
+      setState({ kind: "failed", error: "The current game changed while this save was open. Choose the file again." });
+      return;
+    }
+    const result = loadSave(file);
+    if (result.ok) {
+      reset();
+      props.onLoaded?.();
+    } else {
+      setState({ kind: "failed", error: result.error });
+    }
   };
 
   const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || read.current || state.kind !== "idle") return;
+    const gameId = useGameStore.getState().gameId;
+    const request = new AbortController();
+    read.current = request;
+    setState({ kind: "reading" });
     try {
       const parsed = parseSaveText(await readSaveText(new Uint8Array(await file.arrayBuffer())));
-      if (props.confirmReplace) setPending(parsed);
-      else load(parsed);
-    } catch (e) {
-      setError((e as Error).message);
+      if (request.signal.aborted) return;
+      if (props.confirmReplace) setState({ kind: "confirming", file: parsed, gameId });
+      else load(parsed, gameId);
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setState({ kind: "failed", error: error instanceof Error ? error.message : String(error) });
+      }
+    } finally {
+      read.current = null;
     }
   };
 
@@ -67,33 +90,33 @@ export function LoadGameButton(props: { className?: string; label?: string; conf
           void handleFile(file);
         }}
       />
-      <button className={props.className ?? "btn-ghost"} onClick={() => input.current?.click()}>
-        {props.label ?? "Load game"}
+      <button className={props.className ?? "btn-ghost"} disabled={state.kind !== "idle"} onClick={() => input.current?.click()}>
+        {state.kind === "reading" ? "Reading save…" : props.label ?? "Load game"}
       </button>
 
-      {pending && (
+      {state.kind === "confirming" && (
         <ConfirmDialog
           title="Load saved game"
           confirmLabel="Load game"
           message={
             <div className="space-y-2">
               <p>
-                Load the world saved at season <b>{pending.meta.season}</b>{pending.meta.window ? `, window ${pending.meta.window}` : ""}?
+                Load the world saved at season <b>{state.file.meta.season}</b>{state.file.meta.window ? `, window ${state.file.meta.window}` : ""}?
               </p>
               <p className="text-navy-300 text-xs">
-                Saved {new Date(pending.meta.savedAt).toLocaleString()}. Your current game will be replaced — save it first if you want to keep it.
+                Saved {new Date(state.file.meta.savedAt).toLocaleString()}. Your current game will be replaced — save it first if you want to keep it.
               </p>
             </div>
           }
-          onCancel={() => setPending(null)}
-          onConfirm={() => load(pending)}
+          onCancel={reset}
+          onConfirm={() => load(state.file, state.gameId)}
         />
       )}
-      {error && (
-        <Modal title="Could not load game" onClose={() => setError(null)}>
-          <p className="text-sm">{error}</p>
+      {state.kind === "failed" && (
+        <Modal title="Could not load game" onClose={reset}>
+          <p className="text-sm" role="alert">{state.error}</p>
           <div className="mt-5 text-right">
-            <button className="btn-yellow" onClick={() => setError(null)}>OK</button>
+            <button className="btn-yellow" onClick={reset}>OK</button>
           </div>
         </Modal>
       )}

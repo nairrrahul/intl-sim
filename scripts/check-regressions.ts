@@ -36,7 +36,7 @@ async function runCycle(directory?: string) {
       const previous = getActiveWindow(game.world.international.windows);
       assert.ok(previous, "A running season has an open window");
       const result = simulateNextMatchday(game);
-      assert.ok(result.ok, result.error);
+      if (!result.ok) assert.fail(result.error);
       const open = getActiveWindow(game.world.international.windows);
       if (directory && !checkedSecondLeg && open?.rounds.some(round =>
         round.kind === "goldCupPlayoff" && round.leg === 2 && round.matchday === open.matchdaysPlayed + 1)) {

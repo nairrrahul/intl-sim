@@ -268,15 +268,15 @@ function isUnplayedMatch(value: unknown): value is InternationalMatch {
  * Walks every competition's state and collects the unplayed fixtures it holds. Matches inherit the
  * year and window of the window record that contains them when they carry none themselves.
  */
-function collectUnplayedMatches(state: InternationalState, version?: number): Map<string, InternationalMatch> {
-  if (version !== undefined && unplayedCache?.state === state && unplayedCache.version === version) return unplayedCache.value;
+function collectUnplayedMatches(state: InternationalState, revision?: number): Map<string, InternationalMatch> {
+  if (revision !== undefined && unplayedCache?.state === state && unplayedCache.revision === revision) return unplayedCache.value;
   const value = findUnplayedMatches(state);
-  if (version !== undefined) unplayedCache = { state, version, value };
+  if (revision !== undefined) unplayedCache = { state, revision, value };
   return value;
 }
 
 /** The last result, reused while the game has not changed (the walk below touches every competition). */
-let unplayedCache: { state: InternationalState; version: number; value: Map<string, InternationalMatch> } | null = null;
+let unplayedCache: { state: InternationalState; revision: number; value: Map<string, InternationalMatch> } | null = null;
 
 function findUnplayedMatches(state: InternationalState): Map<string, InternationalMatch> {
   const roots: unknown[] = [
@@ -429,8 +429,8 @@ function projectWorldCupFixtures(state: InternationalState, code: string, curren
   return projected;
 }
 
-function scheduledRows(state: InternationalState, code: string, currentYear: number, youth: boolean, version?: number): NationMatchRow[] {
-  const candidates = collectUnplayedMatches(state, version);
+function scheduledRows(state: InternationalState, code: string, currentYear: number, youth: boolean, revision?: number): NationMatchRow[] {
+  const candidates = collectUnplayedMatches(state, revision);
   const ownCandidates = [...candidates.values()].filter(match => (match.home === code || match.away === code) && isYouthMatch(match) === youth);
 
   const scheduled: InternationalMatch[] = ownCandidates.filter(match =>
@@ -480,16 +480,16 @@ function scheduledRows(state: InternationalState, code: string, currentYear: num
 
 /**
  * Played matches and scheduled fixtures for a nation's senior team (or, with `team: "u20"`, its U20 team),
- * oldest first. Pass the game's version to reuse the (expensive) search for scheduled fixtures between changes.
+ * oldest first. Pass the game's revision to reuse the (expensive) search for scheduled fixtures between changes.
  */
 export function getNationMatches(
   state: InternationalState,
   code: string,
   currentYear: number,
-  options: { team?: "senior" | "u20"; version?: number } = {}
+  options: { team?: "senior" | "u20"; revision?: number } = {}
 ): NationMatchRow[] {
   const youth = options.team === "u20";
-  const rows = [...playedRows(state, code, youth), ...scheduledRows(state, code, currentYear, youth, options.version)];
+  const rows = [...playedRows(state, code, youth), ...scheduledRows(state, code, currentYear, youth, options.revision)];
   rows.sort((a, b) =>
     a.year - b.year || a.windowId.localeCompare(b.windowId) || Number(a.scheduled) - Number(b.scheduled));
   return rows;

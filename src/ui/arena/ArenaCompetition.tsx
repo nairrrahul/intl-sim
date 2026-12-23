@@ -16,11 +16,13 @@ function competitionName(code: string) {
     code.startsWith("NL") ? `${code.slice(2)} Nations League` : code);
 }
 
+type ResetMode = "all" | "competition";
+
 export function ArenaCompetition({ arena, onChange, onReset }: {
-  arena: Arena; onChange: () => void; onReset: (keepSquads: boolean) => void;
+  arena: Arena; onChange: () => void; onReset: (mode: ResetMode) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [resetMode, setResetMode] = useState<"all" | "competition" | null>(null);
+  const [resetMode, setResetMode] = useState<ResetMode | null>(null);
   const [error, setError] = useState("");
   const { progress } = arena;
   const active = progress.kind === "active" ? arena.stages[progress.index] : undefined;
@@ -100,7 +102,7 @@ export function ArenaCompetition({ arena, onChange, onReset }: {
         <p className="text-sm text-navy-200">This clears the current Arena competition and its results.</p>
         <div className="mt-5 flex justify-end gap-2">
           <button className="btn-ghost" onClick={() => setResetMode(null)}>Cancel</button>
-          <button className="btn-yellow" onClick={() => onReset(resetMode === "competition")}>
+          <button className="btn-yellow" onClick={() => onReset(resetMode)}>
             {resetMode === "all" ? "Choose Files" : "Choose Competition File"}
           </button>
         </div>

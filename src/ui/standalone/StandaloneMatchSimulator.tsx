@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { playSquadMatch } from "../../engine/arena/matches";
 import type { ArenaTeam } from "../../engine/arena/types";
 import { getInternationalCupStandings } from "../../engine/international/competitions/cupCommon";
@@ -15,18 +16,29 @@ import { StandaloneMatch } from "./StandaloneMatch";
 const root = "/standalone-match-simulator";
 const title = "Standalone Match Simulator";
 
+type SquadUpload =
+  | { kind: "choosing" | "reading" }
+  | { kind: "failed"; error: string }
+  | { kind: "ready"; filename: string; teams: Map<string, ArenaTeam> };
+
+type MatchDialog =
+  | { kind: "closed" | "confirm-clear" }
+  | { kind: "review"; entries: ReturnType<typeof parseMatchEntries> };
+
 export default function StandaloneMatchSimulator() {
   const squadInput = useRef<HTMLInputElement>(null);
-  const [loadedSquads, setLoadedSquads] = useState<{ filename: string; teams: Map<string, ArenaTeam> } | null>(null);
+  const [squads, setSquads] = useState<SquadUpload>({ kind: "choosing" });
   const [matches, setMatches] = useState<InternationalMatch[]>([]);
   const [draft, setDraft] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState<ReturnType<typeof parseMatchEntries> | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [dialog, setDialog] = useState<MatchDialog>({ kind: "closed" });
   const [skipClearConfirmation, setSkipClearConfirmation] = useState(false);
   const [generateStandings, setGenerateStandings] = useState(false);
-  const teams = loadedSquads?.teams;
+  const location = useLocation();
+  useEffect(() => setDialog({ kind: "closed" }), [location.pathname]);
+  const teams = squads.kind === "ready" ? squads.teams : undefined;
+  const pending = dialog.kind === "review" ? dialog.entries : undefined;
+  const closeDialog = () => setDialog({ kind: "closed" });
   const unplayedMatches = matches.filter(match => !match.goalInfo);
   const standings = useMemo(() => {
     if (!generateStandings) return null;
@@ -43,12 +55,12 @@ export default function StandaloneMatchSimulator() {
   async function upload(event: React.FormEvent) {
     event.preventDefault();
     const file = squadInput.current?.files?.[0];
-    if (!file) return;
-    setError("");
-    setLoading(true);
+    if (!file || squads.kind === "reading" || squads.kind === "ready") return;
+    setSquads({ kind: "reading" });
     try {
       const { filename, data } = await readSimulatorSquads(file);
-      setLoadedSquads({
+      setSquads({
+        kind: "ready",
         filename,
         teams: new Map(data.squads.map(squad => [squad.nationCode, {
           code: squad.nationCode, name: squad.nationName, confederation: getConfederation(squad.nationCode),
@@ -56,9 +68,7 @@ export default function StandaloneMatchSimulator() {
         }]))
       });
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Unable to load the squad file.");
-    } finally {
-      setLoading(false);
+      setSquads({ kind: "failed", error: error instanceof Error ? error.message : "Unable to load the squad file." });
     }
   }
 
@@ -67,14 +77,14 @@ export default function StandaloneMatchSimulator() {
       setMatches(current => [...current, ...pairs.map(({ home, away }) => createMatch(home, away, "friendly"))]);
       setDraft("");
     }
-    setPending(null);
+    closeDialog();
   }
 
   function submitMatches(event: React.FormEvent) {
     event.preventDefault();
     if (!teams || !draft.trim()) return;
     const entries = parseMatchEntries(draft, teams);
-    if (entries.issues.length) setPending(entries);
+    if (entries.issues.length) setDialog({ kind: "review", entries });
     else addMatches(entries.pairs);
   }
 
@@ -95,7 +105,7 @@ export default function StandaloneMatchSimulator() {
   function clearMatches() {
     setMatches([]);
     setError("");
-    setConfirmClear(false);
+    closeDialog();
   }
 
   return (
@@ -119,13 +129,15 @@ export default function StandaloneMatchSimulator() {
         </label>
       </>}
       main={<>
-        <PageHeader title={title} subtitle={loadedSquads?.filename} />
+        <PageHeader title={title} subtitle={squads.kind === "ready" ? squads.filename : undefined} />
         {!teams ? (
           <Panel title="Load squads" className="max-w-3xl">
             <form className="space-y-5 p-4 sm:p-6" onSubmit={upload}>
               <SimulatorSquadInput inputRef={squadInput} />
-              {error && <p className="text-sm text-red-300" role="alert">{error}</p>}
-              <button type="submit" className="btn-yellow" disabled={loading}>{loading ? "Loading…" : "Load Squads"}</button>
+              {squads.kind === "failed" && <p className="text-sm text-red-300" role="alert">{squads.error}</p>}
+              <button type="submit" className="btn-yellow" disabled={squads.kind === "reading"}>
+                {squads.kind === "reading" ? "Loading…" : "Load Squads"}
+              </button>
             </form>
           </Panel>
         ) : (
@@ -150,7 +162,8 @@ export default function StandaloneMatchSimulator() {
             {matches.length > 0 && (
               <Panel title="Matches" right={
                 <span className="flex flex-wrap justify-end gap-2">
-                  <button type="button" className="btn-ghost btn-sm" onClick={skipClearConfirmation ? clearMatches : () => setConfirmClear(true)}>
+                  <button type="button" className="btn-ghost btn-sm"
+                    onClick={skipClearConfirmation ? clearMatches : () => setDialog({ kind: "confirm-clear" })}>
                     Clear Matches
                   </button>
                   <button type="button" className="btn-yellow btn-sm"
@@ -169,18 +182,18 @@ export default function StandaloneMatchSimulator() {
             )}
           </div>
         )}
-        {confirmClear && <ConfirmDialog
+        {dialog.kind === "confirm-clear" && <ConfirmDialog
           title="Clear matches?"
           message="This removes the matches in the panel and their results."
           confirmLabel="Clear Matches"
-          onCancel={() => setConfirmClear(false)}
+          onCancel={closeDialog}
           onConfirm={clearMatches}
         />}
         {pending && <ConfirmDialog
           title="Check your match entries"
           confirmLabel="Continue"
           cancelLabel="Go Back"
-          onCancel={() => setPending(null)}
+          onCancel={closeDialog}
           onConfirm={() => addMatches(pending.pairs)}
           message={<div className="space-y-3">
             <p>{pending.pairs.length > 0

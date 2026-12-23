@@ -109,6 +109,7 @@ interface CompletedWindow {
 interface AdvancementFailure {
   kind: "failed";
   error: string;
+  changed: boolean;
 }
 
 export type MatchdayOutcome = PlayedMatchday | CompletedWindow | AdvancementFailure;
@@ -122,8 +123,8 @@ export function getSimulationFailure(world: World): string | undefined {
   return simulationFailures.get(world);
 }
 
-function failure(error: string): AdvancementFailure {
-  return { kind: "failed", error };
+function failure(error: string, changed = false): AdvancementFailure {
+  return { kind: "failed", error, changed };
 }
 
 /** Plays one matchday, or closes an empty window. A completed window opens its successor before returning. */
@@ -177,13 +178,16 @@ export function playMatchday(world: World): MatchdayOutcome {
     const detail = error instanceof Error ? error.message : String(error);
     const message = `Simulation stopped while advancing ${window.label} (${detail}). Load an earlier save or start a new game to continue.`;
     simulationFailures.set(world, message);
-    return failure(message);
+    return failure(message, true);
   }
 }
 
 /** Advances through the open window without playing any matchdays in the successor. */
 export function playWindow(world: World): WindowOutcome {
   let outcome = playMatchday(world);
-  while (outcome.kind === "matchday-played") outcome = playMatchday(world);
+  while (outcome.kind === "matchday-played") {
+    outcome = playMatchday(world);
+    if (outcome.kind === "failed") return { ...outcome, changed: true };
+  }
   return outcome;
 }

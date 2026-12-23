@@ -83,6 +83,9 @@ senior and U20 squad selection, rating fallback, and restoring the imported line
 Phase 6 checks nationality rule precedence, simultaneous release decisions and deadline fallback,
 first senior-cap locks, youth appearances, and save reloads after God Mode switches. Legacy cases
 also cover undated commitments and cap histories that list two nations.
+Phase 7 checks that successful and silent mutations publish one game revision, while rejected
+actions and no-ops leave it alone. It also checks that partial simulation failures refresh the
+store, replacing the world resets its revision, and fixture projections follow match results.
 
 The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
 medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.

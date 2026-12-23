@@ -13,12 +13,13 @@ function useInsights(competition: CompetitionKey, edition: CupEditionLike) {
   const game = useGame();
   const state = game.world.international;
   const playersById = getPlayersById(game.world.players);
-  const finished = edition.completed && edition.predictedRanking !== undefined;
+  const frozenLeaders = edition.statLeaders;
   // Live results change with every simulated match; frozen ones never do.
-  const liveKey = finished ? 0 : game.version;
-  const ranking = useMemo(() => getPredictedRanking(edition), [edition]);
-  const actualRanking = useMemo(() => getActualRanking(edition), [edition]);
-  const leaders = useMemo(() => getStatLeaders(state, competition, edition, playersById), [state, competition, edition, playersById, liveKey]);
+  const liveKey = frozenLeaders ? 0 : game.revision;
+  const ranking = getPredictedRanking(edition);
+  const actualRanking = getActualRanking(edition);
+  const leaders = useMemo(() => frozenLeaders ?? getStatLeaders(state, competition, edition, playersById),
+    [state, competition, edition, playersById, liveKey, frozenLeaders]);
   return { ranking, actualRanking, leaders, playersById };
 }
 

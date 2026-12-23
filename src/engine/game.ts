@@ -1,28 +1,22 @@
 import { SEASON_START_YEAR } from "./config";
 import { LAST_WINDOW_ID, getActiveWindow } from "./international/calendar/windows";
 import { getWindowMatchdayCount } from "./international/lanes";
-import { randInt } from "./shared/random";
-import type { InternationalMatch } from "./international/types";
 import { createWorld, getSimulationFailure, playMatchday, playWindow } from "./world/lifecycle";
 import type { Player } from "./players/types";
 import type { World } from "./world/world";
+import { actionFailed } from "./actionResult";
+import type { ActionResult } from "./actionResult";
 
-/** What the UI holds: the world plus a counter bumped after every mutation. */
+export type { ActionResult } from "./actionResult";
+
+/** The store publishes a new snapshot and revision when the world changes. */
 export interface Game {
   world: World;
-  version: number;
-}
-
-export interface ActionResult {
-  ok: boolean;
-  message?: string;
-  error?: string;
-  /** Optional link shown with the success toast. */
-  link?: { to: string; label: string };
+  revision: number;
 }
 
 export function createGame(): Game {
-  return { world: createWorld(), version: 0 };
+  return { world: createWorld(), revision: 0 };
 }
 
 export function getPlayer(game: Game, playerId: string): Player | null {
@@ -31,56 +25,43 @@ export function getPlayer(game: Game, playerId: string): Player | null {
 
 export function toggleShortlist(game: Game, playerId: string): ActionResult {
   const player = getPlayer(game, playerId);
-  if (!player) return { ok: false, error: "Player not found." };
+  if (!player) return actionFailed("Player not found.");
   player.isShortlisted = !player.isShortlisted;
-  return { ok: true };
-}
-
-/** Assigns and stores stoppage-time display labels for goals when their match report is first opened. */
-export function initializeGoalDisplayMinutes(game: Game, matches: InternationalMatch[]): ActionResult {
-  for (const match of matches) {
-    for (const goal of match.goalInfo?.goals ?? []) {
-      if (goal.displayMinute !== undefined || ![45, 90, 105, 120].includes(goal.minute)) continue;
-      if (goal.minute < 91) {
-        goal.displayMinute = `${goal.minute}+${randInt(1, 5)}`;
-      } else {
-        const stoppage = randInt(0, 2);
-        goal.displayMinute = stoppage > 0 ? `${goal.minute}+${stoppage}` : String(goal.minute);
-      }
-    }
-  }
-  return { ok: true };
+  return { ok: true, changed: true };
 }
 
 /** Plays the next matchday of the open window. */
 export function simulateNextMatchday(game: Game): ActionResult {
   const outcome = playMatchday(game.world);
-  return outcome.kind === "failed" ? { ok: false, error: outcome.error } : { ok: true };
+  return outcome.kind === "failed" ? actionFailed(outcome.error, outcome.changed) : { ok: true, changed: true };
 }
 
 /** Plays the rest of the open window. */
 export function simulateRestOfWindow(game: Game): ActionResult {
   const outcome = playWindow(game.world);
-  return outcome.kind === "failed" ? { ok: false, error: outcome.error } : { ok: true };
+  return outcome.kind === "failed" ? actionFailed(outcome.error, outcome.changed) : { ok: true, changed: true };
 }
 
 /** Plays `count` whole windows, starting with the open one. */
 export function simulateWindows(game: Game, count: number): ActionResult {
+  if (!Number.isSafeInteger(count) || count < 0) return actionFailed("Enter a whole number of windows to simulate.");
   for (let played = 0; played < count; played++) {
     const result = simulateRestOfWindow(game);
-    if (!result.ok) return result;
+    if (!result.ok) return { ...result, changed: result.changed || played > 0 };
   }
-  return { ok: true };
+  return { ok: true, changed: count > 0 };
 }
 
 /** Plays windows until the current season's last window has been played. */
 export function finishSeason(game: Game): ActionResult {
   const seasonYear = game.world.year;
+  let changed = false;
   while (game.world.year === seasonYear) {
     const result = simulateRestOfWindow(game);
-    if (!result.ok) return result;
+    if (!result.ok) return { ...result, changed: result.changed || changed };
+    changed = true;
   }
-  return { ok: true };
+  return { ok: true, changed };
 }
 
 export interface WindowProgress {

@@ -1,3 +1,5 @@
+import { actionFailed } from "../actionResult";
+import type { ActionResult } from "../actionResult";
 import { assertValidCompetitionInformation } from "./competitionStages";
 import type { CompetitionStage } from "./competitionStages";
 import type {
@@ -78,19 +80,21 @@ export type PlayedMatch = InternationalMatch & { goalInfo: MatchGoalInfo };
 
 export const isPlayed = (match: InternationalMatch): match is PlayedMatch => match.goalInfo !== null;
 
-export function setMatchRig(match: InternationalMatch, homeGoals: number, awayGoals: number): string | null {
-  if (isPlayed(match)) return "This match has already been played.";
+export function setMatchRig(match: InternationalMatch, homeGoals: number, awayGoals: number): ActionResult {
+  if (isPlayed(match)) return actionFailed("This match has already been played.");
   for (const goals of [homeGoals, awayGoals]) {
-    if (!Number.isInteger(goals) || goals < 0 || goals > 99) return "Goals must be whole numbers from 0 to 99.";
+    if (!Number.isInteger(goals) || goals < 0 || goals > 99) return actionFailed("Goals must be whole numbers from 0 to 99.");
   }
+  if (match.rigged?.homeGoals === homeGoals && match.rigged.awayGoals === awayGoals) return { ok: true, changed: false };
   match.rigged = { homeGoals, awayGoals };
-  return null;
+  return { ok: true, changed: true };
 }
 
-export function clearMatchRig(match: InternationalMatch): string | null {
-  if (isPlayed(match)) return "This match has already been played.";
+export function clearMatchRig(match: InternationalMatch): ActionResult {
+  if (isPlayed(match)) return actionFailed("This match has already been played.");
+  if (!Object.hasOwn(match, "rigged")) return { ok: true, changed: false };
   delete match.rigged;
-  return null;
+  return { ok: true, changed: true };
 }
 
 export const getCompetitionName = (match: InternationalMatch): CompetitionName | null =>

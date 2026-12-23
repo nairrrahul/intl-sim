@@ -97,7 +97,7 @@ function checkManualSwitch(game: Game) {
   const historyStart = world.associationChanges.length;
   assert.ok(setGodMode(game, true).ok);
   const result = forcePlayerCommitment(game, player.id, "MEX");
-  assert.ok(result.ok, result.error);
+  if (!result.ok) assert.fail(result.error);
   assert.equal(player.primaryNationality, "MEX");
   assert.equal(player.secondaryNationality, "USA");
   assert.deepEqual([getSeniorNationCode(player), getYouthNationCode(player)], ["MEX", "MEX"]);
@@ -157,7 +157,9 @@ function checkYouthAndSeniorAppearances(game: Game) {
   assert.equal(window.callUps.USA, usaCallUp);
   assert.equal(world.associationChanges.length, historyStart);
   assert.ok(setGodMode(game, true).ok);
-  assert.match(forcePlayerCommitment(game, player.id, "MEX").error ?? "", /senior cap permanently locks/);
+  const blocked = forcePlayerCommitment(game, player.id, "MEX");
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /senior cap permanently locks/);
 }
 
 export function checkNationalityCommitments(game: Game) {

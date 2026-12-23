@@ -56,12 +56,12 @@ function UpcomingMatch({ code }: { code: string }) {
         game.world.international,
         code,
         game.world.year,
-        { team: "senior", version: game.version }
+        { team: "senior", revision: game.revision }
       ).find(row => row.scheduled) ?? null,
     [
       game.world.international,
       game.world.year,
-      game.version,
+      game.revision,
       code
     ]
   );

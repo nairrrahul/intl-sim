@@ -38,8 +38,8 @@ import StandaloneMatchSimulator from "./ui/standalone/StandaloneMatchSimulator";
 const WORLD_CUP_QUALIFYING_CONFEDERATIONS = ["UEFA", "CONCACAF", "CONMEBOL", "OFC", "AFC", "CAF"] as const;
 
 export default function App() {
-  useGameStore(state => state.tick);
-  const game = useGameStore(state => state.game);
+  const hasGame = useGameStore(state => state.game !== null);
+  const gameId = useGameStore(state => state.gameId);
   const arena = useMatch("/competition-arena/*");
   const standalone = useMatch("/standalone-match-simulator/*");
   const start = useMatch("/start");
@@ -50,10 +50,10 @@ export default function App() {
       <Route path="/standalone-match-simulator/*" element={<StandaloneMatchSimulator />} />
     </Routes>
   );
-  if (start || !game) return <Start />;
+  if (start || !hasGame) return <Start />;
 
   return (
-    <Layout>
+    <Layout key={gameId}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/settings" element={<Settings />} />
@@ -65,7 +65,7 @@ export default function App() {
 
         {/* God Mode */}
         <Route path="/god/add-player" element={<AddPlayer />} />
-            <Route path="/god/rig-tournament-hosts" element={<RigTournamentHosts />} />
+        <Route path="/god/rig-tournament-hosts" element={<RigTournamentHosts />} />
 
         {/* International competitions */}
         <Route path="/international" element={<Windows />} />

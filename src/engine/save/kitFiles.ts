@@ -17,20 +17,21 @@ export function exportNationKits(world: World): Record<string, NationKitsConfig>
 }
 
 /** Validates the entire file before applying it. Nations omitted from the file keep their kits. */
-export function importNationKits(world: World, parsed: unknown): number {
+export function importNationKits(world: World, parsed: unknown): { count: number; changed: boolean } {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Object.keys(parsed).length) {
     throw new Error("The kits file must contain at least one nation's kits.");
   }
 
   const overrides = { ...world.nationKitOverrides };
   const entries = Object.entries(parsed);
+  let changed = false;
   for (const [code, config] of entries) {
     if (!Object.hasOwn(world.international.nations, code)) throw new Error(`Unknown nation in kits file: ${code}.`);
     if (!isValidNationKits(config)) {
       throw new Error(`Invalid kits for ${code}. Include home and away kits with valid presets and six-digit hex colors.`);
     }
-    storeNationKits(overrides, code, config);
+    if (storeNationKits(overrides, code, config)) changed = true;
   }
-  world.nationKitOverrides = overrides;
-  return entries.length;
+  if (changed) world.nationKitOverrides = overrides;
+  return { count: entries.length, changed };
 }

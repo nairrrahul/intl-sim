@@ -60,7 +60,7 @@ export type MatchSide = "home" | "away";
 
 export interface GoalEvent {
   minute: number;
-  /** Frozen stoppage-time label, assigned the first time match details are opened. */
+  /** Optional stoppage-time label retained from saves that include it. */
   displayMinute?: string;
   side: MatchSide;
   /** Player ID of the scorer. */

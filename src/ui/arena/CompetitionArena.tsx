@@ -8,17 +8,22 @@ import { ArenaUpload } from "./ArenaUpload";
 
 const root = "/competition-arena";
 
+type ArenaSession =
+  | { kind: "upload"; retainedSquads?: LoadedSquads }
+  | { kind: "competition"; arena: Arena; squads: LoadedSquads };
+
 export default function CompetitionArena() {
   const navigate = useNavigate();
-  const [arena, setArena] = useState<Arena | null>(null);
-  const [loadedSquads, setLoadedSquads] = useState<LoadedSquads | null>(null);
+  const [session, setSession] = useState<ArenaSession>({ kind: "upload" });
+  const arena = session.kind === "competition" ? session.arena : undefined;
 
   const onLoad = (value: Arena, squads: LoadedSquads) => {
-    setArena(value);
-    setLoadedSquads(squads);
+    setSession({ kind: "competition", arena: value, squads });
     navigate(root, { replace: true });
   };
-  const onChange = () => { if (arena) setArena({ ...arena }); };
+  const onChange = () => setSession(current =>
+    current.kind === "competition" ? { ...current, arena: { ...current.arena } } : current
+  );
 
   return <SquadSimulatorLayout
     root={root}
@@ -28,11 +33,10 @@ export default function CompetitionArena() {
     youth={arena?.competition.teamCategory === "u20"}
     getMatches={() => arena?.stages.flatMap(stage => stage.days.flatMap(day => day.matches)) ?? []}
     onChange={onChange}
-    main={arena
-      ? <ArenaCompetition arena={arena} onChange={onChange} onReset={keepSquads => {
-          if (!keepSquads) setLoadedSquads(null);
-          setArena(null);
+    main={session.kind === "competition"
+      ? <ArenaCompetition arena={session.arena} onChange={onChange} onReset={mode => {
+          setSession({ kind: "upload", retainedSquads: mode === "competition" ? session.squads : undefined });
         }} />
-      : <ArenaUpload retainedSquads={loadedSquads} onClearSquads={() => setLoadedSquads(null)} onLoad={onLoad} />}
+      : <ArenaUpload retainedSquads={session.retainedSquads} onClearSquads={() => setSession({ kind: "upload" })} onLoad={onLoad} />}
   />;
 }

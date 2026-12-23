@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { POSITION_ORDER } from "../../../engine/players/positions";
 import { getNationName, nationInfo } from "../../../engine/nations/nations";
-import { useGame, useGameStore } from "../../../store/gameStore";
+import { useGame } from "../../../store/gameStore";
 import {
   Empty, NationTag, OvrBadge, PageHeader, Panel, PlayerLink, PosBadge, RetiringMark } from "../../components/common";
 
@@ -49,13 +49,12 @@ function withinRange(value: number, min: string, max: string): boolean {
 
 export default function PlayerSearch() {
   const game = useGame();
-  const tick = useGameStore(state => state.tick);
   const filters = usePlayerSearchFilters();
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const entries = useMemo(() => game.world.players.filter(player => !player.isRetired), [game, tick]);
+  const entries = useMemo(() => game.world.players.filter(player => !player.isRetired), [game]);
   const nationalityOptions = useMemo(() =>
     Object.values(nationInfo)
       .map(nation => nation.threeLetterCode)

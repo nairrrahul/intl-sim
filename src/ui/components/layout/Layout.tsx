@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useGame, useGameStore } from "../../../store/gameStore";
+import { useGame } from "../../../store/gameStore";
 import { SearchBar } from "./SearchBar";
 import { Sidebar } from "./Sidebar";
 import { SettingsMenu } from "./SettingsMenu";
@@ -10,7 +10,6 @@ import { MatchInteractionsProvider } from "../matchInteractions";
 
 export function Layout(props: { children: ReactNode }) {
   const game = useGame();
-  const gameId = useGameStore(s => s.gameId);
   return (
     <MatchInteractionsProvider godMode={game.world.godMode}>
     <div className="h-full flex">
@@ -23,7 +22,7 @@ export function Layout(props: { children: ReactNode }) {
             <SettingsMenu />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6" key={gameId}>
+        <main className="flex-1 overflow-y-auto p-6">
           {props.children}
         </main>
       </div>

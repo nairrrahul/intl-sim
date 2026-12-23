@@ -53,7 +53,7 @@ export function gameFromSave(input: SaveFile): Game {
     throw new Error(`Could not restore saved tournament insights: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error });
   }
-  return { world, version: 0 };
+  return { world, revision: 0 };
 }
 
 function compareReloadedWorld(game: Game, json: string): string | null {

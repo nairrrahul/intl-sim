@@ -33,7 +33,13 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
   }, [teams]);
 
   function changeRigging(enabled: boolean) {
-    if (!enabled) for (const match of getMatches()) clearMatchRig(match);
+    if (!enabled) {
+      let changed = false;
+      for (const match of getMatches()) {
+        if (match.rigged && clearMatchRig(match).changed) changed = true;
+      }
+      if (changed) onChange();
+    }
     setRigging(enabled);
   }
 
@@ -66,13 +72,14 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
       <NationLinkDestination.Provider value={code => `${root}/squads?nation=${encodeURIComponent(code)}`}>
         <MatchInteractionsProvider godMode={rigging} actions={{
           rig: (match, home, away) => {
-            const error = setMatchRig(match, home, away);
-            if (error) return { ok: false, error };
-            onChange();
-            return { ok: true };
+            const result = setMatchRig(match, home, away);
+            if (result.changed) onChange();
+            return result;
           },
           clearRig: match => {
-            if (!clearMatchRig(match)) onChange();
+            const result = clearMatchRig(match);
+            if (result.changed) onChange();
+            return result;
           },
           renderPlayer: id => playerNames.get(id) ?? "Unknown player"
         }}>

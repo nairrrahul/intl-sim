@@ -93,7 +93,7 @@ export function checkRoundMetadataMigration(game: Game, checkPlayoff = false) {
     try {
       Math.random = seededRandom(42);
       const result = simulateNextMatchday(migrated);
-      assert.ok(result.ok, result.error);
+      if (!result.ok) assert.fail(result.error);
       assert.ok(migrated.world.international.goldCup.playoffEditions.find(edition =>
         edition.id === next.playoffId)?.completed, "The second leg must settle the playoff independently of its label");
     } finally {
@@ -239,9 +239,14 @@ export async function checkSaveValidation(game: Game) {
   world.international.windows.push({ ...open });
   const twoWindows = { ...file, ...serializeGraph({ world }) };
   const store = useGameStore.getState();
-  assert.equal(store.loadSave(file), null);
+  assert.deepEqual(store.loadSave(file), { ok: true, changed: true });
   const installed = useGameStore.getState().game;
-  assert.match(store.loadSave(twoWindows) ?? "", /invalid open international window/);
+  const gameId = useGameStore.getState().gameId;
+  const rejected = store.loadSave(twoWindows);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.changed, false);
+  assert.match(rejected.error, /invalid open international window/);
+  assert.equal(useGameStore.getState().gameId, gameId);
   assert.strictEqual(useGameStore.getState().game, installed, "A rejected file must not replace the current game");
   world.international.windows.pop();
 

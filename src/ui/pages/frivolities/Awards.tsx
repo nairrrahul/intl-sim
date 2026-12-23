@@ -29,7 +29,6 @@ type AwardTab = "goldenBoot" | "goldenGlove" | "youngTalent" | "ballonDor";
 export default function Awards() {
   const [tab, setTab] = useState<AwardTab>("goldenBoot");
   const game = useGameStore(state => state.game);
-  useGameStore(state => state.tick);
 
   if (!game) return null;
 

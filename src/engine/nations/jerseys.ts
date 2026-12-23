@@ -51,18 +51,24 @@ function copyJersey({ style, primary, secondary, text }: JerseyConfig): JerseyCo
   return { style, primary, secondary, text };
 }
 
-export function storeNationKits(overrides: NationKitOverrides, code: string, kits: NationKitsConfig): void {
+function sameKits(a: NationKitsConfig | undefined, b: NationKitsConfig): boolean {
+  return !!a && sameJersey(a.home, b.home) && sameJersey(a.away, b.away) && sameJersey(a.third, b.third);
+}
+
+export function storeNationKits(overrides: NationKitOverrides, code: string, kits: NationKitsConfig): boolean {
   const defaults = defaultKits[code];
-  if (defaults && sameJersey(kits.home, defaults.home) && sameJersey(kits.away, defaults.away)
-      && sameJersey(kits.third, defaults.third)) {
+  if (sameKits(defaults, kits)) {
+    if (!Object.hasOwn(overrides, code)) return false;
     delete overrides[code];
-    return;
+    return true;
   }
+  if (sameKits(overrides[code], kits)) return false;
   overrides[code] = {
     home: copyJersey(kits.home),
     away: copyJersey(kits.away),
     ...(kits.third ? { third: copyJersey(kits.third) } : {})
   };
+  return true;
 }
 
 function isValidJersey(value: unknown): value is JerseyConfig {

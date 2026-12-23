@@ -1,4 +1,6 @@
 import type { ActionResult, Game } from "./game";
+import { actionFailed as fail } from "./actionResult";
+import type { ActionFailure } from "./actionResult";
 import { getNationName, isValidNationCode } from "./nations/nations";
 import { getNationKits, isValidNationKits, storeNationKits } from "./nations/jerseys";
 import type { NationKitsConfig } from "./nations/jerseys";
@@ -21,15 +23,14 @@ import { createSeasonRow, getSeasonRow } from "./players/progression";
 import { capSecondPositionOveralls } from "./players/secondPositions";
 import type { Player, Position, SecondPosition } from "./players/types";
 
-const fail = (error: string): ActionResult => ({ ok: false, error });
-
-function requireGodMode(game: Game): ActionResult | null {
+function requireGodMode(game: Game): ActionFailure | null {
   return game.world.godMode ? null : fail("God Mode is not enabled.");
 }
 
 export function setGodMode(game: Game, enabled: boolean): ActionResult {
+  if (game.world.godMode === enabled) return { ok: true, changed: false };
   game.world.godMode = enabled;
-  return { ok: true };
+  return { ok: true, changed: true };
 }
 
 /** Updates hosts for an international tournament that has not entered its qualifying/draw phase. */
@@ -60,9 +61,11 @@ export function setCompetitionHosts(
   );
   if (errors.length) return fail(errors.join(" "));
 
+  const value = normalizedHosts.join("|");
+  const changed = international.fixedCompetitionHosts[competition]?.[yearKey] !== value;
   international.fixedCompetitionHosts[competition] ??= {};
-  international.fixedCompetitionHosts[competition][yearKey] = normalizedHosts.join("|");
-  return { ok: true, message: `Updated ${competition} ${year} hosts.` };
+  international.fixedCompetitionHosts[competition][yearKey] = value;
+  return { ok: true, changed, message: `Updated ${competition} ${year} hosts.` };
 }
 
 export const YOUTH_RATING_MIN = 0;
@@ -77,8 +80,10 @@ export function setNationYouthRating(game: Game, code: string, rating: number): 
   if (!Number.isFinite(rating) || rating < YOUTH_RATING_MIN || rating > YOUTH_RATING_MAX) {
     return fail(`Youth rating must be from ${YOUTH_RATING_MIN} to ${YOUTH_RATING_MAX}.`);
   }
-  nation.youthRating = Math.round(rating);
-  return { ok: true };
+  const rounded = Math.round(rating);
+  const changed = rounded !== nation.youthRating;
+  nation.youthRating = rounded;
+  return { ok: true, changed };
 }
 
 export function setNationKits(game: Game, code: string, kits: NationKitsConfig): ActionResult {
@@ -91,8 +96,8 @@ export function setNationKits(game: Game, code: string, kits: NationKitsConfig):
   if (!isValidNationKits(kits)) {
     return fail("Choose a valid preset and colors for every kit.");
   }
-  storeNationKits(nationKitOverrides, code, kits);
-  return { ok: true, message: `Updated kits for ${getNationName(code)}.` };
+  const changed = storeNationKits(nationKitOverrides, code, kits);
+  return { ok: true, changed, message: `Updated kits for ${getNationName(code)}.` };
 }
 
 export interface AddPlayerInput {
@@ -110,7 +115,7 @@ export interface AddPlayerInput {
 }
 
 /** Adds a custom player to the pool and refreshes the nation's squad. */
-export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { playerID?: string } {
+export function addPlayer(game: Game, input: AddPlayerInput): ActionResult<{ playerID: string }> {
   const blocked = requireGodMode(game);
   if (blocked) return blocked;
   if (!Number.isInteger(input.age) || input.age < PLAYER_AGE_MIN || input.age > PLAYER_AGE_MAX) {
@@ -182,6 +187,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult & { p
   refreshNationalitySquads(world, [primaryNationality]);
   return {
     ok: true,
+    changed: true,
     message: `Added ${getPlayerName(player)}.`,
     link: { to: `/player/${player.id}`, label: "View Player" },
     playerID: player.id
@@ -207,11 +213,12 @@ export function setNationFormation(game: Game, code: string, formation: string, 
     return fail(`${code} cannot field a ${formation}.`);
   }
   const squad = team === "senior" ? nation : nation.u20;
+  if (squad.formationLocked && squad.formation === formation) return { ok: true, changed: false };
   squad.formation = formation;
   squad.formationLocked = true;
   refreshNationSquad(game.world, nation);
   invalidateNationalityOpportunityCache(game.world);
-  return { ok: true };
+  return { ok: true, changed: true };
 }
 
 /** Returns a nation's senior or U20 team to automatically using its best formation. */
@@ -220,10 +227,12 @@ export function resetNationFormation(game: Game, code: string, team: SquadTeam =
   if (blocked) return blocked;
   const nation = game.world.international.nations[code];
   if (!nation) return fail("Unknown nation.");
-  (team === "senior" ? nation : nation.u20).formationLocked = false;
+  const squad = team === "senior" ? nation : nation.u20;
+  if (!squad.formationLocked) return { ok: true, changed: false };
+  squad.formationLocked = false;
   refreshNationSquad(game.world, nation);
   invalidateNationalityOpportunityCache(game.world);
-  return { ok: true };
+  return { ok: true, changed: true };
 }
 
 /**
@@ -242,10 +251,15 @@ export function setPlayerRatings(game: Game, playerId: string, overall: number, 
   }
   if (potential < overall) return fail("Potential must be greater than or equal to overall.");
 
+  const season = getSeasonRow(player.progression, game.world.year);
+  const changed = player.overall !== overall || player.potential !== potential ||
+    player.secondPositions.some(position => position.overall > overall) ||
+    !!season && (season.overall !== overall || season.potential !== potential);
+  const message = `Updated ${getPlayerName(player)}.`;
+  if (!changed) return { ok: true, changed: false, message };
   player.overall = overall;
   player.potential = potential;
   capSecondPositionOveralls(player);
-  const season = getSeasonRow(player.progression, game.world.year);
   if (season) {
     season.overall = overall;
     season.potential = potential;
@@ -253,7 +267,7 @@ export function setPlayerRatings(game: Game, playerId: string, overall: number, 
   const nation = game.world.international.nations[getSeniorNationCode(player)];
   if (nation && !player.isRetired) refreshNationSquad(game.world, nation);
   invalidateNationalityOpportunityCache(game.world);
-  return { ok: true, message: `Updated ${getPlayerName(player)}.` };
+  return { ok: true, changed: true, message };
 }
 
 /** Permanently commits an active, uncommitted dual-national to either eligible nation. */
@@ -277,20 +291,18 @@ export function forcePlayerCommitment(game: Game, playerId: string, nationCode: 
   const calendarYear = activeWindow ? getWindowCalendarYear(activeWindow.year, activeWindow.windowId) : world.year;
   const result = commitPlayerToNation(world, player, nationCode, "manual", calendarYear);
   refreshNationalitySquads(world, result.affectedSquads, { window: activeWindow ?? undefined });
-  return { ok: true, message: `${getPlayerName(player)} committed to ${getNationName(result.nationCode)}.` };
+  return { ok: true, changed: true, message: `${getPlayerName(player)} committed to ${getNationName(result.nationCode)}.` };
 }
 
 /** Forces the result of an unplayed match (a drawn knockout match goes to a randomized shootout). */
 export function rigMatch(game: Game, match: InternationalMatch, homeGoals: number, awayGoals: number): ActionResult {
   const blocked = requireGodMode(game);
   if (blocked) return blocked;
-  const error = setMatchRig(match, homeGoals, awayGoals);
-  return error ? fail(error) : { ok: true };
+  return setMatchRig(match, homeGoals, awayGoals);
 }
 
 export function clearRiggedMatch(game: Game, match: InternationalMatch): ActionResult {
   const blocked = requireGodMode(game);
   if (blocked) return blocked;
-  const error = clearMatchRig(match);
-  return error ? fail(error) : { ok: true };
+  return clearMatchRig(match);
 }

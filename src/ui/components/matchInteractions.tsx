@@ -11,7 +11,7 @@ import type { ActionResult } from "../../engine/game";
 
 interface MatchActions {
   rig: (match: InternationalMatch, homeGoals: number, awayGoals: number) => ActionResult;
-  clearRig: (match: InternationalMatch) => void;
+  clearRig: (match: InternationalMatch) => ActionResult;
   renderPlayer?: (id: string) => ReactNode;
 }
 
@@ -50,11 +50,10 @@ const MatchInteractionContext = createContext<MatchInteractionApi>({ matchClass:
 
 export const useMatchInteractions = (): MatchInteractionApi => useContext(MatchInteractionContext);
 
-interface MenuState {
-  match: InternationalMatch;
-  x: number;
-  y: number;
-}
+type RigOverlay =
+  | { kind: "closed" }
+  | { kind: "menu"; match: InternationalMatch; x: number; y: number }
+  | { kind: "dialog"; match: InternationalMatch };
 
 function RigDialog(props: { match: InternationalMatch; rig: MatchActions["rig"]; onClose: () => void }) {
   const { match } = props;
@@ -65,7 +64,7 @@ function RigDialog(props: { match: InternationalMatch; rig: MatchActions["rig"];
   const save = () => {
     const result = props.rig(match, Number(home), Number(away));
     if (result.ok) props.onClose();
-    else setError(result.error ?? "Unable to rig this match.");
+    else setError(result.error);
   };
 
   return (
@@ -92,28 +91,32 @@ function RigDialog(props: { match: InternationalMatch; rig: MatchActions["rig"];
 export function MatchInteractionsProvider(props: { godMode: boolean; actions?: MatchActions; children: ReactNode }) {
   const gameRig = useGameStore(s => s.godRigMatch);
   const gameClearRig = useGameStore(s => s.godClearRig);
-  const [menu, setMenu] = useState<MenuState | null>(null);
-  const [dialogMatch, setDialogMatch] = useState<InternationalMatch | null>(null);
-  const [detailsMatches, setDetailsMatches] = useState<InternationalMatch[]>([]);
+  const [rigOverlay, setRigOverlay] = useState<RigOverlay>({ kind: "closed" });
+  // A report can coexist with rigging the unplayed leg of a tie.
+  const [report, setReport] = useState<InternationalMatch[] | null>(null);
   const location = useLocation();
+  const closeRig = () => setRigOverlay({ kind: "closed" });
 
   // Moving to another page (by any link, e.g. a nation or a player in the report) dismisses open dialogs.
   useEffect(() => {
-    setDetailsMatches([]);
-    setDialogMatch(null);
-    setMenu(null);
+    setReport(null);
+    setRigOverlay({ kind: "closed" });
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
+    if (!props.godMode) setRigOverlay({ kind: "closed" });
+  }, [props.godMode]);
+
+  useEffect(() => {
+    if (rigOverlay.kind !== "menu") return;
+    const close = () => setRigOverlay(current => current.kind === "menu" ? { kind: "closed" } : current);
     window.addEventListener("click", close);
     window.addEventListener("scroll", close, true);
     return () => {
       window.removeEventListener("click", close);
       window.removeEventListener("scroll", close, true);
     };
-  }, [menu]);
+  }, [rigOverlay]);
 
   const api: MatchInteractionApi = {
     matchClass: target => {
@@ -130,7 +133,7 @@ export function MatchInteractionsProvider(props: { godMode: boolean; actions?: M
       const rigMenu = unplayedLeg
         ? (event: MouseEvent) => {
             event.preventDefault();
-            setMenu({ match: unplayedLeg, x: event.clientX, y: event.clientY });
+            setRigOverlay({ kind: "menu", match: unplayedLeg, x: event.clientX, y: event.clientY });
           }
         : undefined;
 
@@ -139,7 +142,7 @@ export function MatchInteractionsProvider(props: { godMode: boolean; actions?: M
           // Links inside a fixture (nations, players) keep their own behaviour.
           onClick: event => {
             if ((event.target as HTMLElement).closest("a")) return;
-            setDetailsMatches(played);
+            setReport(played);
           },
           ...(rigMenu ? { onContextMenu: rigMenu } : {}),
           "data-tooltip": rigMenu ? "Click for match details · Right-click to rig the next leg" : "Click for match details"
@@ -158,26 +161,27 @@ export function MatchInteractionsProvider(props: { godMode: boolean; actions?: M
   return (
     <MatchInteractionContext.Provider value={api}>
       {props.children}
-      {menu && (
+      {report && <MatchModal matches={report} renderPlayer={props.actions?.renderPlayer} onClose={() => setReport(null)} />}
+      {rigOverlay.kind === "menu" && (
         <div
           className="fixed z-50 min-w-40 rounded-md border border-navy-600 bg-navy-800 py-1 shadow-xl text-sm"
-          style={{ left: menu.x, top: menu.y }}
+          style={{ left: rigOverlay.x, top: rigOverlay.y }}
         >
-          <button className="block w-full px-3 py-1.5 text-left hover:bg-navy-700" onClick={() => { setDialogMatch(menu.match); setMenu(null); }}>
+          <button className="block w-full px-3 py-1.5 text-left hover:bg-navy-700"
+            onClick={() => setRigOverlay({ kind: "dialog", match: rigOverlay.match })}>
             Rig match…
           </button>
-          {menu.match.rigged && (
+          {rigOverlay.match.rigged && (
             <button className="block w-full px-3 py-1.5 text-left hover:bg-navy-700" onClick={() => {
-              (props.actions?.clearRig ?? gameClearRig)(menu.match);
-              setMenu(null);
+              (props.actions?.clearRig ?? gameClearRig)(rigOverlay.match);
+              closeRig();
             }}>
               Clear rig
             </button>
           )}
         </div>
       )}
-      {dialogMatch && <RigDialog match={dialogMatch} rig={props.actions?.rig ?? gameRig} onClose={() => setDialogMatch(null)} />}
-      {detailsMatches.length > 0 && <MatchModal matches={detailsMatches} renderPlayer={props.actions?.renderPlayer} onClose={() => setDetailsMatches([])} />}
+      {rigOverlay.kind === "dialog" && <RigDialog match={rigOverlay.match} rig={props.actions?.rig ?? gameRig} onClose={closeRig} />}
     </MatchInteractionContext.Provider>
   );
 }

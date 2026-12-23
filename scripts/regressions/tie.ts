@@ -47,10 +47,16 @@ export function checkTie() {
   assert.deepEqual(targets.played, [levelFirst]);
   assert.strictEqual(targets.rigTarget, levelSecond);
   assert.equal(getMatchInteractionTargets(legs, false).rigTarget, undefined);
-  assert.match(setMatchRig(levelFirst, 2, 0) ?? "", /already been played/);
-  assert.match(clearMatchRig(levelFirst) ?? "", /already been played/);
-  assert.equal(clearMatchRig(levelSecond), null);
-  assert.equal(setMatchRig(levelSecond, 1, 0), null);
+  const rigPlayed = setMatchRig(levelFirst, 2, 0);
+  const clearPlayed = clearMatchRig(levelFirst);
+  assert.equal(rigPlayed.ok, false);
+  assert.equal(clearPlayed.ok, false);
+  assert.match(rigPlayed.error, /already been played/);
+  assert.match(clearPlayed.error, /already been played/);
+  assert.deepEqual(clearMatchRig(levelSecond), { ok: true, changed: true });
+  assert.deepEqual(clearMatchRig(levelSecond), { ok: true, changed: false });
+  assert.deepEqual(setMatchRig(levelSecond, 1, 0), { ok: true, changed: true });
+  assert.deepEqual(setMatchRig(levelSecond, 1, 0), { ok: true, changed: false });
 
   const originalRandom = Math.random;
   try {
@@ -76,7 +82,7 @@ export function checkTie() {
       competitionInformation: playoffCompetition("euro", SEASON_START_YEAR, { stage: "playoff" })
     });
     const arenaKnockout = createMatch(team1, team2, "euroQualifier");
-    for (const match of [knockout, arenaKnockout]) assert.equal(setMatchRig(match, 2, 2), null);
+    for (const match of [knockout, arenaKnockout]) assert.ok(setMatchRig(match, 2, 2).ok);
     Math.random = seededRandom(99);
     playMatch(state, knockout);
     Math.random = seededRandom(99);
@@ -87,7 +93,7 @@ export function checkTie() {
     assert.deepEqual([knockout.goalInfo?.homeGoals, knockout.goalInfo?.awayGoals], [2, 2]);
 
     const standalone = createMatch(team1, team2, "friendly");
-    assert.equal(setMatchRig(standalone, 1, 1), null);
+    assert.ok(setMatchRig(standalone, 1, 1).ok);
     assert.equal(playSquadMatch(standalone, home, away), undefined);
     assert.deepEqual([standalone.goalInfo?.homeGoals, standalone.goalInfo?.awayGoals], [1, 1]);
     assert.equal(standalone.homePenalties, undefined);
