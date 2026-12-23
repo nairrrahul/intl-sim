@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import type { ReactNode } from "react";
 import { formatWindowLabel } from "../../engine/international/calendar/windows";
-import { getMatchStage } from "../../engine/international/nationViews";
+import { getMatchStage } from "../matchStageLabels";
 import { getPlayersById } from "../../engine/players/lookup";
 import { getPlayerName } from "../../engine/players/display";
 import { getCompetitionNameForKind } from "../competitions";

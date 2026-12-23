@@ -1,22 +1,20 @@
-import { seasonDisplay } from "../../../engine/config";
-import { getPlayerName } from "../../../engine/players/display";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { useGame, useGameStore } from "../../../store/gameStore";
+import { seasonDisplay } from "../../../engine/config";
 import { getPlayer } from "../../../engine/game";
-import { getNationName } from "../../../engine/nations/nations";
-import type { CSSProperties, ReactNode } from "react";
-import { ConfirmDialog, Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs, TrophyIcon } from "../../components/common";
-import type { NationalityDecision, Player, Position, ProgressionEntry } from "../../../engine/players/types";
-import { getPrimaryNationalityPreference, getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
-import { getCompetitionNameForKind } from "../../competitions";
+import { getPlayerName } from "../../../engine/players/display";
+import { getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
+import type { Player, Position } from "../../../engine/players/types";
+import { useGame, useGameStore } from "../../../store/gameStore";
+import { Empty, NationTag, OvrBadge, Panel, PosBadge, RetirementIcon, ShortlistButton, Stat, Tabs } from "../../components/common";
+import { OverviewCard } from "./OverviewCard";
+import { CommitmentMeter } from "./PlayerCommitment";
+import { PlayerProgression, PlayerSeasonHistory } from "./PlayerProgression";
+import { RecentGames } from "./PlayerRecentGames";
 import "./PlayerOverview.css";
 
 type Tab = "overview" | "progression" | "history";
-
-function sumOf(rows: ProgressionEntry[], key: "goals" | "assists" | "cleanSheets"): number {
-  return rows.reduce((total, row) => total + row[key], 0);
-}
 
 function capBreakdown(
   capsByNation: Record<string, number>,
@@ -35,171 +33,6 @@ function capBreakdown(
       {count} {count === 1 ? unit : `${unit}s`} for <NationTag code={nationCode} label="name" muted />
     </span>
   ));
-}
-
-function OverviewCard({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
-  return (
-    <section className={`panel min-w-0 p-4 sm:p-5 xl:p-6 ${className}`}>
-      <h2 className="mb-4 text-base font-semibold sm:text-lg">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function RecentGames({ player }: { player: Player }) {
-  const hasLegacyCaps = player.caps > 0 || player.u20Caps > 0;
-
-  return (
-    <OverviewCard title="Most recent games played" className="lg:col-span-2">
-      <div className="overflow-x-auto">
-        <table className="player-recent-games w-full text-sm">
-          <colgroup>
-            <col className="w-[30%]" />
-            <col className="w-[18%]" />
-            <col className="w-[12%]" />
-            <col className="w-[15%]" />
-            <col className="w-1/4" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">Against</th>
-              <th scope="col">Window</th>
-              <th scope="col" className="num">Minutes</th>
-              <th scope="col">Category</th>
-              <th scope="col">Competition</th>
-            </tr>
-          </thead>
-          <tbody>
-            {player.recentGames.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="text-navy-300">
-                  {hasLegacyCaps ? "Recent game details are unavailable for this saved game." : "No games played yet."}
-                </td>
-              </tr>
-            ) : [...player.recentGames].reverse().map((game, index) => (
-              <tr key={`${game.competitionKind}-${game.opponentNationCode}-${index}`}>
-                <td><NationTag code={game.opponentNationCode} label="name" /></td>
-                <td className="whitespace-nowrap">{game.windowLabel ?? "—"}</td>
-                <td className="num">{game.minutesPlayed}</td>
-                <td>{game.category === "u20" ? "U20" : "Senior"}</td>
-                <td>{getCompetitionNameForKind(game.competitionKind)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </OverviewCard>
-  );
-}
-
-function ForceCommitment({ player, secondaryNationality }: { player: Player; secondaryNationality: string }) {
-  const forceCommitment = useGameStore(s => s.godForcePlayerCommitment);
-  const [pendingNation, setPendingNation] = useState<string | null>(null);
-
-  return (
-    <div className="mt-4 border-t border-navy-700 pt-3">
-      <p className="mb-2 text-sm text-navy-200">Force commitment</p>
-      <div className="flex flex-wrap gap-2">
-        {[player.primaryNationality, secondaryNationality].map(code => (
-          <button key={code} type="button" className="btn-ghost btn-sm" onClick={() => setPendingNation(code)}>
-            Commit to {getNationName(code)}
-          </button>
-        ))}
-      </div>
-      {pendingNation && (
-        <ConfirmDialog
-          title="Force commitment"
-          message={`Permanently commit ${getPlayerName(player)} to ${getNationName(pendingNation)}? This cannot be undone.`}
-          confirmLabel="Commit player"
-          onCancel={() => setPendingNation(null)}
-          onConfirm={() => {
-            setPendingNation(null);
-            forceCommitment(player.id, pendingNation);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function CommitmentMeter({ player, godMode }: { player: Player; godMode: boolean }) {
-  const decision: NationalityDecision | null = player.nationalityDecision;
-  const secondaryNationality = player.secondaryNationality;
-  const hasSecondaryNationality = !!secondaryNationality;
-  const forceControls = godMode && !player.isRetired && player.caps === 0 && secondaryNationality && !decision?.commitment
-    ? <ForceCommitment key={player.id} player={player} secondaryNationality={secondaryNationality} />
-    : null;
-  if (hasSecondaryNationality && !decision) {
-    return (
-      <OverviewCard title="Commitment">
-        <p className="text-sm text-navy-300">Commitment information is unavailable.</p>
-        {forceControls}
-      </OverviewCard>
-    );
-  }
-
-  const committedNation = decision?.commitment?.nationCode ?? (hasSecondaryNationality ? null : player.primaryNationality);
-  const primaryPreference = getPrimaryNationalityPreference(player);
-  const rows = secondaryNationality && decision
-    ? [
-      { code: player.primaryNationality, preference: primaryPreference },
-      { code: secondaryNationality, preference: 1 - primaryPreference }
-    ]
-    : [{ code: player.primaryNationality, preference: 1 }];
-
-  return (
-    <OverviewCard title="Commitment">
-      <div className="space-y-3">
-        {rows.map(({ code, preference }) => {
-          const percentage = Math.round(preference * 100);
-          const committed = committedNation === code;
-          const mutedAlternative = committedNation !== null && !committed;
-          const attempts = decision?.persuasionAttempts[code] ?? 0;
-          const fillStyle: CSSProperties = {
-            width: `${percentage}%`,
-            backgroundColor: committed ? "#22c55e" : mutedAlternative ? "#ef4444" : undefined,
-            backgroundImage: committed || mutedAlternative
-              ? undefined
-              : "linear-gradient(to right, #ef4444 0%, #facc15 52%, #22c55e 100%)",
-            backgroundSize: `${percentage > 0 ? 10000 / percentage : 100}% 100%`
-          };
-          return (
-            <div key={code} className={mutedAlternative ? "opacity-50 grayscale" : ""}>
-              <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm">
-                <NationTag code={code} label="name" />
-                <span className="ml-auto tabular-nums text-navy-200">{percentage}%</span>
-                {hasSecondaryNationality && (
-                  <span
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-navy-500 text-[11px] font-bold text-navy-200"
-                    data-tooltip={`${attempts} persuasion ${attempts === 1 ? "attempt" : "attempts"} from`}
-                    data-tooltip-flag={code}
-                    aria-label={`${attempts} persuasion ${attempts === 1 ? "attempt" : "attempts"} from ${code}`}
-                    tabIndex={0}
-                  >i</span>
-                )}
-                {committed && (
-                  <span className="font-bold text-green-400" role="img" aria-label="Committed">
-                    ✓
-                  </span>
-                )}
-              </div>
-              <div
-                className="h-1.5 overflow-hidden rounded-full bg-navy-700"
-                role="progressbar"
-                aria-label={`${code} commitment preference`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percentage}
-              >
-                <div className="h-full rounded-full transition-[width]" style={fillStyle} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {forceControls}
-    </OverviewCard>
-  );
 }
 
 function PlayerDetails({ player, godMode }: { player: Player; godMode: boolean }) {
@@ -292,42 +125,6 @@ function PlayerPositions({ player }: { player: Player }) {
   );
 }
 
-function ProgressionChart(props: { entries: ProgressionEntry[] }) {
-  const { entries } = props;
-  const width = 640;
-  const height = 240;
-  const pad = { left: 36, right: 16, top: 16, bottom: 28 };
-  const values = entries.map(entry => entry.overall);
-  const min = Math.max(0, Math.floor((Math.min(...values) - 5) / 5) * 5);
-  const max = Math.min(100, Math.ceil((Math.max(...values) + 2) / 5) * 5);
-  const x = (index: number) =>
-    pad.left + (entries.length === 1 ? (width - pad.left - pad.right) / 2 : (index / (entries.length - 1)) * (width - pad.left - pad.right));
-  const y = (value: number) => pad.top + (1 - (value - min) / (max - min || 1)) * (height - pad.top - pad.bottom);
-  const ticks: number[] = [];
-  for (let v = min; v <= max; v += 5) ticks.push(v);
-  const overall = entries.map((entry, i) => `${x(i)},${y(entry.overall)}`).join(" ");
-
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
-      {ticks.map(tick => (
-        <g key={tick}>
-          <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="#213a75" strokeWidth={1} />
-          <text x={pad.left - 6} y={y(tick) + 3} textAnchor="end" fontSize={8} fill="#7d93c6">{tick}</text>
-        </g>
-      ))}
-      <polyline points={overall} fill="none" stroke="#facc15" strokeWidth={2.5} />
-      {entries.map((entry, i) => (
-        <g key={entry.year}>
-          <circle cx={x(i)} cy={y(entry.overall)} r={3.5} fill="#facc15" />
-          {(entries.length <= 12 || i % 2 === 0 || i === entries.length - 1) && (
-            <text x={x(i)} y={height - 8} textAnchor="middle" fontSize={8} fill="#aab9dc">{entry.year}</text>
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 function PlayerMetrics({ player, editable }: { player: Player; editable: boolean }) {
   const setRatings = useGameStore(s => s.godSetPlayerRatings);
   const [overall, setOverall] = useState(String(player.overall));
@@ -394,9 +191,7 @@ export default function PlayerPage() {
     );
   }
 
-  const isGoalkeeper = player.position === "GK";
   const retiringThisSeason = !player.isRetired && player.retirementYear === game.world.year;
-  const progression = player.progression;
   const fullName = `${player.firstName} ${player.lastName}`.trim();
   const hasDistinctCommonName = !!player.commonName && player.commonName !== fullName;
 
@@ -465,92 +260,8 @@ export default function PlayerPage() {
         </div>
       )}
 
-      {tab === "progression" && (
-        <div className="space-y-6">
-          <Panel
-            title="Overall by season"
-          >
-            <div className="p-4">
-              {progression.length < 2 && (
-                <p className="text-xs text-navy-300 mb-2">Progression is recorded each time a new season begins.</p>
-              )}
-              <ProgressionChart entries={progression} />
-            </div>
-          </Panel>
-          <Panel title="Year by year">
-            <table className="tbl">
-              <thead>
-                <tr><th>Season</th><th className="num">Age</th><th className="num">OVR</th><th className="num">Change</th><th className="num">POT</th></tr>
-              </thead>
-              <tbody>
-                {[...progression].reverse().map((entry, reversedIndex) => {
-                  const index = progression.length - 1 - reversedIndex;
-                  const previous = index > 0 ? progression[index - 1] : null;
-                  const delta = previous ? entry.overall - previous.overall : null;
-                  return (
-                    <tr key={entry.year}>
-                      <td>{seasonDisplay(entry.year)}</td>
-                      <td className="num">{entry.age}</td>
-                      <td className="num font-semibold">{entry.overall}</td>
-                      <td className={`num ${delta === null ? "text-navy-400" : delta > 0 ? "text-accent-yellow" : delta < 0 ? "text-navy-300" : ""}`}>
-                        {delta === null ? "–" : delta > 0 ? `+${delta}` : delta}
-                      </td>
-                      <td className="num text-navy-200">{entry.potential}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Panel>
-        </div>
-      )}
-
-      {tab === "history" && (
-        <Panel title="Season history">
-          {progression.length === 0 ? <Empty>No history yet.</Empty> : (
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>Season</th>
-                  <th className="num">Age</th>
-                  <th className="num">Senior caps</th>
-                  {isGoalkeeper
-                    ? <th className="num">Clean sheets</th>
-                    : <><th className="num">Goals</th><th className="num">Assists</th></>}
-                  <th>Trophies</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...progression].reverse().map(entry => (
-                  <tr key={entry.year}>
-                    <td>{seasonDisplay(entry.year)}</td>
-                    <td className="num">{entry.age}</td>
-                    <td className="num">{entry.caps}</td>
-                    {isGoalkeeper
-                      ? <td className="num">{entry.cleanSheets}</td>
-                      : <><td className="num">{entry.goals}</td><td className="num">{entry.assists}</td></>}
-                    <td>
-                      <span className="inline-flex gap-1">
-                        {entry.trophies.map((trophy, index) => <TrophyIcon key={index} name={trophy} />)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="font-semibold">
-                  <td colSpan={2}>Total</td>
-                  <td className="num">{player.caps}</td>
-                  {isGoalkeeper
-                    ? <td className="num">{sumOf(progression, "cleanSheets")}</td>
-                    : <><td className="num">{sumOf(progression, "goals")}</td><td className="num">{sumOf(progression, "assists")}</td></>}
-                  <td>{progression.reduce((total, entry) => total + entry.trophies.length, 0) || ""}</td>
-                </tr>
-              </tfoot>
-            </table>
-          )}
-        </Panel>
-      )}
+      {tab === "progression" && <PlayerProgression progression={player.progression} />}
+      {tab === "history" && <PlayerSeasonHistory player={player} />}
     </div>
   );
 }

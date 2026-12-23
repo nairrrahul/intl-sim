@@ -62,10 +62,9 @@ with the checked-in file before changing any expected results.
 The command also checks plain and gzip saves at window opening, with a knockout pending
 mid-window, and after rollover. It checks shared fixture identity after load, CLI dispatch and
 argument failures, an aggregate winner whose second-leg ranking result differs, and Arena
-group, two-leg, knockout, and path replays. It records the current behavior for an invalid Arena
-dependency so a later validation change can update that expectation deliberately. Legacy save
-coverage uses synthetic version 2, 9, and 12 fixtures. The suite exercises the engine and CLI
-without browser automation.
+group, two-leg, knockout, and path replays. The Arena import checks reject missing dependencies
+before play. Legacy save coverage includes synthetic fixtures for versions 2, 6, 9, 12, and 13.
+The suite exercises the engine and CLI. The release browser smoke was run separately.
 
 The lifecycle checks compare a season played matchday by matchday with the same season played
 window by window. They also cover newly added knockout days, invalid schedules, an empty window,
@@ -90,10 +89,14 @@ actions and no-ops leave it alone. It also checks that partial simulation failur
 store, replacing the world resets its revision, and fixture projections follow match results.
 Phase 8 checks that timed and untimed runs produce the same world, interleaved worlds and Arena
 draws stay independent, and player names keep their seeded draw order.
+Phase 9 checks that a projected fixture can still be rigged through its original match and that
+shared tie snapshots display shootouts stored on either the tie or its second leg.
 
 The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
 medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.
-Compare performance on the same machine where possible.
+A Phase 9 back-to-back run on Node 22.14.0 measured Phase 0 medians of 142, 153, 177, 164,
+and 191 ms, and Phase 9 medians of 179, 190, 254, 219, and 311 ms. Both met the 500 ms budget.
+See the refactor plan for the release coverage and timing variability observed during the checks.
 
 ## How simulation works
 

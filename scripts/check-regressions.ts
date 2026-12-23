@@ -9,6 +9,7 @@ import { checkArena, checkArenaExports } from "./regressions/arena";
 import { checkCompetitionProgression } from "./regressions/competitionProgression";
 import { checkLifecycle } from "./regressions/lifecycle";
 import { checkNationalityCommitments } from "./regressions/nationality";
+import { checkNationFixtures } from "./regressions/nationFixtures";
 import { checkRandomness } from "./regressions/randomness";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
@@ -30,11 +31,15 @@ async function runCycle(directory?: string) {
   const seasons: ReturnType<typeof seasonSnapshot>[] = [];
   let checkedKnockout = false;
   let checkedSecondLeg = false;
+  let checkedNationFixture = false;
   while (game.world.year <= FINAL_SEASON) {
     const year = game.world.year;
     while (game.world.year === year) {
       const previous = getActiveWindow(game.world.international.windows);
       assert.ok(previous, "A running season has an open window");
+      if (directory && !checkedNationFixture && previous.matchdaysPlayed === 0) {
+        checkedNationFixture = checkNationFixtures(game.world);
+      }
       const result = simulateNextMatchday(game);
       if (!result.ok) assert.fail(result.error);
       const open = getActiveWindow(game.world.international.windows);
@@ -63,6 +68,7 @@ async function runCycle(directory?: string) {
   if (directory) {
     assert.ok(checkedKnockout, "The cycle must exercise a save with a scheduled knockout");
     assert.ok(checkedSecondLeg, "The cycle must exercise migration with a scheduled second leg");
+    assert.ok(checkedNationFixture, "The cycle must exercise rigging a projected fixture through its original match");
     checkRoundMetadataMigration(game);
     checkCompetitionProgression(game);
     checkArenaExports(game.world, true);

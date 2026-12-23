@@ -14,9 +14,8 @@ import type {
   TournamentUpsetRecord
 } from "../../../engine/international/types";
 import { ordinal } from "../../format";
-import { getCompetitionNameForKind, getFullCompetitionName } from "../../competitions";
+import { getCompetitionNameForKind, getFullCompetitionName, getLinkFromKind } from "../../competitions";
 import { Link } from "react-router-dom";
-import { getLinkFromKind } from "../../../engine/international/nationViews";
 
 type Tab = "winners" | "placings" | "ranking" | "rating";
 type PlacingsTab = "combined" | "nonWorldCup";
@@ -115,6 +114,8 @@ function MatchUpsetTable(props: {
             const loserRating = winnerIsHome ? record.awayOverall : record.homeOverall;
             const winnerGoals = winnerIsHome ? record.homeGoals : record.awayGoals;
             const loserGoals = winnerIsHome ? record.awayGoals : record.homeGoals;
+            const competition = getFullCompetitionName(getCompetitionNameForKind(record.kind), record.winner);
+            const competitionLink = getLinkFromKind(record.kind, record.winner, record.worldCupPhase, record.worldCupStage);
 
             return (
               <tr key={`${record.year}-${record.windowId}-${record.matchday}-${record.home}-${record.away}-${index}`}>
@@ -136,9 +137,7 @@ function MatchUpsetTable(props: {
                   {formatWindowLabel(record.year, record.windowId)}
                 </td>
                 <td className="whitespace-nowrap">
-                  <Link to={getLinkFromKind(record.kind, record.winner, record.worldCupPhase, record.worldCupStage)} className="link"> 
-                    {getFullCompetitionName(getCompetitionNameForKind(record.kind), record.winner)}
-                  </Link>
+                  {competitionLink ? <Link to={competitionLink} className="link">{competition}</Link> : competition}
                 </td>
               </tr>
             );

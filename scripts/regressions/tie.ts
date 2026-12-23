@@ -5,6 +5,7 @@ import { clearMatchRig, createMatch, getMatchWinner, playoffCompetition, setMatc
 import { playMatch } from "../../src/engine/international/matchResolution";
 import { createInternationalState } from "../../src/engine/international/state";
 import { getMatchInteractionTargets } from "../../src/ui/components/matchInteractions";
+import { internationalTieSnapshot } from "../../src/ui/competitionSnapshots";
 import { seededRandom } from "../../src/engine/shared/random";
 
 export function checkTie() {
@@ -46,6 +47,10 @@ export function checkTie() {
   const targets = getMatchInteractionTargets(legs, true);
   assert.deepEqual(targets.played, [levelFirst]);
   assert.strictEqual(targets.rigTarget, levelSecond);
+  const pending = internationalTieSnapshot(levelTie);
+  assert.strictEqual(pending.fixtures?.[1], levelSecond);
+  assert.deepEqual(pending.legs, [{ matchday: 1, score: { h: 1, a: 0 } }]);
+  assert.equal(pending.aggregate, null);
   assert.equal(getMatchInteractionTargets(legs, false).rigTarget, undefined);
   const rigPlayed = setMatchRig(levelFirst, 2, 0);
   const clearPlayed = clearMatchRig(levelFirst);
@@ -66,6 +71,17 @@ export function checkTie() {
     assert.ok(penalties, "A level aggregate must go to penalties");
     assert.deepEqual(levelSecond.homePenalties, penalties.away);
     assert.deepEqual(levelSecond.awayPenalties, penalties.home);
+    const decided = internationalTieSnapshot(levelTie);
+    assert.deepEqual(decided.aggregate, { h: 1, a: 1 });
+    assert.deepEqual(decided.legs[1], { matchday: 2, score: { h: 0, a: 1 } });
+    assert.deepEqual(decided.tiebreak, {
+      h: 0, a: 0, ph: penalties.home.filter(kick => kick === "O").length, pa: penalties.away.filter(kick => kick === "O").length
+    });
+    assert.deepEqual(internationalTieSnapshot({ ...levelTie, penalties: undefined }).tiebreak, decided.tiebreak);
+    assert.deepEqual(internationalTieSnapshot({
+      ...levelTie, secondLeg: { ...levelSecond, homePenalties: undefined, awayPenalties: undefined }
+    }).tiebreak, decided.tiebreak, "A legacy tie may carry a shootout separately from its second leg");
+    assert.equal(decided.winner?.countrycode, levelTie.winner);
     assert.ok((levelSecond.goalInfo?.homeChange ?? 0) > 0, "A decisive second leg still ranks as a win");
     assert.equal(getMatchInteractionTargets(legs, true).rigTarget, undefined);
 

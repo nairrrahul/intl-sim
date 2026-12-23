@@ -141,3 +141,27 @@ export function getFullCompetitionName(
       return competitionName;
   }
 }
+
+const COMPETITION_PATH_BY_KIND: Partial<Record<string, string>> = {
+  goldCupPlayoff: "/gold-cup-playoff",
+  goldCupGroup: "/gold-cup", goldCupKnockout: "/gold-cup",
+  copaAmericaGroup: "/copa-america", copaAmericaKnockout: "/copa-america",
+  confedCupGroup: "/confederations-cup", confedCupKnockout: "/confederations-cup",
+  u20WorldCupGroup: "/u20-world-cup", u20WorldCupKnockout: "/u20-world-cup",
+  afconQualifier: "/afcon-qualifiers", afconGroup: "/afcon", afconKnockout: "/afcon",
+  afcCupQualifier: "/afc-cup-qualifiers", afcCupGroup: "/afc-cup", afcCupKnockout: "/afc-cup",
+  ofcCupQualifier: "/ofc-cup-qualifiers", ofcCupGroup: "/ofc-cup", ofcCupKnockout: "/ofc-cup",
+  euroQualifier: "/euro-qualifiers", euroGroup: "/euro", euroKnockout: "/euro",
+  worldCupGroup: "/world-cup", worldCupKnockout: "/world-cup"
+};
+
+export function getLinkFromKind(competitionKind: string, nationCode: string, worldCupPhase?: string, worldCupStage?: string): string | undefined {
+  if (competitionKind === "u20Qualifier") return "/u20-world-cup-qualifiers";
+  if (competitionKind === "nationsLeague") return `/nations-league/${getNationConfederation(nationCode)}`;
+  if (competitionKind === "worldCupQualifier") {
+    return worldCupPhase === "ICPO" || worldCupStage === "ICPO"
+      ? "/world-cup-intercontinental-playoff"
+      : `/world-cup-qualifiers/${getNationConfederation(nationCode)}`;
+  }
+  return COMPETITION_PATH_BY_KIND[competitionKind];
+}

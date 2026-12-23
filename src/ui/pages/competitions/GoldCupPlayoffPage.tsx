@@ -1,53 +1,16 @@
+import { internationalTieSnapshot } from "../../competitionSnapshots";
 import { exportGoldCupPlayoff } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { useState } from "react";
 import { useGame } from "../../../store/gameStore";
-import { findLatestGoldCupPlayoff, playoffAggregate } from "../../../engine/international/competitions/goldCup";
-import type { GoldCupPlayoffEdition, GoldCupPlayoffTie } from "../../../engine/international/competitions/goldCup";
+import { findLatestGoldCupPlayoff } from "../../../engine/international/competitions/goldCup";
+import type { GoldCupPlayoffEdition } from "../../../engine/international/competitions/goldCup";
 import { seasonDisplay } from "../../../engine/config";
 import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { EuroTieCard } from "../../components/brackets";
-import type { EuroRoundSnap, EuroTieSnap, TeamRef } from "../../bracketTypes";
+import type { EuroRoundSnap } from "../../bracketTypes";
 
 type Tab = "current" | "history";
-
-function toTeamRef(code: string, id: number): TeamRef {
-  return { id, name: code, countrycode: code };
-}
-
-function toEuroTie(tie: GoldCupPlayoffTie): EuroTieSnap {
-  const team1 = toTeamRef(tie.team1, 1);
-  const team2 = toTeamRef(tie.team2, 2);
-  const aggregate = tie.firstLeg.goalInfo === null || tie.secondLeg.goalInfo === null
-    ? null
-    : playoffAggregate(tie);
-  const legs = [
-    tie.firstLeg.goalInfo === null
-      ? null
-      : { matchday: 1, score: { h: tie.firstLeg.goalInfo.homeGoals, a: tie.firstLeg.goalInfo.awayGoals } },
-    tie.secondLeg.goalInfo === null
-      ? null
-      : { matchday: 2, score: { h: tie.secondLeg.goalInfo.awayGoals, a: tie.secondLeg.goalInfo.homeGoals } }
-  ].filter((leg): leg is NonNullable<typeof leg> => leg !== null);
-  return {
-    id: tie.id,
-    fixtures: [tie.firstLeg, tie.secondLeg],
-    home: team1,
-    away: team2,
-    bye: false,
-    legs,
-    aggregate: aggregate ? { h: aggregate.team1, a: aggregate.team2 } : null,
-    tiebreak: tie.penalties
-      ? {
-          h: 0,
-          a: 0,
-          ph: tie.penalties.home.filter(kick => kick === "O").length,
-          pa: tie.penalties.away.filter(kick => kick === "O").length
-        }
-      : null,
-    winner: tie.winner ? tie.winner === tie.team1 ? team1 : team2 : null
-  };
-}
 
 function EditionView(props: { edition: GoldCupPlayoffEdition }) {
   const { edition } = props;
@@ -55,16 +18,16 @@ function EditionView(props: { edition: GoldCupPlayoffEdition }) {
     key: "GCPO",
     label: "Gold Cup Playoff",
     matchdays: [1, 2],
-    ties: edition.ties.map(toEuroTie)
+    ties: edition.ties.map(internationalTieSnapshot)
   };
   return (
     <div className="space-y-5">
       <Panel title={`Playoff ties · ${edition.completed ? "Complete" : "Scheduled"}`}>
         <div className="flex flex-col items-center gap-3 p-3">
-          {edition.ties.map((tie, index) => (
+          {round.ties.map((tie, index) => (
             <div key={tie.id} className="flex flex-col items-center gap-1">
               <span className="text-xs font-bold uppercase tracking-wider text-navy-300">Tie {index + 1}</span>
-              <EuroTieCard tie={toEuroTie(tie)} round={round} />
+              <EuroTieCard tie={tie} round={round} />
             </div>
           ))}
         </div>

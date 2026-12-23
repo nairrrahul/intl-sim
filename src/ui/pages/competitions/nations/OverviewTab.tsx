@@ -3,7 +3,8 @@ import { useMemo } from "react";
 import { useGame } from "../../../../store/gameStore";
 import { getWorldRankings } from "../../../../engine/queries";
 import { getConfederation, getNationCodeByName, getNationName } from "../../../../engine/nations/nations";
-import { getNationMatches } from "../../../../engine/international/nationViews";
+import { formatWindowLabel } from "../../../../engine/international/calendar/windows";
+import { getUpcomingNationFixtures } from "../../../../engine/international/nationFixtureProjections";
 import { getPlayerName } from "../../../../engine/players/display";
 import { getSeniorNationCode, isPlayerCommittedToNation } from "../../../../engine/players/nationality";
 import type { Player } from "../../../../engine/players/types";
@@ -25,6 +26,7 @@ import {
 } from "../../../competitions";
 import NationKits from "./NationKits";
 import { getFormationRequirements } from "../../../../engine/players/formations";
+import { getMatchStage } from "../../../matchStageLabels";
 
 type Props = {
   code: string;
@@ -52,12 +54,12 @@ function UpcomingMatch({ code }: { code: string }) {
 
   const match = useMemo(
     () =>
-      getNationMatches(
+      getUpcomingNationFixtures(
         game.world.international,
         code,
         game.world.year,
-        { team: "senior", revision: game.revision }
-      ).find(row => row.scheduled) ?? null,
+        { revision: game.revision }
+      )[0],
     [
       game.world.international,
       game.world.year,
@@ -78,11 +80,11 @@ function UpcomingMatch({ code }: { code: string }) {
   const awayCountryName = getNationName(awayCode);
 
   const competitionName = getFullCompetitionName(
-    getCompetitionNameForKind(match.kind),
+    getCompetitionNameForKind(match.projection.kind),
     code
   );
 
-  const stage = match.stage;
+  const stage = getMatchStage(match.projection, true);
 
   const stageSeparator = stage?.indexOf("·") ?? -1;
 
@@ -132,7 +134,7 @@ function UpcomingMatch({ code }: { code: string }) {
         </div>
 
         <span className="text-xs uppercase tracking-wider text-navy-300">
-          {match.windowLabel}
+          {formatWindowLabel(match.year, match.windowId)}
         </span>
       </div>
 

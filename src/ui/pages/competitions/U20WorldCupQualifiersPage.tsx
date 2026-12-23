@@ -1,3 +1,4 @@
+import { internationalTieSnapshot, scoreSnapshot } from "../../competitionSnapshots";
 import { exportYouthQualifiers } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { useState } from "react";
@@ -7,15 +8,13 @@ import { getU20QualifyingStandings } from "../../../engine/international/competi
 import type {
   U20QualifyingConfederation, U20QualifyingEdition, U20QualifyingTie
 } from "../../../engine/international/competitions/u20Qualifying";
-import type { InternationalMatch } from "../../../engine/international/types";
-import { isPlayed } from "../../../engine/international/matchInfo";
 import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { CupBracketTree, EuroTieCard } from "../../components/brackets";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { RowHighlights } from "../../styles";
-import type { CupMatchSnap, CupSnap, EuroRoundSnap, EuroTieSnap, ScoreSnap, TeamRef } from "../../bracketTypes";
+import type { CupMatchSnap, CupSnap, EuroRoundSnap, TeamRef } from "../../bracketTypes";
 
 type Tab = "CONCACAF" | "CONMEBOL" | "OFC" | "AFC" | "UEFA" | "CAF" | "ICPO" | "history";
 
@@ -31,35 +30,8 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const teamRef = (code: string, id: number): TeamRef => ({ id, name: code, countrycode: code });
-const scored = (kicks?: string[]) => (kicks ?? []).filter(kick => kick === "O").length;
-
-function toTieSnap(tie: U20QualifyingTie): EuroTieSnap {
-  const team1 = teamRef(tie.team1, 1);
-  const team2 = teamRef(tie.team2, 2);
-  const { firstLeg, secondLeg } = tie;
-  const bothPlayed = isPlayed(firstLeg) && isPlayed(secondLeg);
-  const shootout = secondLeg.homePenalties && secondLeg.awayPenalties;
-  return {
-    id: tie.id,
-    fixtures: [firstLeg, secondLeg],
-    home: team1,
-    away: team2,
-    bye: false,
-    // The second leg is shown from team 1's side (it is the away team there).
-    legs: [
-      ...(isPlayed(firstLeg) ? [{ matchday: 1, score: { h: firstLeg.goalInfo!.homeGoals, a: firstLeg.goalInfo!.awayGoals } }] : []),
-      ...(isPlayed(secondLeg) ? [{ matchday: 2, score: { h: secondLeg.goalInfo!.awayGoals, a: secondLeg.goalInfo!.homeGoals } }] : [])
-    ],
-    aggregate: bothPlayed
-      ? { h: firstLeg.goalInfo!.homeGoals + secondLeg.goalInfo!.awayGoals, a: firstLeg.goalInfo!.awayGoals + secondLeg.goalInfo!.homeGoals }
-      : null,
-    tiebreak: shootout ? { h: 0, a: 0, ph: scored(secondLeg.awayPenalties), pa: scored(secondLeg.homePenalties) } : null,
-    winner: tie.winner ? (tie.winner === tie.team1 ? team1 : team2) : null
-  };
-}
-
 function TiesPanel(props: { title: string; ties: U20QualifyingTie[] }) {
-  const round: EuroRoundSnap = { key: "ties", label: props.title, matchdays: [1, 2], ties: props.ties.map(toTieSnap) };
+  const round: EuroRoundSnap = { key: "ties", label: props.title, matchdays: [1, 2], ties: props.ties.map(internationalTieSnapshot) };
   return (
     <Panel title={props.title}>
       <div className="flex flex-wrap justify-center gap-6 p-3">
@@ -80,21 +52,6 @@ function ConmebolKnockoutView(props: { confederation: U20QualifyingConfederation
     return refs.get(code)!;
   };
 
-  const score = (match: InternationalMatch): ScoreSnap | null => {
-    if (!isPlayed(match)) return null;
-
-    return {
-      h: match.goalInfo!.homeGoals,
-      a: match.goalInfo!.awayGoals,
-      ...(match.homePenalties && match.awayPenalties
-        ? {
-            ph: scored(match.homePenalties),
-            pa: scored(match.awayPenalties)
-          }
-        : {})
-    };
-  };
-
   const final = confederation.knockout.find(round => round.label === "Final")?.matches[0];
   const winner = final?.winner ?? null;
   const runnerUp = winner
@@ -113,7 +70,7 @@ function ConmebolKnockoutView(props: { confederation: U20QualifyingConfederation
         id: match.id,
         home: ref(match.home),
         away: ref(match.away),
-        score: score(match.fixture),
+        score: scoreSnapshot(match.fixture),
         winner: match.winner ? ref(match.winner) : null,
         bye: false,
         fixture: match.fixture
@@ -195,9 +152,6 @@ function PlayoffView(props: { edition: U20QualifyingEdition }) {
   }
   const refs = new Map<string, TeamRef>();
   const ref = (code: string) => refs.get(code) ?? refs.set(code, teamRef(code, refs.size + 1)).get(code) as TeamRef;
-  const score = (match: InternationalMatch): ScoreSnap | null => isPlayed(match)
-    ? { h: match.goalInfo!.homeGoals, a: match.goalInfo!.awayGoals, ...(match.homePenalties && match.awayPenalties ? { ph: scored(match.homePenalties), pa: scored(match.awayPenalties) } : {}) }
-    : null;
   const cup: CupSnap = {
     complete: edition.completed,
     winner: edition.completed ? ref(edition.qualified[edition.qualified.length - 1]) : null,
@@ -207,7 +161,7 @@ function PlayoffView(props: { edition: U20QualifyingEdition }) {
       label: round.label,
       matchday: index + 1,
       matches: round.matches.map((match): CupMatchSnap => ({
-        id: match.id, home: ref(match.home), away: ref(match.away), score: score(match.fixture),
+        id: match.id, home: ref(match.home), away: ref(match.away), score: scoreSnapshot(match.fixture),
         winner: match.winner ? ref(match.winner) : null, bye: false, fixture: match.fixture
       }))
     }))

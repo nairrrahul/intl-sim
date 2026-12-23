@@ -1,3 +1,4 @@
+import { internationalTieSnapshot } from "../../competitionSnapshots";
 import { exportTwoRoundQualifiers, currentExportSeedRanks } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { ROW_HIGHLIGHT } from "../../styles";
@@ -5,52 +6,14 @@ import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
 import { getAfcCupQualifierStandings } from "../../../engine/international/competitions/afcCup";
 import type { AfcCupQualifyingEdition } from "../../../engine/international/competitions/afcCup";
-import type { GoldCupPlayoffTie } from "../../../engine/international/competitions/goldCup";
 import { useGame } from "../../../store/gameStore";
 import { EuroTieCard } from "../../components/brackets";
 import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
-import type { EuroRoundSnap, EuroTieSnap, TeamRef } from "../../bracketTypes";
+import type { EuroRoundSnap } from "../../bracketTypes";
 
 type Tab = "preliminary" | "main" | "history";
-
-function toTeamRef(code: string, id: number): TeamRef {
-  return { id, name: code, countrycode: code };
-}
-
-function toTie(tie: GoldCupPlayoffTie): EuroTieSnap {
-  const home = toTeamRef(tie.team1, 1);
-  const away = toTeamRef(tie.team2, 2);
-  const firstPlayed = tie.firstLeg.goalInfo !== null;
-  const secondPlayed = tie.secondLeg.goalInfo !== null;
-  return {
-    id: tie.id,
-    fixtures: [tie.firstLeg, tie.secondLeg],
-    home,
-    away,
-    bye: false,
-    legs: [
-      ...(firstPlayed ? [{ matchday: 1, score: { h: tie.firstLeg.goalInfo!.homeGoals, a: tie.firstLeg.goalInfo!.awayGoals } }] : []),
-      ...(secondPlayed ? [{ matchday: 2, score: { h: tie.secondLeg.goalInfo!.awayGoals, a: tie.secondLeg.goalInfo!.homeGoals } }] : [])
-    ],
-    aggregate: firstPlayed && secondPlayed
-      ? {
-          h: tie.firstLeg.goalInfo!.homeGoals + tie.secondLeg.goalInfo!.awayGoals,
-          a: tie.firstLeg.goalInfo!.awayGoals + tie.secondLeg.goalInfo!.homeGoals
-        }
-      : null,
-    tiebreak: tie.penalties
-      ? {
-          h: 0,
-          a: 0,
-          ph: tie.penalties.home.filter(kick => kick === "O").length,
-          pa: tie.penalties.away.filter(kick => kick === "O").length
-        }
-      : null,
-    winner: tie.winner ? tie.winner === tie.team1 ? home : away : null
-  };
-}
 
 function Preliminary(props: { edition: AfcCupQualifyingEdition }) {
   const { edition } = props;
@@ -61,15 +24,15 @@ function Preliminary(props: { edition: AfcCupQualifyingEdition }) {
     key: "AFCQP",
     label: `${edition.year + 1} Asian Cup preliminary round`,
     matchdays: [1, 2],
-    ties: edition.preliminaryTies.map(toTie)
+    ties: edition.preliminaryTies.map(internationalTieSnapshot)
   };
   return (
     <Panel title={`Preliminary round · ${edition.preliminaryComplete ? "Complete" : "Scheduled"}`}>
       <div className="flex flex-col items-center gap-3 p-3">
-        {edition.preliminaryTies.map((tie, index) => (
+        {round.ties.map((tie, index) => (
           <div key={tie.id} className="flex flex-col items-center gap-1">
             <span className="text-xs font-bold uppercase tracking-wider text-navy-300">Tie {index + 1}</span>
-            <EuroTieCard tie={toTie(tie)} round={round} />
+            <EuroTieCard tie={tie} round={round} />
           </div>
         ))}
       </div>
