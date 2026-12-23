@@ -22,20 +22,29 @@ type PlayersById = Map<string, Player>;
 
 /** A nation's matchday squad for a window: the starting XI first, then the substitutes. */
 function getMatchSquad(window: WindowRecord, code: string, playersById: PlayersById): MatchSquad {
-  const players: Player[] = [];
+  const starters: Player[] = [];
+  const bench: Player[] = [];
   for (const id of window.callUps[code] ?? []) {
     const player = playersById.get(id);
-    if (player && getSeniorNationCode(player) === code) players.push(player);
+    if (player && getSeniorNationCode(player) === code) {
+      (starters.length < STARTING_XI_SIZE ? starters : bench).push(player);
+    }
   }
-  return { starters: players.slice(0, STARTING_XI_SIZE), bench: players.slice(STARTING_XI_SIZE) };
+  return { starters, bench };
 }
 
 /** A nation's U20 squad as it stands now: the starting XI, then the substitutes. */
 function getU20MatchSquad(world: World, code: string, playersById: PlayersById): MatchSquad {
   const { u20 } = world.international.nations[code];
-  const ids = [...u20.startingXI.filter((id): id is string => id !== null), ...u20.substitutes];
-  const players = ids.flatMap(id => playersById.get(id) ?? []);
-  return { starters: players.slice(0, STARTING_XI_SIZE), bench: players.slice(STARTING_XI_SIZE) };
+  const starters: Player[] = [];
+  const bench: Player[] = [];
+  for (const ids of [u20.startingXI, u20.substitutes]) {
+    for (const id of ids) {
+      const player = id === null ? undefined : playersById.get(id);
+      if (player) (starters.length < STARTING_XI_SIZE ? starters : bench).push(player);
+    }
+  }
+  return { starters, bench };
 }
 
 /**

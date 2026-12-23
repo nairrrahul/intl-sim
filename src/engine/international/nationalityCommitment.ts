@@ -168,23 +168,26 @@ function movePlayerBetweenPools(pools: NationPools, player: Player, previousNati
 /** Runs persuasion and arbitrates proposals against pre-switch squads before applying any commitments. */
 export function processNationalityCommitmentWindow(world: World, windowOrdinal: number, calendarYear: number): number {
   const pools = buildActiveNationPools(world);
-  const snapshots = world.players.flatMap((player): PlayerSnapshot[] => {
+  const snapshots: PlayerSnapshot[] = [];
+  for (const player of world.players) {
     const decision = player.nationalityDecision;
-    if (!decision || decision.commitment || !isDualNational(player) || player.isRetired || player.caps > 0) return [];
+    if (!decision || decision.commitment || !isDualNational(player) || player.isRetired || player.caps > 0) continue;
     const { primary, secondary } = getOpportunityComparison(world, pools, player);
-    return [{ player, decision, primaryPreference: getPrimaryNationalityPreference(player), primary, secondary }];
-  });
+    snapshots.push({ player, decision, primaryPreference: getPrimaryNationalityPreference(player), primary, secondary });
+  }
 
   updateWindowPreferences(snapshots, windowOrdinal);
 
   const { nations } = world.international;
-  const proposals = snapshots.map(snapshot => {
+  const proposals: ProposedCommitment[] = [];
+  for (const snapshot of snapshots) {
     const { player } = snapshot;
-    return evaluateCommitmentProposal(
+    const proposal = evaluateCommitmentProposal(
       snapshot, getPrimaryNationalityPreference(player),
       nations[player.primaryNationality]?.overall ?? 0, nations[player.secondaryNationality]?.overall ?? 0
     );
-  }).filter((proposal): proposal is ProposedCommitment => proposal !== null);
+    if (proposal) proposals.push(proposal);
+  }
   const accepted = arbitrateCommitmentProposals(proposals, (code, removedIds) => {
     const nation = nations[code];
     const squad = buildNationSquad(activeNationPlayers(pools, code, removedIds), nation?.formationLocked ? nation.formation : null);

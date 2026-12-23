@@ -41,10 +41,13 @@ export interface RankRow {
   points: number;
 }
 
-export function computeRankings(state: InternationalState): RankRow[] {
+function nationsByPoints(state: InternationalState) {
   return Object.values(state.nations)
-    .sort((a, b) => b.points - a.points || getNationName(a.code).localeCompare(getNationName(b.code)))
-    .map((nation, index) => ({ code: nation.code, rank: index + 1, points: nation.points }));
+    .sort((a, b) => b.points - a.points || getNationName(a.code).localeCompare(getNationName(b.code)));
+}
+
+export function computeRankings(state: InternationalState): RankRow[] {
+  return nationsByPoints(state).map((nation, index) => ({ code: nation.code, rank: index + 1, points: nation.points }));
 }
 
 export interface LiveRanking {
@@ -54,7 +57,7 @@ export interface LiveRanking {
 
 /** Maintains exact ranks while a matchday updates two nations' points at a time. */
 export function createLiveRanking(state: InternationalState): LiveRanking {
-  const codes = computeRankings(state).map(row => row.code);
+  const codes = nationsByPoints(state).map(nation => nation.code);
   const compare = (leftCode: string, rightCode: string) => {
     const left = state.nations[leftCode];
     const right = state.nations[rightCode];
@@ -83,7 +86,12 @@ export function createLiveRanking(state: InternationalState): LiveRanking {
 
 /** Nation code -> current world rank. */
 export function getWorldRanks(state: InternationalState): Record<string, number> {
-  return Object.fromEntries(computeRankings(state).map(row => [row.code, row.rank]));
+  const ranks: Record<string, number> = {};
+  const nations = nationsByPoints(state);
+  for (let index = 0; index < nations.length; index++) {
+    ranks[nations[index].code] = index + 1;
+  }
+  return ranks;
 }
 
 export interface OverallRankRow {

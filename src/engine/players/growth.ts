@@ -11,25 +11,22 @@ const FACILITY_MULTIPLIERS: Record<number, { growth: number; decline: number }> 
   5: { growth: 1.10, decline: 0.90 }
 };
 
-const POSITION_CATEGORIES: Record<string, Position[]> = {
-  ATK: ["ST", "LW", "LM", "RW", "RM"],
-  MID: ["CM", "CAM", "CDM"],
-  DEF: ["RB", "LB", "CB"],
-  GK: ["GK"]
-};
-
-const PEAK_RANGES: Record<string, PeakRange> = {
+const PEAK_RANGES = {
   ATK: { start: 25, end: 32 },
   MID: { start: 25, end: 32 },
   DEF: { start: 26, end: 33 },
   GK: { start: 27, end: 34 }
 };
 
+const PEAK_RANGE_BY_POSITION: Record<Position, PeakRange> = {
+  ST: PEAK_RANGES.ATK, LW: PEAK_RANGES.ATK, LM: PEAK_RANGES.ATK, RW: PEAK_RANGES.ATK, RM: PEAK_RANGES.ATK,
+  CM: PEAK_RANGES.MID, CAM: PEAK_RANGES.MID, CDM: PEAK_RANGES.MID,
+  RB: PEAK_RANGES.DEF, LB: PEAK_RANGES.DEF, CB: PEAK_RANGES.DEF,
+  GK: PEAK_RANGES.GK
+};
+
 export function getPeakRange(position: Position): PeakRange {
-  for (const [category, positions] of Object.entries(POSITION_CATEGORIES)) {
-    if (positions.includes(position)) return PEAK_RANGES[category];
-  }
-  return PEAK_RANGES.MID;
+  return Object.hasOwn(PEAK_RANGE_BY_POSITION, position) ? PEAK_RANGE_BY_POSITION[position] : PEAK_RANGES.MID;
 }
 
 function getPlayerGrowthRange(player: Player): PeakRange {

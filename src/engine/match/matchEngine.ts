@@ -5,7 +5,19 @@ import { getMatchSkew } from "./matchSkew";
 import type { MatchResult, MatchTeam } from "./types";
 
 const score_probs = scoreProbsRaw as Record<string, number[]>;
-const zscores = zscoresRaw as Record<string, number>;
+const scoreThresholds = Object.entries(zscoresRaw)
+  .map(([key, zscore]) => [Number(key), zscore] as const)
+  .sort(([a], [b]) => a - b);
+// Preserve the original object's sampling order: nonnegative integer keys, then negative keys.
+const deltas = [
+  ...scoreThresholds.filter(([delta]) => delta >= 0).map(([delta]) => delta),
+  ...scoreThresholds.filter(([delta]) => delta < 0).map(([delta]) => delta)
+];
+const thresholds = scoreThresholds.map(([delta, zscore]) => ({
+  zscore,
+  offset: Math.sign(zscore) * Math.pow(Math.abs(zscore), 2),
+  weightIndex: deltas.indexOf(delta)
+}));
 // Beyond this skew the approximate CDF can round every supported score difference down to zero.
 const MAX_SCORELINE_SKEW = 12;
 
@@ -36,24 +48,7 @@ function erf(x: number): number {
   return sign * y;
 }
 
-function differenceFromPrevious(data: Record<string, number>): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(data)
-      .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([key, value], i, entries) => [
-        key,
-        i === 0 ? value : Math.max(value - entries[i - 1][1], 0)
-      ])
-  );
-}
-
-function computeModifiedZScore(zscore: number, skewFactor: number, ratingRatio: number) : number {
-  const newZScore = ratingRatio < 1 ? -1*zscore : zscore;
-  const modifiedZScore = newZScore + skewFactor + Math.sign(newZScore) * Math.pow(Math.abs(newZScore),2);
-  return ratingRatio < 1 ? -1*modifiedZScore : modifiedZScore;
-}
-
-function computeProbTable(ovr1: number, ovr2: number, context: string): Record<string, number> {
+function computeDeltaWeights(ovr1: number, ovr2: number, context: string): number[] {
   const HIGH_GOAL_SKEW_FACTOR = 1.3;
   let initSkew = getMatchSkew(context);
   //to better simulate disparity between larger national teams, we add a greater emphasis on match skew should
@@ -71,29 +66,21 @@ function computeProbTable(ovr1: number, ovr2: number, context: string): Record<s
     Math.min(MAX_SCORELINE_SKEW, (1 - ratingRatio) * SKEW_MULT)
   );
 
-  const skewProbs = Object.fromEntries(Object.entries(zscores).map(([delta, zscore]) => {
-    return [
-      delta,
-      normSDist(computeModifiedZScore(zscore, skewFactor, initRatingRatio))
-    ];
-  }));
-
-
-  return Object.fromEntries(Object.entries(differenceFromPrevious(skewProbs)).map(
-    ([delta, netProb]) => {
-      return [delta, Math.floor(netProb * 100)];
-    }
-  ).filter(
-    ([, netProb]) => { return netProb != 0; }
-  ));
+  const reverse = initRatingRatio < 1;
+  const weights = new Array<number>(thresholds.length);
+  let previous = 0;
+  for (const { zscore, offset, weightIndex } of thresholds) {
+    const modified = reverse ? -(-zscore + skewFactor - offset) : zscore + skewFactor + offset;
+    const probability = normSDist(modified);
+    weights[weightIndex] = Math.floor(Math.max(probability - previous, 0) * 100);
+    previous = probability;
+  }
+  return weights;
 }
 
-// function computeUnderdogRatio(ratio: number): number {
-//   return ratio * (0.0276842 * Math.pow(27.50952, ratio) + 0.0723158);
-// }
-
-function weightedRandom(weights: Record<string, number>): number {
-  const total = Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+function weightedIndex(weights: readonly number[]): number {
+  let total = 0;
+  for (const weight of weights) total += weight;
   if (!Number.isFinite(total) || total <= 0) {
     throw new Error("Cannot select a match outcome from an empty probability distribution.");
   }
@@ -101,11 +88,11 @@ function weightedRandom(weights: Record<string, number>): number {
 
   let cumulative = 0;
 
-  for (const [outcome, weight] of Object.entries(weights)) {
-    cumulative += weight;
+  for (let index = 0; index < weights.length; index++) {
+    cumulative += weights[index];
 
     if (draw < cumulative) {
-      return Number(outcome);
+      return index;
     }
   }
 
@@ -114,13 +101,7 @@ function weightedRandom(weights: Record<string, number>): number {
 }
 
 function genScoreline(delta: number): { homeGoals: number; awayGoals: number } {
-  const probWeights = Object.fromEntries(
-    score_probs[String(Math.abs(Number(delta)))].map(
-      (value, idx) => [idx, value]
-    )
-  );
-
-  const losingGoalsScored = weightedRandom(probWeights);
+  const losingGoalsScored = weightedIndex(score_probs[Math.abs(delta)]);
   return {
     homeGoals: Number(delta) < 0 ? losingGoalsScored : losingGoalsScored + delta,
     awayGoals: Number(delta) < 0 ? losingGoalsScored - delta : losingGoalsScored
@@ -131,10 +112,7 @@ export function simulateMatch(team1: MatchTeam, team2: MatchTeam, isKO: boolean,
   const team1ovr = team1.overall;
   const team2ovr = team2.overall;
 
-  const probTable = computeProbTable(team1ovr, team2ovr, compType);
-
-
-  const initGoalDelta = weightedRandom(probTable);
+  const initGoalDelta = deltas[weightedIndex(computeDeltaWeights(team1ovr, team2ovr, compType))];
 
   const goalDeltaMultiplier = {
     0: 1,

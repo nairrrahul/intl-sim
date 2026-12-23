@@ -40,9 +40,9 @@ export function buildActiveNationPools(world: World): NationPools {
   for (const player of world.players) {
     if (player.isRetired) continue;
     const nationCode = getSeniorNationCode(player);
-    const pool = pools.get(nationCode) ?? [];
-    pool.push(player);
-    pools.set(nationCode, pool);
+    const pool = pools.get(nationCode);
+    if (pool) pool.push(player);
+    else pools.set(nationCode, [player]);
   }
 
   let nationCaches = opportunityCacheByWorld.get(world);
@@ -67,18 +67,21 @@ export function buildActiveNationPools(world: World): NationPools {
       }
     }
     if (!unchanged) {
-      const playersById = new Map(players.map(player => [player.id, player]));
+      const calledUp = new Set([...nation.startingXI, ...nation.substitutes]);
       const callUpCutoffs: Record<string, number> = {};
-      for (const id of [...nation.startingXI, ...nation.substitutes]) {
-        if (!id) continue;
-        const selected = playersById.get(id);
-        if (!selected) continue;
-        const group = POSITION_GROUP[selected.position];
-        callUpCutoffs[group] = Math.min(callUpCutoffs[group] ?? Number.POSITIVE_INFINITY, selected.overall);
+      const playerIds = new Set<string>();
+      const playerStates: PoolPlayerState[] = [];
+      for (const { id, overall, position } of players) {
+        playerIds.add(id);
+        playerStates.push({ id, overall, position });
+        if (calledUp.has(id)) {
+          const group = POSITION_GROUP[position];
+          callUpCutoffs[group] = Math.min(callUpCutoffs[group] ?? Number.POSITIVE_INFINITY, overall);
+        }
       }
       nationCaches.set(nation.code, {
-        players: players.map(({ id, overall, position }) => ({ id, overall, position })),
-        playerIds: new Set(players.map(player => player.id)),
+        players: playerStates,
+        playerIds,
         // Only incomplete squads use the exact fallback; defer its sort until that rare case.
         rankedPlayers: null,
         formation,

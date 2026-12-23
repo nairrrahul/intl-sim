@@ -72,6 +72,21 @@ export function weightedPick<T>(entries: [T, number][]): T | null {
   return entries.at(-1)?.[0] ?? null;
 }
 
+/** Weighted selection from an existing array without building a parallel list of entries. */
+export function weightedPickBy<T>(values: readonly T[], weightOf: (value: T) => number): T | null {
+  let total = 0;
+  for (const value of values) total += weightOf(value);
+  if (total <= 0) return null;
+
+  let draw = random() * total;
+  for (const value of values) {
+    const weight = weightOf(value);
+    if (draw < weight) return value;
+    draw -= weight;
+  }
+  return values.at(-1) ?? null;
+}
+
 export function pickRandom<T>(values: readonly T[]): T {
   return values[Math.floor(random() * values.length)];
 }
