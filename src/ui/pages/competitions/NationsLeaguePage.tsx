@@ -150,22 +150,28 @@ function PromotionRelegationOverview(props: { edition: NationsLeagueEdition; rig
   );
 }
 
-function DivisionBadge(props: { division: string }) {
+function DivisionBadge({ division }: { division?: string }) {
   const tones: Record<string, string> = {
     A: "bg-yellow-400 text-black",
     B: "bg-purple-700 text-white",
     C: "bg-purple-300 text-black",
     D: "bg-gray-500 text-white"
   };
+  const tone = division ? tones[division] ?? "bg-navy-500 text-white" : "bg-black";
   return (
-    <span className={`inline-flex h-7 w-7 items-center justify-center rounded-sm text-xs font-bold ${tones[props.division] ?? "bg-navy-500 text-white"}`}>
-      {props.division}
+    <span
+      className={`inline-flex h-7 w-7 items-center justify-center rounded-sm text-xs font-bold ${tone}`}
+      title={division ? `League ${division}` : "Did not participate"}
+    >
+      {division ?? <span className="sr-only">Did not participate</span>}
     </span>
   );
 }
 
 function DivisionHistory(props: { editions: NationsLeagueEdition[] }) {
-  const { editions, rows } = getNationsLeagueDivisionHistory(props.editions);
+  const { editions, rows } = getNationsLeagueDivisionHistory(props.editions, {
+    includeCurrent: props.editions[0]?.format === "swiss"
+  });
   if (rows.length === 0) {
     return <Panel><Empty>No completed edition is available for division history yet.</Empty></Panel>;
   }
@@ -219,9 +225,7 @@ function DivisionHistory(props: { editions: NationsLeagueEdition[] }) {
                 {editions.map(edition => (
                   <td key={edition.id} className="text-center" style={{ textAlign: "center" }}>
                     <div className="flex w-full justify-center">
-                      {row.divisions[edition.id]
-                        ? <DivisionBadge division={row.divisions[edition.id]} />
-                        : "—"}
+                      <DivisionBadge division={row.divisions[edition.id]} />
                     </div>
                   </td>
                 ))}

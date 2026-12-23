@@ -313,8 +313,8 @@
         ]
       },
       "fixtures": "fc6042dee9ffc3a3223c9edd695a07c8ef6ef1d27e7a81ce53753e1b6e580301",
-      "finals": "4f1d33acb33f04d6565faf52108a1d25dbffe1d3452708079338c864d8ee7290",
-      "qualifiers": "fa1b097c0e0ac6527552de065325d9ed17fa49659227dad68a7c29346014f919",
+      "finals": "37ca626de54f7b7b30df11dc6f015b441f1623f80ff24473703c2b2498ba877a",
+      "qualifiers": "25b96ede9685036f6d369612b338903a6b63c8025108456ce27a9ce3885a2758",
       "careers": "b09aa3381f288f5acfaf84dd849e2f41ab5b34c8bb29161d25bc7cbc5f360a39"
     },
     {
@@ -376,7 +376,7 @@
           ],
           [
             "GC-2030-IW6",
-            "MEX"
+            "USA"
           ]
         ],
         "afcon": [
@@ -390,7 +390,7 @@
           ],
           [
             "AFCON-2030-1",
-            "NGA"
+            "MAR"
           ]
         ],
         "afcCup": [
@@ -400,7 +400,7 @@
           ],
           [
             "AFC-2030",
-            "KOR"
+            "JPN"
           ]
         ],
         "ofcCup": [
@@ -412,7 +412,7 @@
         "confedCup": [
           [
             "CC-2030-IW1",
-            "POR"
+            "ESP"
           ]
         ],
         "u20WorldCup": [
@@ -422,14 +422,14 @@
           ],
           [
             "U20WC-2030-IW4",
-            "BRA"
+            "FRA"
           ]
         ]
       },
-      "fixtures": "894fbe748abd846ff1f9c1c108fecab3478efa09ca0eb20637df570d76c26628",
-      "finals": "fa749fd3b9f0f1baad2b9de8e6a61466f76895617cc55888713ef0100d7f8ede",
-      "qualifiers": "cdb6014fe01db3337c35792ed881c447ecf83a96a99a66346059f9a6f1e43921",
-      "careers": "aebd240886d8820852d618867eba29b090bd44a3184c12dad5e6908695c3c8f7"
+      "fixtures": "8ae4a34306e4657ff7c87beffd340a294645dc8fb112b41d953651b0978c356e",
+      "finals": "a9429ef754af515824c7be54bf058fbc9e794639ebe9a047597b86b5078173d5",
+      "qualifiers": "e6a7cdb8ad22614784fb374f2e6b075998492a4ff746068f873e0b0e2938aa9a",
+      "careers": "a329d521e403c9cc14cb9c71fabb6bb17ccd7ae5691c6330e7028f7b74884006"
     }
   ]
 }
