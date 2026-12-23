@@ -1,5 +1,5 @@
 import { createMatch } from "./matchInfo";
-import { gaussian } from "../shared/random";
+import { gaussian, random } from "../shared/random";
 import type { InternationalRound, InternationalState } from "./types";
 
 /** Friendly sets played in every window. */
@@ -57,7 +57,7 @@ export function scheduleFriendlies(
 
   if (eligibleCodes.length % 2 === 1) {
     const candidates = eligibleCodes.filter(code => code !== state.lastLeftOut);
-    leftOut = candidates[Math.floor(Math.random() * candidates.length)];
+    leftOut = candidates[Math.floor(random() * candidates.length)];
     pool = eligibleCodes.filter(code => code !== leftOut);
   }
 
@@ -71,7 +71,7 @@ export function scheduleFriendlies(
     const pairs: [string, string][] = [];
     let conflicts = 0;
     for (let i = 0; i + 1 < ordered.length; i += 2) {
-      const pair: [string, string] = Math.random() < 0.5 ? [ordered[i], ordered[i + 1]] : [ordered[i + 1], ordered[i]];
+      const pair: [string, string] = random() < 0.5 ? [ordered[i], ordered[i + 1]] : [ordered[i + 1], ordered[i]];
       if (avoid.has(pairKey(pair[0], pair[1]))) conflicts++;
       pairs.push(pair);
     }

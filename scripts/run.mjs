@@ -10,6 +10,7 @@ try {
     configFile: false,
     publicDir: false,
     logLevel: "error",
+    ssr: { noExternal: ["fifa-name-generator"] },
     build: {
       ssr: `scripts/${script}.ts`,
       write: false,

@@ -8,12 +8,11 @@ import { compareGraphs } from "../../src/engine/save/graphSerializer";
 import { gameToSave } from "../../src/engine/save/saveFile";
 import { playMatchday, playWindow } from "../../src/engine/world/lifecycle";
 import { useGameStore } from "../../src/store/gameStore";
-import { seededRandom } from "../season-runner";
+import { seededRandom } from "../../src/engine/shared/random";
 import { BASELINE_SEED } from "./season-snapshot";
 
 function checkAdvancementEquivalence() {
-  Math.random = seededRandom(BASELINE_SEED);
-  const stepped = createGame().world;
+  const stepped = createGame(seededRandom(BASELINE_SEED)).world;
   const season = stepped.year;
   let addedMatchday = false;
   for (const { id } of WINDOW_DEFS) {
@@ -42,8 +41,7 @@ function checkAdvancementEquivalence() {
   }
   assert.ok(addedMatchday, "The last scheduled day must be able to extend a window");
 
-  Math.random = seededRandom(BASELINE_SEED);
-  const batched = createGame().world;
+  const batched = createGame(seededRandom(BASELINE_SEED)).world;
   for (const { id } of WINDOW_DEFS) {
     const outcome = playWindow(batched);
     assert.equal(outcome.kind, "window-completed");

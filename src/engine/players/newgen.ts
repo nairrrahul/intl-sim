@@ -1,4 +1,4 @@
-import { gauss, pickRandom, randInt, shuffledCopy, truncatedNormal, uniform } from "../shared/random";
+import { gauss, pickRandom, randInt, shuffledCopy, truncatedNormal, uniform, random } from "../shared/random";
 import { generatePlayerName } from "./names/nameGenerator";
 import {
   ABILITY_MAX, NEWGEN_AGE, NEWGENS_PER_NATION, RATING_MAX, RATING_MIN, WONDERKIDS_PER_SEASON,
@@ -33,7 +33,7 @@ export function generateNewgenAbility(youthRating: number, age: number, isCrucia
 
   const chanceOutlier = 0.01;
   let potentialRaw: number;
-  if (Math.random() < chanceOutlier) {
+  if (random() < chanceOutlier) {
     potentialRaw = meanPA + uniform(25, 45) + gauss(0, stddevPA * 0.6);
   } else {
     potentialRaw = truncatedNormal(!isCrucialImportance ? meanPA : meanPA + 10, stddevPA, 1.0, 200.0);

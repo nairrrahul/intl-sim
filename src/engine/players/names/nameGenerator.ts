@@ -2,12 +2,18 @@ import baseProbsRaw from "./data/base_probs.json";
 import dualNatsRaw from "./data/dual_nats.json";
 import nationInfoRaw from "../../nations/data/nation_info.json";
 import { fullMappings } from "./data/groups";
-import { generateNameSplit } from "fifa-name-generator";
+import firstNamesRaw from "fifa-name-generator/first_names.json";
+import lastNamesRaw from "fifa-name-generator/last_names.json";
+import doubleBarrelRatesRaw from "fifa-name-generator/double_barrel.json";
+import { pickRandom, random } from "../../shared/random";
 
 const BASE_PROBS = baseProbsRaw as Record<string, number>;
 const DUAL_NATIONALITIES = dualNatsRaw as unknown as Record<string, Record<string, number>>;
 const NATION_INFO = nationInfoRaw as unknown as Record<string, { threeLetterCode: string }>;
 const FULL_MAPPINGS = fullMappings;
+const firstNames: Record<string, string[]> = firstNamesRaw;
+const lastNames: Record<string, string[]> = lastNamesRaw;
+const doubleBarrelRates: Record<string, number> = doubleBarrelRatesRaw;
 
 const NATION_BY_CODE = new Map(Object.entries(NATION_INFO).map(([name, info]) => [info.threeLetterCode, [name, info] as [string, { threeLetterCode: string }]]));
 
@@ -23,14 +29,14 @@ function getRandomNationality(probabilities: Record<string, number> | undefined)
     return null;
   }
 
-  let random = Math.random() * total;
+  let draw = random() * total;
 
   for (const [code, weight] of entries) {
-    if (random < weight) {
+    if (draw < weight) {
       return code;
     }
 
-    random -= weight;
+    draw -= weight;
   }
 
   return entries[entries.length - 1][0];
@@ -40,7 +46,7 @@ export function getRandomNationCode(): string {
   const codes = Object.values(NATION_INFO)
     .map(info => info.threeLetterCode);
 
-  return codes[Math.floor(Math.random() * codes.length)];
+  return pickRandom(codes);
 }
 
 export function getSecondaryNationality(primaryCode: string): string | null {
@@ -92,6 +98,44 @@ export function getSecondaryNationality(primaryCode: string): string | null {
   return secondary;
 }
 
+/**
+ * Uses the name data and sampling order of fifa-name-generator 1.0.8 (ISC),
+ * with draws from the current simulation source.
+ */
+function sampleNames(primary: string, secondary: string | null) {
+  const nationalityDraw = secondary ? random() : 1;
+  let firstName = pickRandom(firstNames[primary]);
+  let surnamePool = lastNames[primary];
+  if (secondary && nationalityDraw < 0.8) {
+    surnamePool = lastNames[secondary];
+    if (random() < 0.2) firstName = pickRandom(firstNames[secondary]);
+  }
+
+  let surnameIndex: number;
+  let lastName: string;
+  do {
+    surnameIndex = Math.floor(random() * surnamePool.length);
+    lastName = surnamePool[surnameIndex];
+  } while (lastName.length === 0 || lastName === firstName);
+
+  if (Object.hasOwn(doubleBarrelRates, primary)) {
+    const combine = random();
+    if (combine < doubleBarrelRates[primary]) {
+      let other: string;
+      if (secondary && nationalityDraw > 0.8 && combine < 0.2) {
+        other = pickRandom(lastNames[secondary]);
+      } else {
+        // The original sampler indexes the primary pool using the current surname pool's size.
+        let index = Math.floor(random() * surnamePool.length);
+        if (index === surnameIndex) index = (index + 1) % surnamePool.length;
+        other = lastNames[primary][index];
+      }
+      lastName = random() > 0.5 ? `${lastName}-${other}` : `${other}-${lastName}`;
+    }
+  }
+  return { firstName, lastName };
+}
+
 /** Generates a name using exactly the supplied nationalities, without selecting another secondary nationality. */
 export function generateNameForNationalities(
   primaryCode: string,
@@ -103,10 +147,7 @@ export function generateNameForNationalities(
   if (secondary && (!getNationByCode(secondary) || secondary === primary)) {
     throw new Error(`Invalid secondary nationality code: ${secondary}.`);
   }
-  const generated = secondary
-    ? generateNameSplit(primary, secondary)
-    : generateNameSplit(primary);
-  return { firstName: generated.firstName, lastName: generated.lastName };
+  return sampleNames(primary, secondary);
 }
 
 export interface GeneratedName {
@@ -129,17 +170,12 @@ export function generatePlayerName(primaryCode: string): GeneratedName {
   }
 
   const secondaryNationality =
-    Math.random() <= (BASE_PROBS[nationality] ?? 0)
+    random() <= (BASE_PROBS[nationality] ?? 0)
       ? getSecondaryNationality(nationality)
       : null;
 
-  const generated = secondaryNationality
-    ? generateNameSplit(nationality, secondaryNationality)
-    : generateNameSplit(nationality);
-
   return {
-    firstName: generated.firstName,
-    lastName: generated.lastName,
+    ...sampleNames(nationality, secondaryNationality),
     primaryNationality: nationality,
     secondaryNationality
   };

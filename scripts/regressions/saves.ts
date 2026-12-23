@@ -15,7 +15,7 @@ import { compareGraphs, serializeGraph } from "../../src/engine/save/graphSerial
 import { createVerifiedSave, gameFromSave, gameToSave, parseSaveFile, parseSaveText, verifySave } from "../../src/engine/save/saveFile";
 import { useGameStore } from "../../src/store/gameStore";
 import { loadGameFile, writeGameFile } from "../save-io";
-import { seededRandom } from "../season-runner";
+import { seededRandom } from "../../src/engine/shared/random";
 
 export function pendingKnockout(game: Game) {
   const { international } = game.world;
@@ -80,7 +80,7 @@ export function checkRoundMetadataMigration(game: Game, checkPlayoff = false) {
       for (const phase of Object.values(region.phases)) Object.assign(phase, { format: undefined });
     }
   }
-  const migrated = gameFromSave({ ...file, version: 13, ...serializeGraph({ world }) });
+  const migrated = gameFromSave({ ...file, version: 13, ...serializeGraph({ world }) }, seededRandom(42));
   assert.equal(compareGraphs(game.world, migrated.world), null, "Version 13 must restore progression metadata and shared fixtures");
 
   if (checkPlayoff) {
@@ -89,16 +89,10 @@ export function checkRoundMetadataMigration(game: Game, checkPlayoff = false) {
       round.matchday === open.matchdaysPlayed + 1);
     assert.ok(next?.kind === "goldCupPlayoff");
     next.label = "A display label with no leg number";
-    const originalRandom = Math.random;
-    try {
-      Math.random = seededRandom(42);
-      const result = simulateNextMatchday(migrated);
-      if (!result.ok) assert.fail(result.error);
-      assert.ok(migrated.world.international.goldCup.playoffEditions.find(edition =>
-        edition.id === next.playoffId)?.completed, "The second leg must settle the playoff independently of its label");
-    } finally {
-      Math.random = originalRandom;
-    }
+    const result = simulateNextMatchday(migrated);
+    if (!result.ok) assert.fail(result.error);
+    assert.ok(migrated.world.international.goldCup.playoffEditions.find(edition =>
+      edition.id === next.playoffId)?.completed, "The second leg must settle the playoff independently of its label");
   }
 }
 

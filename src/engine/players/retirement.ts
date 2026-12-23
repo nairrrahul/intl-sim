@@ -1,3 +1,4 @@
+import { random } from "../shared/random";
 import retirementChanceRaw from "./data/retirement_chance.json";
 import type { World } from "../world/world";
 import type { Player } from "./types";
@@ -30,7 +31,7 @@ export function schedulePlayerRetirements(world: World): void {
 
     player.retirementYear = null;
     const chance = getRetirementChance(player);
-    if (chance > 0 && Math.random() < chance) {
+    if (chance > 0 && random() < chance) {
       player.retirementYear = world.year;
     }
   }

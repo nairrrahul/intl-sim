@@ -1,7 +1,7 @@
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
 import type { Bracket } from "../../shared/bracketTypes";
-import { shuffledCopy } from "../../shared/random";
+import { shuffledCopy, random } from "../../shared/random";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "./eligibility";
 import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
@@ -123,7 +123,7 @@ export function createEuroQualifyingEdition(
   );
   const hostOption = fixedHosts
     ? null
-    : eligibleHostOptions[Math.floor(Math.random() * eligibleHostOptions.length)];
+    : eligibleHostOptions[Math.floor(random() * eligibleHostOptions.length)];
   if (!fixedHosts && !hostOption) throw new Error("No eligible EURO host configuration avoids consecutive hosts.");
   const hosts = fixedHosts ?? hostOption!.split("|");
   if (hosts.length < 1 || hosts.length > 3) {

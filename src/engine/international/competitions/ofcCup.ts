@@ -2,7 +2,7 @@ import { advanceCupKnockout, startCupKnockout } from "./cupCommon";
 import type { KnockoutFormat } from "./knockoutProgression";
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
-import { shuffledCopy } from "../../shared/random";
+import { shuffledCopy, random } from "../../shared/random";
 import { SEMIFINAL_PAIRINGS } from "../../shared/knockout24";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
@@ -100,7 +100,7 @@ export function createOfcCupQualifierEdition(
   fixedCompetitionHosts: FixedCompetitionHosts
 ): OfcCupQualifyingEdition {
   const fixedHosts = getFixedInternationalCompetitionHosts("OFCCUP", tournamentYear + 1, fixedCompetitionHosts);
-  const hostOption = fixedHosts ? null : hostOptions[Math.floor(Math.random() * hostOptions.length)];
+  const hostOption = fixedHosts ? null : hostOptions[Math.floor(random() * hostOptions.length)];
   if (!fixedHosts && !hostOption) throw new Error("No OFC Cup host configuration is available.");
   const hosts = fixedHosts ?? hostOption!.split("|");
   if (hosts.length !== 1) throw new Error(`OFC Cup requires one host; found ${hosts.length}.`);

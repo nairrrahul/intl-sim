@@ -5,6 +5,8 @@ import { initializeSavedTournamentInsights } from "../international/editionInsig
 import { getPlayersById } from "../players/lookup";
 import { getSimulationFailure } from "../world/lifecycle";
 import type { World } from "../world/world";
+import type { RandomSource } from "../shared/random";
+import { setWorldRandomSource } from "../world/random";
 import { compareGraphs, deserializeGraph, serializeGraph } from "./graphSerializer";
 import { SAVE_FORMAT, SAVE_VERSION, parseSaveFile, parseSaveText } from "./saveEnvelope";
 import type { SaveFile } from "./saveEnvelope";
@@ -38,7 +40,7 @@ export function gameToSave(game: Game): SaveFile {
   };
 }
 
-export function gameFromSave(input: SaveFile): Game {
+export function gameFromSave(input: SaveFile, randomSource?: RandomSource): Game {
   const file = parseSaveFile(input);
   const world = readWorldForMigration(deserializeGraph(file.root, file.nodes));
   try {
@@ -53,6 +55,7 @@ export function gameFromSave(input: SaveFile): Game {
     throw new Error(`Could not restore saved tournament insights: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error });
   }
+  if (randomSource) setWorldRandomSource(world, randomSource);
   return { world, revision: 0 };
 }
 

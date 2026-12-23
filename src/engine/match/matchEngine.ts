@@ -1,4 +1,4 @@
-import { randInt, uniform } from "../shared/random";
+import { randInt, uniform, random } from "../shared/random";
 import scoreProbsRaw from "./data/scoreline_info.json";
 import zscoresRaw from "./data/team_z_score.json";
 import { getMatchSkew } from "./matchSkew";
@@ -97,14 +97,14 @@ function weightedRandom(weights: Record<string, number>): number {
   if (!Number.isFinite(total) || total <= 0) {
     throw new Error("Cannot select a match outcome from an empty probability distribution.");
   }
-  const random = Math.random() * total;
+  const draw = random() * total;
 
   let cumulative = 0;
 
   for (const [outcome, weight] of Object.entries(weights)) {
     cumulative += weight;
 
-    if (random < cumulative) {
+    if (draw < cumulative) {
       return Number(outcome);
     }
   }
@@ -193,8 +193,8 @@ function penaltyShootout(): { team1Results: string[]; team2Results: string[] } {
   let awayPensScored = 0;
 
   for (let i = 0; i < 5; i++) {
-    const homeShot = penaltyResult(Math.floor(Math.random() * 14));
-    const awayShot = penaltyResult(Math.floor(Math.random() * 14));
+    const homeShot = penaltyResult(Math.floor(random() * 14));
+    const awayShot = penaltyResult(Math.floor(random() * 14));
 
     homePenalties.push(homeShot);
     if (homeShot == "O") homePensScored += 1;
@@ -215,8 +215,8 @@ function penaltyShootout(): { team1Results: string[]; team2Results: string[] } {
   if (homePensScored === awayPensScored) {
     let eqCounter = true;
     while (eqCounter) {
-      const homeShot = penaltyResult(Math.floor(Math.random() * 14));
-      const awayShot = penaltyResult(Math.floor(Math.random() * 14));
+      const homeShot = penaltyResult(Math.floor(random() * 14));
+      const awayShot = penaltyResult(Math.floor(random() * 14));
 
       homePenalties.push(homeShot);
       if (homeShot == "O") homePensScored += 1;

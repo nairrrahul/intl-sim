@@ -1,5 +1,5 @@
 import { POSITION_GROUP } from "../players/positions";
-import { pickRandom, shuffledCopy, weightedPick, randInt } from "../shared/random";
+import { pickRandom, shuffledCopy, weightedPick, randInt, random } from "../shared/random";
 import type { Player, Position } from "../players/types";
 import type { GoalEvent, MatchSide, SubstitutionEvent } from "./types";
 
@@ -68,7 +68,7 @@ function planSubstitutions<P extends MatchPlayer>(squad: MatchSquad<P>): Planned
   const availableOff = squad.starters.filter(player => player.position !== "GK");
   const availableOn = squad.bench.filter(player => player.position !== "GK");
   const minutes = Array.from({ length: Math.min(count, availableOff.length, availableOn.length) }, () =>
-    FIRST_SUBSTITUTION_MINUTE + Math.floor(Math.random() * (LAST_SUBSTITUTION_MINUTE - FIRST_SUBSTITUTION_MINUTE + 1))
+    FIRST_SUBSTITUTION_MINUTE + Math.floor(random() * (LAST_SUBSTITUTION_MINUTE - FIRST_SUBSTITUTION_MINUTE + 1))
   ).sort((a, b) => a - b);
 
   const plan: PlannedSubstitution<P>[] = [];
@@ -88,7 +88,7 @@ function planSubstitutions<P extends MatchPlayer>(squad: MatchSquad<P>): Planned
 function randomExponentialInt(): number {
   const ZERO_GOALS_FACTOR = 0.4;
   const lambda = -Math.log(ZERO_GOALS_FACTOR);
-  const u = Math.random();
+  const u = random();
 
   return Math.floor(-Math.log(1 - u) / lambda);
 }
@@ -248,7 +248,7 @@ export function generateMatchDetails<P extends MatchPlayer>(
     const onPitch = [...squad.starters, ...squad.bench].filter(player => isOnPitch(player, minute, squad, plan));
     const outfield = onPitch.filter(player => player.position !== "GK");
 
-    if (Math.random() < PENALTY_CHANCE && outfield.length > 0) {
+    if (random() < PENALTY_CHANCE && outfield.length > 0) {
       // Penalties are scored by the best outfield player on the pitch and are never assisted.
       const taker = outfield.reduce((best, player) => (player.overall > best.overall ? player : best));
       goals.push({ minute, side, scorerId: taker.id, assistId: null, penalty: true });

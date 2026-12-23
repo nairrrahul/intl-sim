@@ -1,7 +1,7 @@
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
 import { pairSeededOpponents } from "../../shared/knockout24";
-import { shuffledCopy } from "../../shared/random";
+import { shuffledCopy, random } from "../../shared/random";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
 import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
@@ -119,7 +119,7 @@ export function createAfcCupQualifierEdition(
     getAfcCupWindowType(candidateYear, candidateWindow) === "AFCCUP"
   );
   const fixedHosts = getFixedInternationalCompetitionHosts("AFCCUP", tournamentWindow.year + 1, fixedCompetitionHosts);
-  const hostsOption = fixedHosts ? null : hostOptions[Math.floor(Math.random() * hostOptions.length)];
+  const hostsOption = fixedHosts ? null : hostOptions[Math.floor(random() * hostOptions.length)];
   if (!fixedHosts && !hostsOption) throw new Error("No Asian Cup host configuration is available.");
   const hosts = fixedHosts ?? hostsOption!.split("|");
   const hostSet = new Set(hosts);

@@ -1,8 +1,9 @@
 import { parseArgs } from "node:util";
 import { createGame, getWindowProgress } from "../src/engine/game";
 import { seasonDisplay } from "../src/engine/config";
+import { seededRandom } from "../src/engine/shared/random";
 import { loadGameFile, writeGameFile } from "./save-io";
-import { DEFAULT_SEED, integerArgument, runSeason, seededRandom } from "./season-runner";
+import { DEFAULT_SEED, integerArgument, runSeason } from "./season-runner";
 
 export async function main(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -19,13 +20,14 @@ export async function main(args: string[]) {
   if (values.help) {
     console.log("Usage: npm run sim:season -- [year] [--seed N] [--load FILE] [--save FILE] [--windows]");
     console.log("Finishes the current season by default, or plays through the specified start year inclusive.");
+    console.log("Loading a save starts a new random stream using the supplied or default seed.");
     return;
   }
   if (positionals.length > 1) throw new Error("Provide at most one target year.");
 
   const seed = integerArgument(values.seed ?? DEFAULT_SEED, "Seed", 0, 0xffffffff);
-  Math.random = seededRandom(seed);
-  const game = values.load ? await loadGameFile(values.load) : createGame();
+  const randomSource = seededRandom(seed);
+  const game = values.load ? await loadGameFile(values.load, randomSource) : createGame(randomSource);
   const target = integerArgument(positionals[0] ?? game.world.year, "Target year", game.world.year);
   console.log(`Starting at ${seasonDisplay(game.world.year)} with seed ${seed}.`);
   while (game.world.year <= target) {

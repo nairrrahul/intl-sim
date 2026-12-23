@@ -1,3 +1,4 @@
+import { random } from "../../shared/random";
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion, getNationName } from "../../nations/nations";
 import type { InternationalRound } from "../types";
@@ -71,7 +72,7 @@ export function createCopaAmericaEdition(
   if (!fixedHosts && eligibleHosts.length === 0) {
     throw new Error("No Copa América host configuration is eligible among the qualified teams.");
   }
-  const hosts = fixedHosts ?? eligibleHosts[Math.floor(Math.random() * eligibleHosts.length)].split("|");
+  const hosts = fixedHosts ?? eligibleHosts[Math.floor(random() * eligibleHosts.length)].split("|");
   if (hosts.some(host => !teams.includes(host))) {
     throw new Error(`Configured Copa América hosts for ${year} must be in the tournament field.`);
   }

@@ -1,5 +1,5 @@
 import secondPositionWeightsRaw from "./data/second_positions.json";
-import { randInt, weightedPick } from "../shared/random";
+import { randInt, weightedPick, random } from "../shared/random";
 import type { Player, Position, SecondPosition } from "./types";
 
 type PositionWeights = Partial<Record<Position, number>>;
@@ -16,7 +16,7 @@ function chooseSecondaryPositions(position: Position): Position[] {
     throw new Error(`No secondary-position weights are defined for ${position}.`);
   }
 
-  const chance = Math.random();
+  const chance = random();
   const count = chance < 0.4 ? 0 : chance < 0.8 ? 1 : chance < 0.99 ? 2 : 3;
   if (count === 0) return [];
   if (count >= options.length) return options.map(([candidate]) => candidate);

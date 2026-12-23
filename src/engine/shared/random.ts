@@ -1,8 +1,37 @@
-/** Random helpers shared across the engine. All randomness flows through Math.random. */
+export type RandomSource = () => number;
+
+export const systemRandom: RandomSource = () => Math.random();
+let activeRandom = systemRandom;
+
+export function random(): number {
+  return activeRandom();
+}
+
+/** Selects the source for a synchronous operation. Nested operations restore their caller's source. */
+export function withRandomSource<T>(source: RandomSource, run: () => T): T {
+  const previous = activeRandom;
+  activeRandom = source;
+  try {
+    return run();
+  } finally {
+    activeRandom = previous;
+  }
+}
+
+/** The seeded stream used by the CLI. */
+export function seededRandom(seed: number): RandomSource {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = Math.imul(state ^ (state >>> 15), state | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export function shuffleInPlace<T>(values: T[]): T[] {
   for (let index = values.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
+    const other = Math.floor(random() * (index + 1));
     [values[index], values[other]] = [values[other], values[index]];
   }
   return values;
@@ -13,20 +42,20 @@ export function shuffledCopy<T>(values: readonly T[]): T[] {
 }
 
 export function randomSortCopy<T>(values: readonly T[]): T[] {
-  return [...values].sort(() => Math.random() - 0.5);
+  return [...values].sort(() => random() - 0.5);
 }
 
 /** Uniform integer in [min, max] (inclusive). */
 export function randInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  return Math.floor(random() * (max - min + 1)) + min;
 }
 
 /** Standard normal sample (Box-Muller). */
 export function gaussian(): number {
   let u = 0;
   let v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
+  while (u === 0) u = random();
+  while (v === 0) v = random();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
@@ -35,16 +64,16 @@ export function weightedPick<T>(entries: [T, number][]): T | null {
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
   if (total <= 0) return null;
 
-  let random = Math.random() * total;
+  let draw = random() * total;
   for (const [value, weight] of entries) {
-    if (random < weight) return value;
-    random -= weight;
+    if (draw < weight) return value;
+    draw -= weight;
   }
   return entries.at(-1)?.[0] ?? null;
 }
 
 export function pickRandom<T>(values: readonly T[]): T {
-  return values[Math.floor(Math.random() * values.length)];
+  return values[Math.floor(random() * values.length)];
 }
 
 /** Normal sample with the given mean and standard deviation. */
@@ -53,7 +82,7 @@ export function gauss(mean = 0, std = 1): number {
 }
 
 export function uniform(min: number, max: number): number {
-  return Math.random() * (max - min) + min;
+  return random() * (max - min) + min;
 }
 
 /** Normal sample redrawn until it falls in [low, high]; clamps the mean if no draw fits. */

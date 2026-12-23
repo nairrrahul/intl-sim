@@ -1,4 +1,5 @@
 import type { SquadFile } from "../save/squadFile";
+import { systemRandom, withRandomSource } from "../shared/random";
 import type { Arena, ArenaCompetition, ArenaMatch, ArenaStage, ArenaTeam, StageDefinition } from "./types";
 import {
   afterPreviousStages, firstKnockoutDay, groupSchedule, nextKnockoutDay, nextPathDay, pathSchedule, pathWinners, seriesSchedule
@@ -31,7 +32,7 @@ export function createArena(competition: ArenaCompetition, squads: SquadFile): A
     competition, teams, playableTeams, stages: competition.stages.map(waitingStage), progress: { kind: "completed" }
   };
   checkPlayableTeams(arena, participants);
-  activateStage(arena, 0);
+  withRandomSource(systemRandom, () => activateStage(arena, 0));
   return arena;
 }
 
@@ -72,7 +73,7 @@ function prepareNextStage(arena: Arena, index: number): void {
     return;
   }
   try {
-    activateStage(arena, index);
+    withRandomSource(systemRandom, () => activateStage(arena, index));
   } catch (error) {
     arena.progress = {
       kind: "preparation-failed", index,

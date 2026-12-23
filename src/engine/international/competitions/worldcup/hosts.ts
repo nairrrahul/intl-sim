@@ -1,3 +1,4 @@
+import { random } from "../../../shared/random";
 import hostOptionsRaw from "../../data/tournament_hosts.json";
 import { getConfederation } from "../../../nations/nations";
 import { getFixedInternationalCompetitionHosts } from "../fixedHosts";
@@ -42,6 +43,6 @@ export function chooseWorldCupHosts(
       confederations.every(confederation => !blocked.has(confederation));
   });
   if (eligible.length === 0) throw new Error("No eligible World Cup host configuration avoids recent host confederations.");
-  const hosts = eligible[Math.floor(Math.random() * eligible.length)].split("|");
+  const hosts = eligible[Math.floor(random() * eligible.length)].split("|");
   return { hosts, blockedConfederations: getWorldCupHostConfederations(hosts) };
 }

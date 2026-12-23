@@ -5,7 +5,7 @@ import { clearMatchRig, createMatch, getMatchWinner, playoffCompetition, setMatc
 import { playMatch } from "../../src/engine/international/matchResolution";
 import { createInternationalState } from "../../src/engine/international/state";
 import { getMatchInteractionTargets } from "../../src/ui/components/matchInteractions";
-import { seededRandom } from "../season-runner";
+import { seededRandom } from "../../src/engine/shared/random";
 
 export function checkTie() {
   const state = createInternationalState();

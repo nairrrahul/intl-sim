@@ -9,12 +9,13 @@ import { checkArena, checkArenaExports } from "./regressions/arena";
 import { checkCompetitionProgression } from "./regressions/competitionProgression";
 import { checkLifecycle } from "./regressions/lifecycle";
 import { checkNationalityCommitments } from "./regressions/nationality";
+import { checkRandomness } from "./regressions/randomness";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
 import { checkTie } from "./regressions/tie";
 import { loadGameFile } from "./save-io";
-import { seededRandom } from "./season-runner";
+import { seededRandom } from "../src/engine/shared/random";
 
 function checkCli(args: string[], exitCode: number, expected: RegExp) {
   const result = spawnSync(process.execPath, ["scripts/run.mjs", ...args], { encoding: "utf8" });
@@ -24,8 +25,7 @@ function checkCli(args: string[], exitCode: number, expected: RegExp) {
 }
 
 async function runCycle(directory?: string) {
-  Math.random = seededRandom(BASELINE_SEED);
-  const game = createGame();
+  const game = createGame(seededRandom(BASELINE_SEED));
   if (directory) await checkSaveCheckpoint(game, directory, "open");
   const seasons: ReturnType<typeof seasonSnapshot>[] = [];
   let checkedKnockout = false;
@@ -95,7 +95,7 @@ export async function main(args: string[]) {
       console.log("World advancement equivalence, preflight, and partial failure recovery passed.");
 
       Math.random = seededRandom(BASELINE_SEED);
-      const game = createGame();
+      const game = createGame(seededRandom(BASELINE_SEED));
       checkLegacySaves(game);
       await checkSaveValidation(game);
       checkTie();
@@ -103,6 +103,8 @@ export async function main(args: string[]) {
       console.log("Legacy save fixtures, aggregate ranking, and Arena replay cases passed.");
       checkNationalityCommitments(game);
       console.log("Nationality policy, roster arbitration, cap locks, and manual switch reload passed.");
+      checkRandomness(game.world);
+      console.log("Window timing equivalence, world random isolation, name draw order, and seeded load passed.");
 
       checkCli(["verify-save", join(directory, "knockout.json.gz")], 0, /Verified .*knockout\.json\.gz/);
       const resumedPath = join(directory, "resumed.json.gz");

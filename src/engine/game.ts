@@ -4,6 +4,7 @@ import { getWindowMatchdayCount } from "./international/lanes";
 import { createWorld, getSimulationFailure, playMatchday, playWindow } from "./world/lifecycle";
 import type { Player } from "./players/types";
 import type { World } from "./world/world";
+import type { RandomSource } from "./shared/random";
 import { actionFailed } from "./actionResult";
 import type { ActionResult } from "./actionResult";
 
@@ -15,8 +16,8 @@ export interface Game {
   revision: number;
 }
 
-export function createGame(): Game {
-  return { world: createWorld(), revision: 0 };
+export function createGame(randomSource?: RandomSource): Game {
+  return { world: createWorld(randomSource), revision: 0 };
 }
 
 export function getPlayer(game: Game, playerId: string): Player | null {

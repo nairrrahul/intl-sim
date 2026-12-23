@@ -28,6 +28,8 @@ npm run sim:verify-save -- run.json.gz
 Years refer to the start of the season. The simulator finishes the target season before saving.
 Use `--load` to resume a browser or CLI save. Saves can be plain JSON or gzip, and the output path
 must be new. A seed makes a run reproducible from the same starting state.
+When loading a save, the CLI starts a fresh random stream using `--seed` or the default seed.
+Version 14 saves store the world and omit the random stream position.
 `sim:verify-save` loads and upgrades the input, then checks a fresh round trip of the loaded world.
 Browser and CLI exports use that same round-trip check on the JSON they write.
 New saves use version 14 to store round progression and World Cup phase formats explicitly.
@@ -86,6 +88,8 @@ also cover undated commitments and cap histories that list two nations.
 Phase 7 checks that successful and silent mutations publish one game revision, while rejected
 actions and no-ops leave it alone. It also checks that partial simulation failures refresh the
 store, replacing the world resets its revision, and fixture projections follow match results.
+Phase 8 checks that timed and untimed runs produce the same world, interleaved worlds and Arena
+draws stay independent, and player names keep their seeded draw order.
 
 The Phase 0 Windows benchmark on Node 22.14.0 used three samples, starting at seed 42. Season
 medians from 2026 through 2030 were 186, 212, 252, 224, and 210 ms, all below the 500 ms budget.

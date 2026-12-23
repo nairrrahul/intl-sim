@@ -15,13 +15,15 @@ import { applyNewgenAdjustments, applyWonderkids, generateNationNewgens } from "
 import { pruneRetiredPlayers, retireScheduledPlayers, schedulePlayerRetirements } from "../players/retirement";
 import type { World } from "./world";
 import type { Player } from "../players/types";
+import type { RandomSource } from "../shared/random";
+import { setWorldRandomSource, withWorldRandom } from "./random";
 import {
   createYearlyAwards,
   finalizeYearlyAwards
 } from "../players/awards";
 
 /** A new world: players loaded from players.json, retirements scheduled, and the first window open. */
-export function createWorld(): World {
+export function createWorld(randomSource?: RandomSource): World {
   const players = loadPlayersFromFile(SEASON_START_YEAR);
   const world: World = {
     year: SEASON_START_YEAR,
@@ -34,8 +36,11 @@ export function createWorld(): World {
     associationChanges: [],
     nationKitOverrides: {},
   };
-  schedulePlayerRetirements(world);
-  openNextWindow(world);
+  if (randomSource) setWorldRandomSource(world, randomSource);
+  withWorldRandom(world, () => {
+    schedulePlayerRetirements(world);
+    openNextWindow(world);
+  });
   return world;
 }
 
@@ -165,15 +170,17 @@ export function playMatchday(world: World): MatchdayOutcome {
   }
 
   try {
-    if (!emptyWindow && !simulateMatchday(world, window, matchday, roundsToPlay)) {
-      return { kind: "matchday-played", window, matchday };
-    }
+    return withWorldRandom<MatchdayOutcome>(world, () => {
+      if (!emptyWindow && !simulateMatchday(world, window, matchday, roundsToPlay)) {
+        return { kind: "matchday-played", window, matchday };
+      }
 
-    completeWindow(world.international, window);
-    const seasonRolledOver = window.windowId === LAST_WINDOW_ID;
-    if (seasonRolledOver) advanceYear(world);
-    const nextWindow = openNextWindow(world);
-    return { kind: "window-completed", window, matchday: emptyWindow ? null : matchday, nextWindow, seasonRolledOver };
+      completeWindow(world.international, window);
+      const seasonRolledOver = window.windowId === LAST_WINDOW_ID;
+      if (seasonRolledOver) advanceYear(world);
+      const nextWindow = openNextWindow(world);
+      return { kind: "window-completed", window, matchday: emptyWindow ? null : matchday, nextWindow, seasonRolledOver };
+    });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     const message = `Simulation stopped while advancing ${window.label} (${detail}). Load an earlier save or start a new game to continue.`;

@@ -16,7 +16,7 @@ import { mainQualifyingEntrants, publishRegionalCupFinals, REGIONAL_CUP_MAIN_MAT
 import type { RegionalCupQualifier } from "./regionalCupQualifying";
 import { createMatch, qualifyingCompetition, setWindow, windowOptions } from "../matchInfo";
 import type { InternationalMatch, InternationalRound } from "../types";
-import { shuffledCopy } from "../../shared/random";
+import { shuffledCopy, random } from "../../shared/random";
 
 const hostOptions = (hostOptionsRaw as Record<string, string[]>).AFCON ?? [];
 const groupNames = [..."ABCDEFGHIJKL"];
@@ -136,7 +136,7 @@ export function createAfconQualifierEdition(
   if (!fixedHosts && eligible.length === 0) {
     throw new Error(`No AFCON ${suffix} host configuration avoids hosting the previous edition.`);
   }
-  const hosts = fixedHosts ?? [...eligible[Math.floor(Math.random() * eligible.length)]];
+  const hosts = fixedHosts ?? [...eligible[Math.floor(random() * eligible.length)]];
   const hostSet = new Set(hosts);
   const allTeams = getCountriesByRegion("CAF").map(nation => nation.code);
   if (allTeams.length !== 54) throw new Error(`AFCON qualifying expects 54 CAF nations, but found ${allTeams.length}.`);

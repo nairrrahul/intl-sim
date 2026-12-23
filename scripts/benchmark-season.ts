@@ -1,7 +1,8 @@
 import { parseArgs } from "node:util";
 import { SEASON_START_YEAR } from "../src/engine/config";
 import { createGame } from "../src/engine/game";
-import { DEFAULT_SEED, integerArgument, runSeason, seededRandom } from "./season-runner";
+import { seededRandom } from "../src/engine/shared/random";
+import { DEFAULT_SEED, integerArgument, runSeason } from "./season-runner";
 
 export function main(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -30,8 +31,7 @@ export function main(args: string[]) {
 
   const byYear = new Map<number, { timing: ReturnType<typeof runSeason>; players: number; undecided: number }[]>();
   for (let sample = 0; sample < samples; sample++) {
-    Math.random = seededRandom(seed + sample);
-    const game = createGame();
+    const game = createGame(seededRandom(seed + sample));
     while (game.world.year <= targetYear) {
       const year = game.world.year;
       if (year < firstYear) {

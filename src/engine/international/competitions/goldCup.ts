@@ -1,3 +1,4 @@
+import { random } from "../../shared/random";
 import hostOptionsRaw from "../data/tournament_hosts.json";
 import { pairSeededOpponents } from "../../shared/knockout24";
 import { getNationName } from "../../nations/nations";
@@ -191,7 +192,7 @@ export function createGoldCupEdition(
   if (!fixedHosts && eligibleHosts.length === 0) {
     throw new Error("No Gold Cup host configuration is eligible among the qualified teams.");
   }
-  const chosenHosts = fixedHosts ?? eligibleHosts[Math.floor(Math.random() * eligibleHosts.length)].split("|");
+  const chosenHosts = fixedHosts ?? eligibleHosts[Math.floor(random() * eligibleHosts.length)].split("|");
   if (chosenHosts.some(host => !qualified.has(host))) {
     throw new Error(`Configured Gold Cup hosts for ${year} must qualify for the tournament.`);
   }

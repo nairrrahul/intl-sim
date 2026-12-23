@@ -14,6 +14,7 @@ import { getActiveWindow, getWindowCalendarYear } from "./international/calendar
 import type { InternationalMatch } from "./international/types";
 import { clearMatchRig, setMatchRig } from "./international/matchInfo";
 import { allocatePlayerId } from "./world/lifecycle";
+import { withWorldRandom } from "./world/random";
 import { MAX_PLAYER_RATING, MAX_SECONDARY_POSITIONS, MIN_PLAYER_RATING, PLAYER_AGE_MAX, PLAYER_AGE_MIN } from "./players/config";
 import { POSITION_ORDER } from "./players/positions";
 import { generateNameForNationalities } from "./players/names/nameGenerator";
@@ -152,7 +153,7 @@ export function addPlayer(game: Game, input: AddPlayerInput): ActionResult<{ pla
   const firstName = input.firstName?.trim() ?? "";
   const lastName = input.lastName?.trim() ?? "";
   const generated = !firstName || !lastName
-    ? generateNameForNationalities(primaryNationality, secondaryNationality)
+    ? withWorldRandom(game.world, () => generateNameForNationalities(primaryNationality, secondaryNationality))
     : { firstName, lastName };
 
   const { world } = game;
