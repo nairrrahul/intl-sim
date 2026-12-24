@@ -17,6 +17,7 @@ import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, che
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
 import { checkTie } from "./regressions/tie";
 import { checkUefaDraws } from "./regressions/uefaDraws";
+import { checkUefaWorldCupQualifying } from "./regressions/uefaWorldCupQualifying";
 import { loadGameFile } from "./save-io";
 import { seededRandom } from "../src/engine/shared/random";
 
@@ -80,6 +81,7 @@ async function runCycle(directory?: string) {
     assert.deepEqual([...checkedSwissSaves], [2028, 2030], "Reload both UEFA Nations League Swiss schedules");
     checkNationsLeague(game.world);
     checkUefaDraws(game.world);
+    checkUefaWorldCupQualifying(game.world);
     checkRoundMetadataMigration(game);
     checkCompetitionProgression(game);
     checkArenaExports(game.world, true);

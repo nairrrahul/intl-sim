@@ -1,4 +1,5 @@
 import { tallyGroupStandings } from "../international/competitions/cupCommon";
+import { rankUefaLeague, selectUefaQualifiers } from "../international/competitions/worldcup/europe";
 import type { StandingCriterion } from "../save/competitionFile";
 import type { ArenaStage } from "./types";
 
@@ -42,7 +43,7 @@ export function bestPlaced(stage: ArenaStage, place: number, criteria?: Standing
     .sort((a, b) => compareStandings(stage, a, b, criteria));
 }
 
-export function finishGroupStage(stage: ArenaStage): void {
+export function finishGroupStage(stage: ArenaStage, hosts: string[]): void {
   const rules = stage.definition.rules;
   const places = rules.qualifies;
   const tables = arenaTables(stage);
@@ -50,6 +51,17 @@ export function finishGroupStage(stage: ArenaStage): void {
     .sort((a, b) => a.index - b.index || compareStandings(stage, a.row, b.row));
   stage.winners = tables.map(group => group.rows[0].code);
   stage.runnersUp = bestPlaced(stage, 2).map(row => row.code);
+  if (rules.uefaLeagues) {
+    const { A, B, direct: directCount } = rules.uefaLeagues;
+    const ranks = stage.definition.seeding?.standingsRanks ?? stage.definition.seeding?.ranks ?? {};
+    const league = (groups: string[]) => rankUefaLeague(
+      tables.filter(table => groups.includes(table.name)), ranks
+    ).map(row => row.code);
+    const { direct, playoffA, playoffB } = selectUefaQualifiers(league(A), league(B), hosts, directCount);
+    stage.qualified = direct;
+    stage.playoffs = [...playoffA, ...playoffB];
+    return;
+  }
   if (places) {
     if (places.top !== undefined) {
       stage.qualified = groupOrder.slice(0, places.top).map(entry => entry.row.code);

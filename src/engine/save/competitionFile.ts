@@ -20,7 +20,7 @@ export type KnockoutRound = { label: string; fixtures: CompetitionFixture[] };
 export type PathSlot = { id: string; sources: string[]; home?: string | null; away?: string | null };
 export type PathDraw = { name: string; teams: string[]; rounds: PathSlot[][] };
 
-export const ENTRANT_SELECTORS = ["tieWinners", "pathWinner", "topTwoPerGroup", "bestRunnersUp", "runnersUp"] as const;
+export const ENTRANT_SELECTORS = ["tieWinners", "pathWinner", "topTwoPerGroup", "bestRunnersUp", "runnersUp", "uefaPlayoffTeams"] as const;
 export type EntrantSelector = typeof ENTRANT_SELECTORS[number];
 export type EntrantSource = string | { stage: string; take: EntrantSelector };
 export const STANDING_CRITERIA = ["points", "goalDifference", "goalsFor", "seedRank", "countryCode", "drawOrder"] as const;
@@ -47,6 +47,7 @@ export interface StageRules {
   tieBreakers?: StandingCriterion[];
   advance?: { perGroup: number; bestThirds?: number; to?: string };
   qualifies?: QualificationRules;
+  uefaLeagues?: { A: string[]; B: string[]; direct: number };
   entrantsFrom?: EntrantSource[];
   fixedEntrants?: string[];
   from?: string;

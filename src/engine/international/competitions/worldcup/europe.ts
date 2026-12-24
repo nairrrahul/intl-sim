@@ -1,11 +1,34 @@
-import { getCountriesByRegion } from "../../../nations/nations";
+import { getConfederation, getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
 import { getNationsLeagueDivisionHistory } from "../nationsLeague";
-import { isForbiddenUefaPairing } from "../uefaDrawRestrictions";
-import { createWorldCupPhase, createBalancedGroups, drawPaths, getStandings } from "./utils";
+import { createWorldCupPhase, drawPaths, getStandings } from "./utils";
+import { drawUefaQualifyingLeague } from "./europeDraw";
 import type { NationsLeagueEdition } from "../nationsLeague";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
+
+export function uefaDirectPlaces(hosts: string[]): number {
+  return 12 - hosts.filter(host => getConfederation(host) === "UEFA").length;
+}
+
+type Standing = Pick<ReturnType<typeof getStandings>[number], "code" | "points" | "goalDifference" | "goalsFor">;
+
+export function rankUefaLeague<Row extends Standing>(tables: { name: string; rows: Row[] }[], ranks: Record<string, number>) {
+  return tables.flatMap(({ name, rows }) => rows.map((row, index) => ({ ...row, group: name, place: index + 1 })))
+    .sort((a, b) => a.place - b.place || b.points - a.points || b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor || (ranks[a.code] ?? Number.MAX_SAFE_INTEGER) - (ranks[b.code] ?? Number.MAX_SAFE_INTEGER) ||
+      a.code.localeCompare(b.code));
+}
+
+export function selectUefaQualifiers(leagueA: string[], leagueB: string[], hosts: string[], directCount: number) {
+  const homeTeams = new Set(hosts);
+  const eligibleA = leagueA.filter(team => !homeTeams.has(team));
+  return {
+    direct: eligibleA.slice(0, directCount),
+    playoffA: eligibleA.slice(directCount, directCount + 12),
+    playoffB: leagueB.filter(team => !homeTeams.has(team)).slice(0, 4)
+  };
+}
 
 export function createEuropeQualifying(
   edition: WorldCupEdition,
@@ -14,29 +37,49 @@ export function createEuropeQualifying(
   const teams = getCompetitivelyEligibleTeams(
     getCountriesByRegion("UEFA").map(nation => nation.code),
     edition.year
-  )
-    .filter(code => !edition.hosts.includes(code));
-  const hostCount = edition.hosts.filter(code => getCountriesByRegion("UEFA").some(nation => nation.code === code)).length;
+  );
   const aggregate = getNationsLeagueDivisionHistory(
     nationsLeagueEditions.filter(item => item.confederation === "UEFA")
   ).rows;
   const aggregateRanks = Object.fromEntries(aggregate.map(row => [row.code, row.aggregateRank]));
-  const potSeedRanks = Object.fromEntries(teams.map(code => [
-    code,
-    aggregateRanks[code] ?? edition.seedRanks[code] ?? Number.MAX_SAFE_INTEGER
-  ]));
-  const groups = createBalancedGroups(teams, 12 - hostCount, potSeedRanks, 0, true, isForbiddenUefaPairing);
+  if (teams.length !== 54 && teams.length !== 55) throw new Error(`UEFA qualifying expects 54 or 55 teams; found ${teams.length}.`);
+  const fallback = Number.MAX_SAFE_INTEGER;
+  teams.sort((a, b) => (aggregateRanks[a] ?? fallback) - (aggregateRanks[b] ?? fallback) ||
+    (edition.seedRanks[a] ?? fallback) - (edition.seedRanks[b] ?? fallback) || a.localeCompare(b));
+  const potSeedRanks = Object.fromEntries(teams.map((code, index) => [code, index + 1]));
+  const a = drawUefaQualifyingLeague("A", teams.slice(0, 36));
+  const b = drawUefaQualifyingLeague("B", teams.slice(36));
   edition.regions.UEFA = {
     confederation: "UEFA", teams,
-    phases: { UEFAWCQM: { ...createWorldCupPhase({ groups }, potSeedRanks), nationsLeagueRanks: aggregateRanks } },
+    phases: { UEFAWCQM: {
+      ...createWorldCupPhase({ groups: [...a.groups, ...b.groups] }, potSeedRanks),
+      nationsLeagueRanks: aggregateRanks,
+      uefaLeagues: {
+        A: { groups: a.groups.map(group => group.name), pots: a.pots },
+        B: { groups: b.groups.map(group => group.name), pots: b.pots }
+      }
+    } },
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []
   };
 }
 
-export function completeEuropeQualifying(edition: WorldCupEdition, nationsLeagueEditions: NationsLeagueEdition[]): void {
+export function completeEuropeQualifying(
+  edition: WorldCupEdition, nationsLeagueEditions: NationsLeagueEdition[], worldRanks: Record<string, number>
+): void {
   const region = edition.regions.UEFA;
   const phase = region.phases.UEFAWCQM;
   if (!phase) throw new Error("UEFA World Cup qualifying was not initialized.");
+  if (phase.uefaLeagues) {
+    const standings = phase.groups.map(group => ({ name: group.name, rows: getStandings(group, edition.seedRanks) }));
+    const order = (league: "A" | "B") => rankUefaLeague(
+      standings.filter(table => phase.uefaLeagues?.[league].groups.includes(table.name)), edition.seedRanks
+    ).map(row => row.code);
+    const { direct, playoffA, playoffB } = selectUefaQualifiers(order("A"), order("B"), edition.hosts, uefaDirectPlaces(edition.hosts));
+    publishEuropeQualifiers(edition, direct, playoffA, playoffB, worldRanks);
+    return;
+  }
+
+  // Qualifying rounds already drawn in older saves finish under their original rules.
   const standings = phase.groups.map(group => getStandings(group, edition.seedRanks));
   const direct = standings.map(rows => rows[0].code);
   const runners = standings.map(rows => rows[1].code);
@@ -52,7 +95,17 @@ export function completeEuropeQualifying(edition: WorldCupEdition, nationsLeague
   if (bottomSeeds.length !== additionalCount) {
     throw new Error(`UEFA World Cup playoff needs ${additionalCount} Nations League seeds; found ${bottomSeeds.length}.`);
   }
-  const playoffTeams = [...runners, ...bottomSeeds];
+  publishEuropeQualifiers(edition, direct, runners, bottomSeeds, edition.seedRanks,
+    Object.fromEntries(aggregate.map(row => [row.code, row.aggregateRank])));
+}
+
+function publishEuropeQualifiers(
+  edition: WorldCupEdition, direct: string[], upperSeeds: string[], bottomSeeds: string[],
+  ranks: Record<string, number>, nationsLeagueRanks?: Record<string, number>
+): void {
+  const region = edition.regions.UEFA;
+  const phase = region.phases.UEFAWCQM;
+  const playoffTeams = [...upperSeeds, ...bottomSeeds];
   if (playoffTeams.length !== 16) throw new Error(`UEFA World Cup playoff must have 16 teams; found ${playoffTeams.length}.`);
   region.qualified = direct;
   region.playoffQualifiers = playoffTeams;
@@ -61,8 +114,8 @@ export function completeEuropeQualifying(edition: WorldCupEdition, nationsLeague
   phase.playoffTeams = playoffTeams;
   phase.bottomSeeds = bottomSeeds;
   phase.completed = true;
-  const playoff = createWorldCupPhase({ paths: drawPaths(playoffTeams, 4, edition.seedRanks, bottomSeeds) }, edition.seedRanks);
-  playoff.nationsLeagueRanks = Object.fromEntries(aggregate.map(row => [row.code, row.aggregateRank]));
+  const playoff = createWorldCupPhase({ paths: drawPaths(playoffTeams, 4, ranks, bottomSeeds) }, ranks);
+  if (nationsLeagueRanks) playoff.nationsLeagueRanks = nationsLeagueRanks;
   playoff.playoffTeams = playoffTeams;
   playoff.bottomSeeds = bottomSeeds;
   region.phases.UEFAWCQP = playoff;

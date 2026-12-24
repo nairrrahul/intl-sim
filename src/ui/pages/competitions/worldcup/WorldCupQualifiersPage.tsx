@@ -8,6 +8,7 @@ import { getConfederation, getNationName } from "../../../../engine/nations/nati
 import type { CupSnap, EuroRoundSnap, EuroTieSnap, TeamRef } from "../../../bracketTypes";
 import type { WorldCupConfederation, WorldCupEdition, WorldCupPhase } from "../../../../engine/international/competitions/worldcup/types";
 import { getStandings, rankGroupPlaces } from "../../../../engine/international/competitions/worldcup/utils";
+import { rankUefaLeague, selectUefaQualifiers, uefaDirectPlaces } from "../../../../engine/international/competitions/worldcup/europe";
 import { useGame } from "../../../../store/gameStore";
 import InternationalCupPage from "../InternationalCupPage";
 import { CupBracketTree, EuroTieCard, SeededPlayoffPath } from "../../../components/brackets";
@@ -117,6 +118,7 @@ function PhaseContent(props: {
     return <Panel><Empty>No Preliminary Round</Empty></Panel>;
   }
   if (!phase) return <Panel><Empty>{props.phaseLabel} has not started yet.</Empty></Panel>;
+  if (phase.uefaLeagues) return <UefaLeagueTables phase={phase} edition={edition} />;
   const ranks = edition.seedRanks;
   const hasGroups = phase.groups.length > 0;
   const hasKnockout = phase.paths.length > 0 || phase.ties.length > 0;
@@ -152,7 +154,9 @@ function PhaseContent(props: {
         const cup = bracketSnapshot(phase, index, props.fixtures);
         return props.phaseName === "UEFAWCQP"
           ? <SeededPlayoffPath key={path.name} title={`Path ${path.name}`} teams={path.teams}
-              nationsLeagueSeeds={phase.bottomSeeds} cup={cup} />
+              bottomSeeds={phase.bottomSeeds}
+              bottomSeedLabel={edition.regions.UEFA.phases.UEFAWCQM?.uefaLeagues ? "League B" : undefined}
+              cup={cup} />
           : <Panel key={path.name} title={path.name}><CupBracketTree cup={cup} showFlag /></Panel>;
       })}
       {props.phaseName === "CAFWCQ" && (
@@ -188,6 +192,62 @@ function PhaseContent(props: {
       {!hasGroups && !hasKnockout && (
         <Panel><Empty>{props.phaseLabel} draw has not been made yet.</Empty></Panel>
       )}
+    </div>
+  );
+}
+
+function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: WorldCupEdition }) {
+  const [league, setLeague] = useState<"A" | "B">("A");
+  const groups = phase.groups.map(group => ({ ...group, rows: getStandings(group, edition.seedRanks) }));
+  const leagueTables = (division: "A" | "B") => {
+    const tables = groups.filter(group => phase.uefaLeagues?.[division].groups.includes(group.name));
+    return { tables, ranking: rankUefaLeague(tables, edition.seedRanks) };
+  };
+  const leagueA = leagueTables("A");
+  const leagueB = leagueTables("B");
+  const { tables, ranking } = league === "A" ? leagueA : leagueB;
+  const places = selectUefaQualifiers(
+    leagueA.ranking.map(row => row.code), leagueB.ranking.map(row => row.code),
+    edition.hosts, uefaDirectPlaces(edition.hosts)
+  );
+  const direct = new Set(places.direct);
+  const playoff = new Set([...places.playoffA, ...places.playoffB]);
+  const highlights = (rows: { code: string }[]): RowHighlights => {
+    const result: RowHighlights = {};
+    rows.forEach(({ code }, index) => {
+      if (direct.has(code)) result[index + 1] = ROW_HIGHLIGHT.GREEN;
+      if (playoff.has(code)) result[index + 1] = ROW_HIGHLIGHT.YELLOW;
+    });
+    return result;
+  };
+  return (
+    <div className="space-y-5">
+      <Tabs
+        tabs={[{ id: "A", label: "League A" }, { id: "B", label: "League B" }]}
+        value={league}
+        onChange={setLeague}
+      />
+      <section key={league} className="space-y-4">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {tables.map(group => (
+            <Panel key={group.name} title={`Group ${group.name}`}>
+              <InternationalGroupTable rows={group.rows} highlights={highlights(group.rows)} />
+              <InternationalGroupMatchdays rounds={group.matches} />
+            </Panel>
+          ))}
+        </div>
+        <Panel>
+          <details className="group">
+            <summary className="panel-title list-none cursor-pointer hover:text-white">
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="text-[10px] transition-transform group-open:rotate-90">{"\u25b6"}</span>
+                League {league} aggregate standings
+              </span>
+            </summary>
+            <InternationalGroupTable rows={ranking} highlights={highlights(ranking)} />
+          </details>
+        </Panel>
+      </section>
     </div>
   );
 }

@@ -96,7 +96,7 @@ function playMatch(arena: Arena, stage: ArenaStage, fixture: ArenaMatch): ArenaM
 function finishStage(arena: Arena, stage: ArenaStage): void {
   const rules = stage.definition.rules;
   if (stage.definition.kind === "group") {
-    finishGroupStage(stage);
+    finishGroupStage(stage, arena.competition.hosts);
     const advance = rules.advance;
     if (advance) {
       const places = Math.min(advance.perGroup, Math.max(...stage.groups.map(group => group.teams.length)));

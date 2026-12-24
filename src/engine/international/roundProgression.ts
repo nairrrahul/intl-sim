@@ -201,7 +201,7 @@ const worldCupQualifier: Handler<"worldCupQualifier"> = (state, window, round) =
       AFCWCQ2: () => completeAsiaSecondRound(edition),
       AFCWCQ3: () => completeAsiaThirdRound(edition),
       OFCWCQ2: () => completeOceaniaSecondRound(edition, window.year, window.windowId),
-      UEFAWCQM: () => completeEuropeQualifying(edition, state.nationsLeague.editions)
+      UEFAWCQM: () => completeEuropeQualifying(edition, state.nationsLeague.editions, getWorldRanks(state))
     };
     completeGroupPhase[phaseName]?.();
   } else if (phase.format === "ties" && round.worldCupRound === 2) {

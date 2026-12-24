@@ -19,6 +19,8 @@ interface WorldCupPhaseResults {
   /** Rank snapshot used for this stage's draw, when recorded. */
   seedRanks?: Record<string, number>;
   nationsLeagueRanks?: Record<string, number>;
+  /** UEFA Swiss group assignments and original draw pots, by qualifying league. */
+  uefaLeagues?: Record<"A" | "B", { groups: string[]; pots: string[][] }>;
   roundsPlayed: number;
   completed: boolean;
   qualifiers: string[];

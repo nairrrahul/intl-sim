@@ -65,7 +65,9 @@ export function ArenaStageView({ stage }: { stage: ArenaStage }) {
         const final = path.rounds.at(-1)?.[0];
         const winner = final && stage.pathWinners.get(pathMatchId(stage, path.name, final.id));
         return <SeededPlayoffPath key={path.name} title={`Path ${path.name}`} teams={path.teams}
-          nationsLeagueSeeds={stage.pathBottomSeeds} cup={cupSnapshot(rounds, winner)} />;
+          bottomSeeds={stage.pathBottomSeeds}
+          bottomSeedLabel={stage.definition.rules.take === "uefaPlayoffTeams" ? "League B" : undefined}
+          cup={cupSnapshot(rounds, winner)} />;
       })}
     </div>;
   }

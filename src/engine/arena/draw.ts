@@ -29,6 +29,7 @@ function selectEntrants(stage: ArenaStage, take: EntrantSelector): string[] {
     case "topTwoPerGroup": return arenaTables(stage).flatMap(table => table.rows.slice(0, 2).map(row => row.code));
     case "bestRunnersUp": return stage.runnersUp.slice(0, stage.definition.rules.bestRunnersUp?.count ?? 4);
     case "runnersUp": return stage.runnersUp;
+    case "uefaPlayoffTeams": return stage.playoffs;
   }
 }
 
@@ -67,6 +68,7 @@ export function afterPreviousStages(arena: Arena, definition: StageDefinition) {
   if (rules.from) {
     const source = getStage(arena, rules.from);
     if (rules.fillRemainingEntrants) return playoffEntrants(arena, definition, source);
+    if (rules.take === "uefaPlayoffTeams") return { teams: source.playoffs, bottomSeeds: source.playoffs.slice(-4) };
     if (rules.take) return { teams: selectEntrants(source, rules.take), bottomSeeds: [] };
   }
   return { teams: definition.teams, bottomSeeds: definition.seeding?.bottomSeeds ?? [] };

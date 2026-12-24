@@ -12,6 +12,7 @@ import type { WorldCupConfederation, WorldCupEdition } from "../international/co
 import type { CompetitionKey, CupEditionLike } from "../international/tournamentRules";
 import type { Bracket } from "../shared/bracketTypes";
 import { getWorldCupAllocation } from "../international/competitions/worldcup/allocations";
+import { uefaDirectPlaces } from "../international/competitions/worldcup/europe";
 import { WORLD_CUP_ROUND_OF_32_PAIRINGS } from "../international/competitions/worldcup/tournament";
 import { QUARTERFINAL_PAIRINGS, ROUND_OF_16_PAIRINGS, SEMIFINAL_PAIRINGS } from "../shared/knockout24";
 import { computeRankings, MATCH_IMPORTANCE } from "../international/rankings";
@@ -295,16 +296,24 @@ export function exportWorldCupQualifiers(
   const region = confederation === "ICPO" ? edition.intercontinental : edition.regions[confederation];
   const hostCount = edition.hosts.filter(code => getConfederation(code) === confederation).length;
   const first = region.phases[configs[0]?.id];
+  const uefaLeagues = region.phases.UEFAWCQM?.uefaLeagues;
   const firstTeams = new Set(first?.ties.length ? first.ties.flatMap(tie => [tie.team1, tie.team2]) : first?.playoffTeams ?? []);
   const mainByes = region.teams.filter(code => !firstTeams.has(code));
   const stages = configs.flatMap(({ id, label }): CompetitionExportStage[] => {
     if (id === "CAFWCQ1" && hostCount === 0) return [];
     const phase = region.phases[id];
-    const rules = worldCupRules(id, confederation, hostCount, mainByes);
-    const ranks = phase?.seedRanks ?? edition.seedRanks;
+    const swissMain = id === "UEFAWCQM" && uefaLeagues;
+    const swissPlayoff = id === "UEFAWCQP" && uefaLeagues;
+    const rules: StageRules = swissMain
+      ? { uefaLeagues: { A: uefaLeagues.A.groups, B: uefaLeagues.B.groups, direct: uefaDirectPlaces(edition.hosts) },
+          draw: "Nations League aggregate ranks, drawn within each qualifying league" }
+      : swissPlayoff
+        ? { from: "UEFAWCQM", take: "uefaPlayoffTeams", pathCount: 4, entrants: 16, winnerPerPath: true }
+        : worldCupRules(id, confederation, hostCount, mainByes);
+    const ranks = phase?.seedRanks ?? (swissPlayoff ? currentExportSeedRanks(state) : edition.seedRanks);
     const nationsLeagueRanks = phase?.nationsLeagueRanks ??
-      (id === "UEFAWCQP" && first && !phase?.paths.length ? latestUefaNationsLeagueRanks(state) : undefined);
-    const source = phase?.seedRanks ? "stage draw snapshot" : "edition world-rank snapshot";
+      (id === "UEFAWCQP" && !swissPlayoff && first && !phase?.paths.length ? latestUefaNationsLeagueRanks(state) : undefined);
+    const source = phase?.seedRanks ? "stage draw snapshot" : swissPlayoff ? "world ranks at export" : "edition world-rank snapshot";
     if (phase?.ties.length) return [{ ...series(id, label, phase.ties, rules), seeding: { ranks, source } }];
     if (!phase?.paths.length && (id === "CAFWCQP" || id === "OFCWCQ3") && hostCount > 0) {
       return [{ ...series(id, label, [], { ...rules, pairings: "highestAgainstLowest", matchKind: "worldCupQualifier" }),
@@ -326,9 +335,9 @@ export function exportWorldCupQualifiers(
     const entrants = groups?.length ? groups.flatMap(group => group.teams) :
       ["AFCWCQ2", "CCWCQ2", "OFCWCQ2", "CAFWCQ"].includes(id) ? mainByes : [];
     const groupCount = groups?.length || Number(rules.groupCount ?? 0);
-    return [grouped(id, label, id === "CCWCQ2" ? "GROUP" : "GROUPHA", groups, {
+    return [grouped(id, label, swissMain ? "SWISS" : id === "CCWCQ2" ? "GROUP" : "GROUPHA", groups, {
       teams: entrants, seeding: { ranks, nationsLeagueRanks, source, standingsRanks: edition.seedRanks,
-        pots: groups?.length ? groupPots(groups) : undefined,
+        pots: swissMain ? [...uefaLeagues.A.pots, ...uefaLeagues.B.pots] : groups?.length ? groupPots(groups) : undefined,
         potRankRanges: groupCount > 0 && Number(rules.teamsPerGroup) > 0
           ? potRankRanges(groupCount, groupCount * Number(rules.teamsPerGroup)) : undefined },
       rules: { ...rules, groupCount, draw: rules.draw ?? "balanced pots ranked by world rank", matchKind: "worldCupQualifier" }

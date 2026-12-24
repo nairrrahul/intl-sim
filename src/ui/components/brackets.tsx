@@ -175,10 +175,11 @@ export function CupBracketTree(props: { cup: CupSnap; highlightID?: number; show
   );
 }
 
-export function SeededPlayoffPath({ title, teams, nationsLeagueSeeds, cup }: {
+export function SeededPlayoffPath({ title, teams, bottomSeeds, bottomSeedLabel = "NL", cup }: {
   title: string;
   teams: string[];
-  nationsLeagueSeeds?: string[];
+  bottomSeeds?: string[];
+  bottomSeedLabel?: string;
   cup: CupSnap;
 }) {
   return (
@@ -188,8 +189,8 @@ export function SeededPlayoffPath({ title, teams, nationsLeagueSeeds, cup }: {
           {teams.map((code, index) => (
             <div key={code} className={`flex min-h-0 flex-1 items-center justify-between gap-3 px-1 text-sm ${index > 0 ? "border-t border-navy-700/60" : ""}`}>
               <span><span className="mr-2 text-navy-300">Seed {index + 1}</span><NationLink code={code} /></span>
-              {nationsLeagueSeeds?.includes(code) &&
-                <span className="rounded bg-navy-600 px-2 py-0.5 text-xs font-bold text-white">NL</span>}
+              {bottomSeeds?.includes(code) &&
+                <span className="rounded bg-navy-600 px-2 py-0.5 text-xs font-bold text-white">{bottomSeedLabel}</span>}
             </div>
           ))}
         </div>

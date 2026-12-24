@@ -108,6 +108,8 @@ const stageRuleFields = {
   tieBreakers: criteria,
   advance: value => fields(value, { bestThirds: count, to: string }) && count(value.perGroup),
   qualifies: value => fields(value, qualificationFields),
+  uefaLeagues: value => record(value) && strings(value.A) && strings(value.B) && count(value.direct) &&
+    value.A.length === 3 && value.B.length === 3 && unique([...value.A, ...value.B]),
   entrantsFrom: value => Array.isArray(value) && value.every(source =>
     string(source) || (record(source) && string(source.stage) && selector(source.take))),
   fixedEntrants: strings,
@@ -268,6 +270,13 @@ function validateReplayRules(stage: StageDefinition, previous: Map<string, Stage
   }
   if (rules.take && (!source || !validSelector(source, rules.take))) {
     throw new Error(`${label} cannot select ${rules.take} from its source stage.`);
+  }
+  if (rules.take === "uefaPlayoffTeams" && !source?.rules.uefaLeagues) {
+    throw new Error(`${label} requires UEFA qualifying league standings.`);
+  }
+  if (rules.uefaLeagues && (stage.kind !== "group" || !stage.drawn ||
+    !sameTeams([...rules.uefaLeagues.A, ...rules.uefaLeagues.B], stage.groups?.map(group => group.name) ?? []))) {
+    throw new Error(`${label} has invalid UEFA qualifying leagues.`);
   }
   if (rules.fillRemainingEntrants && (source?.kind !== "group" || !rules.entrants)) {
     throw new Error(`${label} needs a group stage and entrant count to fill its playoff field.`);

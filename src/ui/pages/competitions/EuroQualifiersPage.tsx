@@ -123,7 +123,7 @@ function Playoffs(props: {
       <div className="space-y-4">
         {paths.map(({ path, bracket }) => (
           <SeededPlayoffPath key={path.name} title={`Path ${path.name}`} teams={path.teams}
-            nationsLeagueSeeds={edition.playoffBottomSeeds} cup={bracket} />
+            bottomSeeds={edition.playoffBottomSeeds} cup={bracket} />
         ))}
       </div>
     </div>
