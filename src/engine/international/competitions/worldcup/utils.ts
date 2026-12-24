@@ -1,6 +1,8 @@
 import { shuffledCopy } from "../../../shared/random";
 import { pairSeededOpponents } from "../../../shared/knockout24";
 import { createInternationalPlayoffPaths } from "../playoffPaths";
+import { getConfederation } from "../../../nations/nations";
+import { getWorldCupAllocation } from "./allocations";
 import type { InternationalCompetitionGroup } from "../cupCommon";
 import { assignGroupDraw } from "../groupDraw";
 import type { GroupPairRestriction } from "../groupDraw";
@@ -225,6 +227,23 @@ export function getStandings(group: InternationalCompetitionGroup, ranks: Record
     .sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference ||
       b.goalsFor - a.goalsFor || (ranks[a.code] ?? Number.MAX_SAFE_INTEGER) -
       (ranks[b.code] ?? Number.MAX_SAFE_INTEGER));
+}
+
+/** Final-round places for AFC and CONCACAF, ordered by group finish first. */
+export function getThirdRoundQualification(
+  edition: WorldCupEdition, confederation: "AFC" | "CONCACAF", groups: InternationalCompetitionGroup[]
+) {
+  const ranks = edition.seedRanks;
+  const ranked = groups.flatMap(group => getStandings(group, ranks).map((row, index) => ({ ...row, index })))
+    .sort((a, b) => a.index - b.index || b.points - a.points || b.goalDifference - a.goalDifference ||
+      b.goalsFor - a.goalsFor || (ranks[a.code] ?? Number.MAX_SAFE_INTEGER) - (ranks[b.code] ?? Number.MAX_SAFE_INTEGER))
+    .map(row => row.code);
+  const hostCount = edition.hosts.filter(host => getConfederation(host) === confederation).length;
+  const directCount = getWorldCupAllocation(confederation) - hostCount;
+  return {
+    direct: ranked.slice(0, directCount),
+    intercontinental: ranked.slice(directCount, directCount + (hostCount > 0 ? 2 : 1))
+  };
 }
 
 export function rankGroupPlaces(

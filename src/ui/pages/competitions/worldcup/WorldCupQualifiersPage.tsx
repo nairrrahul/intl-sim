@@ -7,7 +7,7 @@ import { useState } from "react";
 import { getConfederation, getNationName } from "../../../../engine/nations/nations";
 import type { CupSnap, EuroRoundSnap, EuroTieSnap, TeamRef } from "../../../bracketTypes";
 import type { WorldCupConfederation, WorldCupEdition, WorldCupPhase } from "../../../../engine/international/competitions/worldcup/types";
-import { getStandings, rankGroupPlaces } from "../../../../engine/international/competitions/worldcup/utils";
+import { getStandings, getThirdRoundQualification, rankGroupPlaces } from "../../../../engine/international/competitions/worldcup/utils";
 import { rankUefaLeague, selectUefaQualifiers, uefaDirectPlaces } from "../../../../engine/international/competitions/worldcup/europe";
 import { useGame } from "../../../../store/gameStore";
 import InternationalCupPage from "../InternationalCupPage";
@@ -15,8 +15,6 @@ import { CupBracketTree, EuroTieCard, SeededPlayoffPath } from "../../../compone
 import { Empty, PageHeader, Panel, SeasonSelect, Tabs } from "../../../components/common";
 import { InternationalGroupMatchdays } from "../../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../../components/tables";
-import { getAsiaThirdRoundProgression } from "../../../../engine/international/competitions/worldcup/asia";
-import { getConcacafThirdRoundProgression } from "../../../../engine/international/competitions/worldcup/concacaf";
 import { getPlayoff } from "../../../../engine/international/matchInfo";
 import { twoLeggedTieSnapshot } from "../../../competitionSnapshots";
 import type { InternationalMatch } from "../../../../engine/international/types";
@@ -122,19 +120,28 @@ function PhaseContent(props: {
   const ranks = edition.seedRanks;
   const hasGroups = phase.groups.length > 0;
   const hasKnockout = phase.paths.length > 0 || phase.ties.length > 0;
+  const confederation = props.phaseName === "AFCWCQ3" ? "AFC" : props.phaseName === "CCWCQ3" ? "CONCACAF" : null;
+  const qualification = confederation && hasGroups && (phase.completed
+    ? { direct: phase.qualifiers, intercontinental: phase.playoffTeams }
+    : getThirdRoundQualification(edition, confederation, phase.groups));
+  const direct = new Set(qualification ? qualification.direct : []);
+  const playoff = new Set(qualification ? qualification.intercontinental : []);
   return (
     <div className="space-y-5">
       {hasGroups && (
         <div className="grid items-start gap-4 xl:grid-cols-2">
-          {phase.groups.map(group => (
-            <Panel key={group.name} title={`Group ${group.name}`}>
-              <InternationalGroupTable
-                rows={getStandings(group, ranks)}
-                highlights={getPhaseHighlights(props.edition, props.phaseName)}
-              />
-              <InternationalGroupMatchdays rounds={group.matches} />
-            </Panel>
-          ))}
+          {phase.groups.map(group => {
+            const rows = getStandings(group, ranks);
+            return (
+              <Panel key={group.name} title={`Group ${group.name}`}>
+                <InternationalGroupTable
+                  rows={rows}
+                  highlights={qualification ? qualificationHighlights(rows, direct, playoff) : getPhaseHighlights(edition, props.phaseName)}
+                />
+                <InternationalGroupMatchdays rounds={group.matches} />
+              </Panel>
+            );
+          })}
         </div>
       )}
       {phase.ties.length > 0 && (
@@ -167,33 +174,20 @@ function PhaseContent(props: {
           rows={rankGroupPlaces(phase.groups, 2, ranks, true)}
         />
       )}
-      {props.phaseName === "AFCWCQ3" && 
-      Object.entries(getAsiaThirdRoundProgression(edition.hosts.filter(host => getConfederation(host) === "AFC").length)).
-        map(([place, num]) => (
-          <InternationalNthPlacedTeamsTable
-            place={Number(place)}
-            advancingCount={num}
-            seedRanks={edition.seedRanks}
-            rows={rankGroupPlaces(phase.groups, Number(place), ranks, true)}
-          />
-        )
-      )}
-      {props.phaseName === "CCWCQ3" && 
-      Object.entries(getConcacafThirdRoundProgression(edition.hosts.filter(host => getConfederation(host) === "CONCACAF").length)).
-        map(([place, num]) => (
-          <InternationalNthPlacedTeamsTable
-            place={Number(place)}
-            advancingCount={num}
-            seedRanks={edition.seedRanks}
-            rows={rankGroupPlaces(phase.groups, Number(place), ranks, true)}
-          />
-        )
-      )}
       {!hasGroups && !hasKnockout && (
         <Panel><Empty>{props.phaseLabel} draw has not been made yet.</Empty></Panel>
       )}
     </div>
   );
+}
+
+function qualificationHighlights(rows: { code: string }[], direct: ReadonlySet<string>, playoff: ReadonlySet<string>): RowHighlights {
+  const result: RowHighlights = {};
+  rows.forEach(({ code }, index) => {
+    if (direct.has(code)) result[index + 1] = ROW_HIGHLIGHT.GREEN;
+    if (playoff.has(code)) result[index + 1] = ROW_HIGHLIGHT.YELLOW;
+  });
+  return result;
 }
 
 function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: WorldCupEdition }) {
@@ -212,14 +206,6 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
   );
   const direct = new Set(places.direct);
   const playoff = new Set([...places.playoffA, ...places.playoffB]);
-  const highlights = (rows: { code: string }[]): RowHighlights => {
-    const result: RowHighlights = {};
-    rows.forEach(({ code }, index) => {
-      if (direct.has(code)) result[index + 1] = ROW_HIGHLIGHT.GREEN;
-      if (playoff.has(code)) result[index + 1] = ROW_HIGHLIGHT.YELLOW;
-    });
-    return result;
-  };
   return (
     <div className="space-y-5">
       <Tabs
@@ -231,7 +217,7 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
         <div className="grid items-start gap-4 xl:grid-cols-2">
           {tables.map(group => (
             <Panel key={group.name} title={`Group ${group.name}`}>
-              <InternationalGroupTable rows={group.rows} highlights={highlights(group.rows)} />
+              <InternationalGroupTable rows={group.rows} highlights={qualificationHighlights(group.rows, direct, playoff)} />
               <InternationalGroupMatchdays rounds={group.matches} />
             </Panel>
           ))}
@@ -244,7 +230,7 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
                 League {league} aggregate standings
               </span>
             </summary>
-            <InternationalGroupTable rows={ranking} highlights={highlights(ranking)} />
+            <InternationalGroupTable rows={ranking} highlights={qualificationHighlights(ranking, direct, playoff)} />
           </details>
         </Panel>
       </section>
@@ -271,9 +257,6 @@ function getPhaseHighlights(edition: WorldCupEdition, phaseName: string): RowHig
   if (phaseName === "CAFWCQ") return { 1: green, 2: yellow };
   if (phaseName === "CCWCQ2" || phaseName === "AFCWCQ2" || phaseName === "OFCWCQ2") return { 1: green, 2: green };
   if (phaseName === "UEFAWCQM") return { 1: green, 2: yellow };
-  if (phaseName === "CCWCQ3" || phaseName === "AFCWCQ3") {
-    return hostCount ? { 1: green, 2: yellow } : { 1: green, 2: green, 3: yellow };
-  }
   return {};
 }
 

@@ -1,7 +1,6 @@
 import { getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams } from "../eligibility";
-import { getWorldCupAllocation } from "./allocations";
-import { createWorldCupPhase, createBalancedGroups, getStandings, makeTies, rankGroupPlaces } from "./utils";
+import { createWorldCupPhase, createBalancedGroups, getStandings, makeTies, getThirdRoundQualification } from "./utils";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
 
 const rankedTeams = (teams: string[], ranks: Record<string, number>) =>
@@ -53,33 +52,12 @@ export function completeAsiaThirdRound(edition: WorldCupEdition): void {
   const region = edition.regions.AFC;
   const phase = region.phases.AFCWCQ3;
   if (!phase) throw new Error("AFC third qualifying round was not initialized.");
-  const ranked = [1, 2, 3, 4, 5].flatMap(position =>
-    rankGroupPlaces(phase.groups, position, edition.seedRanks)
-      .sort((a, b) => b.points - a.points ||
-        b.goalDifference - a.goalDifference ||
-        b.goalsFor - a.goalsFor ||
-        (edition.seedRanks[a.code] ?? Number.MAX_SAFE_INTEGER) - (edition.seedRanks[b.code] ?? Number.MAX_SAFE_INTEGER))
-  );
-  const hostCount = edition.hosts.filter(code => getCountriesByRegion("AFC").some(nation => nation.code === code)).length;
-  const directCount = getWorldCupAllocation("AFC") - hostCount;
-  region.qualified = ranked.slice(0, directCount).map(row => row.code);
-  region.intercontinental = ranked.slice(directCount, directCount + (hostCount > 0 ? 2 : 1)).map(row => row.code);
+  const { direct, intercontinental } = getThirdRoundQualification(edition, "AFC", phase.groups);
+  region.qualified = direct;
+  region.intercontinental = intercontinental;
   phase.qualifiers = [...region.qualified];
   phase.playoffTeams = [...region.intercontinental];
   phase.completed = true;
-}
-
-export function getAsiaThirdRoundProgression(numAsianHosts: number) : Record<number, number> {
-  switch(numAsianHosts) {
-    case 1:
-      return {2: 3, 3: 1}
-    case 2:
-      return {2: 2}
-    case 3:
-      return {2: 1}
-    default:
-      return {3: 1}
-  }
 }
 
 export function createAsiaRegion(): WorldCupRegionalQualifying {

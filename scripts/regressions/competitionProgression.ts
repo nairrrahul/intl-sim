@@ -3,6 +3,8 @@ import type { Game } from "../../src/engine/game";
 import { getKnockoutLosers, THIRD_PLACE_MATCH_ID } from "../../src/engine/international/competitions/competitionFixtures";
 import type { KnockoutRound } from "../../src/engine/international/competitions/competitionFixtures";
 import { advanceRegionalCupQualifier } from "../../src/engine/international/competitions/regionalCupQualifying";
+import { getThirdRoundQualification } from "../../src/engine/international/competitions/worldcup/utils";
+import type { WorldCupEdition } from "../../src/engine/international/competitions/worldcup/types";
 import { COMPETITIONS, createTeamStrength, freezeCompletedEditions, predictRanking } from "../../src/engine/international/editionInsights";
 import type { CompetitionKey } from "../../src/engine/international/editionInsights";
 import { onRoundPlayed } from "../../src/engine/international/roundProgression";
@@ -26,8 +28,43 @@ const expectedKnockouts: Record<CompetitionKey, {
   u20WorldCup: { firstRound: "Round of 16", firstId: "R16-1", thirdPlace: true }
 };
 
+function checkThirdRoundQualification(edition: WorldCupEdition): void {
+  for (const { confederation, phaseName, hosts, groupCount, runnersUpDirect, thirdPlacePlayoff } of [
+    { confederation: "AFC", phaseName: "AFCWCQ3", hosts: ["JPN", "KOR", "KSA"], groupCount: 4,
+      runnersUpDirect: [4, 3, 2, 1], thirdPlacePlayoff: [1, 1, 0, 0] },
+    { confederation: "CONCACAF", phaseName: "CCWCQ3", hosts: ["USA", "CAN", "MEX"], groupCount: 3,
+      runnersUpDirect: [3, 2, 1, 0], thirdPlacePlayoff: [1, 1, 0, 0] }
+  ] as const) {
+    const groups = Array.from({ length: groupCount }, (_, group) => ({
+      name: String(group),
+      teams: [1, 2, 3, 4].map(place => `${group}-${place}`),
+      matches: []
+    }));
+    const codesAt = (place: number) => groups.map(group => group.teams[place - 1]);
+    const [winners, runnersUp, thirds] = [1, 2, 3].map(codesAt);
+    const seedRanks = Object.fromEntries(groups.flatMap(group => group.teams).map((code, index) => [code, index + 1]));
+    for (const [count, directlyQualified] of runnersUpDirect.entries()) {
+      const picks = getThirdRoundQualification({ ...edition, seedRanks, hosts: [...hosts.slice(0, count), "FRA"] }, confederation, groups);
+      const thirdCount = thirdPlacePlayoff[count];
+      const runnerCount = (count === 0 ? 1 : 2) - thirdCount;
+      assert.deepEqual(picks.direct, [...winners, ...runnersUp.slice(0, directlyQualified)]);
+      assert.deepEqual(picks.intercontinental, [
+        ...runnersUp.slice(directlyQualified, directlyQualified + runnerCount), ...thirds.slice(0, thirdCount)
+      ]);
+    }
+    const phase = edition.regions[confederation].phases[phaseName];
+    assert.ok(phase?.completed);
+    assert.deepEqual(getThirdRoundQualification(edition, confederation, phase.groups), {
+      direct: phase.qualifiers, intercontinental: phase.playoffTeams
+    });
+  }
+}
+
 export function checkCompetitionProgression(game: Game): void {
   const { players, international } = game.world;
+  const qualifyingEdition = international.worldCup.editions.find(edition => edition.regions.AFC.phases.AFCWCQ3?.completed);
+  assert.ok(qualifyingEdition);
+  checkThirdRoundQualification(qualifyingEdition);
   const effects = () => ({
     ranks: international.rankingHistory.length,
     ratings: Object.values(international.nations).map(nation => nation.youthRating),
