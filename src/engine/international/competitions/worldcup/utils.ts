@@ -2,6 +2,8 @@ import { shuffledCopy } from "../../../shared/random";
 import { pairSeededOpponents } from "../../../shared/knockout24";
 import { createInternationalPlayoffPaths } from "../playoffPaths";
 import type { InternationalCompetitionGroup } from "../cupCommon";
+import { assignGroupDraw } from "../groupDraw";
+import type { GroupPairRestriction } from "../groupDraw";
 import {
   createMatch, getPlayoff, playoffCompetition, qualifyingCompetition, setCompetitionInformation,
   setWindow, windowOptions
@@ -76,7 +78,8 @@ export function createBalancedGroups(
   groupCount: number,
   seedRanks: Record<string, number>,
   nameOffset = 0,
-  homeAndAway = true
+  homeAndAway = true,
+  restricted?: GroupPairRestriction
 ): InternationalCompetitionGroup[] {
   if (groupCount < 1 || teams.length < groupCount) {
     throw new Error(`World Cup qualifying cannot distribute ${teams.length} teams into ${groupCount} groups.`);
@@ -96,11 +99,12 @@ export function createBalancedGroups(
     matches: [] as InternationalMatch[][]
   }));
   let teamIndex = 0;
-  for (const pot of pots) {
-    const drawn = shuffledCopy(ranked.slice(teamIndex, teamIndex + pot.length));
-    teamIndex += pot.length;
-    pot.forEach((groupIndex, index) => groups[groupIndex].teams.push(drawn[index]));
-  }
+  const draw = pots.map(slots => {
+    const drawn = shuffledCopy(ranked.slice(teamIndex, teamIndex + slots.length));
+    teamIndex += slots.length;
+    return { teams: drawn, slots };
+  });
+  assignGroupDraw(groups.map(group => group.teams), draw, restricted);
   return groups.map(group => ({ ...group, matches: createGroupFixtures(group.teams, homeAndAway) }));
 }
 

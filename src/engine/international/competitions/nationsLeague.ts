@@ -6,6 +6,8 @@ import { createMatch, windowOptions } from "../matchInfo";
 import type { InternationalMatch } from "../types";
 import { assertInternationalWindowCoverage, getInternationalWindowIndex, getInternationalWindowLocation, getInternationalWindowTypeAt, INTERNATIONAL_CYCLE_WINDOW_COUNT } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "./eligibility";
+import { assignGroupDraw } from "./groupDraw";
+import { isForbiddenUefaPairing } from "./uefaDrawRestrictions";
 import {
   drawSwissNationsLeagueGroups, getSwissNationsLeagueMovement, scheduleSwissNationsLeagueGroup,
   UEFA_SWISS_DIVISIONS, UEFA_SWISS_POT_SIZE, UEFA_SWISS_GROUP_COUNT, UEFA_SWISS_GROUP_SIZE
@@ -160,7 +162,7 @@ export function createNationsLeagueState(): NationsLeagueState {
   return { divisions, pots, editions: [] };
 }
 
-function buildGroups(pots: Record<string, string[]>, seasonYear: number) {
+function buildGroups(pots: Record<string, string[]>, seasonYear: number, confederation: string) {
   const potEntries = Object.entries(pots).sort(([a], [b]) => Number(a) - Number(b));
   const eligiblePots = potEntries.map(([pot, teams]) => [
     pot,
@@ -172,10 +174,9 @@ function buildGroups(pots: Record<string, string[]>, seasonYear: number) {
     name: String(index + 1),
     teams: [] as string[]
   }));
-  for (const [, potTeams] of eligiblePots) {
-    const drawnTeams = shuffledCopy(potTeams);
-    drawnTeams.forEach((team, index) => groups[index].teams.push(team));
-  }
+  assignGroupDraw(groups.map(group => group.teams), eligiblePots.map(([, pot]) => ({
+    teams: shuffledCopy(pot), slots: pot.map((_, index) => index)
+  })), confederation === "UEFA" ? isForbiddenUefaPairing : undefined);
   return { groups, pots: eligiblePots.map(([, teams]) => teams) };
 }
 
@@ -206,7 +207,7 @@ function createEdition(
     const divisionPots = Object.values(currentPots[division]);
     const { groups, pots } = swiss
       ? { groups: drawSwissNationsLeagueGroups(divisionPots), pots: divisionPots }
-      : buildGroups(currentPots[division], seasonYear);
+      : buildGroups(currentPots[division], seasonYear, confederation);
     divisionGroups[division] = groups;
     drawPots[division] = pots;
     for (const group of groups) {

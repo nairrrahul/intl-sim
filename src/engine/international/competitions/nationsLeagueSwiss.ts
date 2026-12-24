@@ -1,6 +1,8 @@
 import { shuffledCopy } from "../../shared/random";
 import type { LeagueSchedule } from "../../shared/bracketTypes";
 import type { NationsLeagueGroup } from "./nationsLeague";
+import { assignGroupDraw } from "./groupDraw";
+import { isForbiddenUefaPairing } from "./uefaDrawRestrictions";
 
 export const UEFA_SWISS_DIVISIONS = ["A", "B", "C"] as const;
 export const UEFA_SWISS_POT_SIZE = 6;
@@ -8,13 +10,14 @@ export const UEFA_SWISS_GROUP_COUNT = 3;
 export const UEFA_SWISS_GROUP_SIZE = 6;
 
 export function drawSwissNationsLeagueGroups(pots: string[][]): NationsLeagueGroup[] {
-  const shuffled = pots.map(shuffledCopy);
+  const groups = Array.from({ length: UEFA_SWISS_GROUP_COUNT }, (_, index) => ({
+    name: String(index + 1), teams: [] as string[]
+  }));
   // The last group receives the extra Pot 3 team when League C has 19 entrants.
-  return Array.from({ length: UEFA_SWISS_GROUP_COUNT }, (_, index) => {
-    const start = 2 * index;
-    const end = index + 1 === UEFA_SWISS_GROUP_COUNT ? undefined : start + 2;
-    return { name: String(index + 1), teams: shuffled.flatMap(pot => pot.slice(start, end)) };
-  });
+  assignGroupDraw(groups.map(group => group.teams), pots.map(pot => ({
+    teams: shuffledCopy(pot), slots: pot.map((_, index) => Math.min(Math.floor(index / 2), UEFA_SWISS_GROUP_COUNT - 1))
+  })), isForbiddenUefaPairing);
+  return groups;
 }
 
 // Slots 0–1 and 2–3 are the top pots, and 4–6 are Pot 3. Every round has one bye.

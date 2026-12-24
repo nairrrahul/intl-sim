@@ -6,6 +6,8 @@ import { getCompetitivelyEligibleTeams } from "./eligibility";
 import { getU20WorldCupWindowType } from "./u20WorldCup";
 import { createGroupFixtures } from "./worldcup/utils";
 import type { KnockoutFixture, TwoLeggedTie } from "./competitionFixtures";
+import { assignGroupDraw } from "./groupDraw";
+import { isForbiddenUefaPairing } from "./uefaDrawRestrictions";
 
 /**
  * U20 World Cup qualifying, played in the September (IW1), October (IW2) and November (IW3) windows of the
@@ -156,11 +158,14 @@ function qualifierMatch(home: string, away: string, year: number, windowId: stri
 }
 
 /** Pots by rating (best `groups` teams in pot 1, and so on); each group takes one team from every pot. */
-function drawGroups(teams: string[], groupCount: number): string[][] {
+function drawGroups(confederation: string, teams: string[], groupCount: number): string[][] {
   const groups: string[][] = Array.from({ length: groupCount }, () => []);
+  const pots = [];
   for (let start = 0; start < teams.length; start += groupCount) {
-    shuffledCopy(teams.slice(start, start + groupCount)).forEach((team, index) => groups[index].push(team));
+    const drawn = shuffledCopy(teams.slice(start, start + groupCount));
+    pots.push({ teams: drawn, slots: drawn.map((_, index) => index) });
   }
+  assignGroupDraw(groups, pots, confederation === "UEFA" ? isForbiddenUefaPairing : undefined);
   return groups;
 }
 
@@ -171,7 +176,7 @@ function createGroupConfederation(
   confederation: string, teams: string[], year: number, editionId: string
 ): U20QualifyingConfederation {
   const format = GROUP_FORMATS[confederation];
-  const groups = drawGroups(teams, format.groups).map((groupTeams, index): U20QualifyingGroup => {
+  const groups = drawGroups(confederation, teams, format.groups).map((groupTeams, index): U20QualifyingGroup => {
     const rounds = createGroupFixtures(groupTeams, format.homeAndAway);
     const firstWindowRounds = roundsInFirstWindow(rounds.length);
     return {

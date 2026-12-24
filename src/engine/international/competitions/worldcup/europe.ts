@@ -2,6 +2,7 @@ import { getCountriesByRegion } from "../../../nations/nations";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
 import { getNationsLeagueDivisionHistory } from "../nationsLeague";
+import { isForbiddenUefaPairing } from "../uefaDrawRestrictions";
 import { createWorldCupPhase, createBalancedGroups, drawPaths, getStandings } from "./utils";
 import type { NationsLeagueEdition } from "../nationsLeague";
 import type { WorldCupEdition, WorldCupRegionalQualifying } from "./types";
@@ -24,7 +25,7 @@ export function createEuropeQualifying(
     code,
     aggregateRanks[code] ?? edition.seedRanks[code] ?? Number.MAX_SAFE_INTEGER
   ]));
-  const groups = createBalancedGroups(teams, 12 - hostCount, potSeedRanks);
+  const groups = createBalancedGroups(teams, 12 - hostCount, potSeedRanks, 0, true, isForbiddenUefaPairing);
   edition.regions.UEFA = {
     confederation: "UEFA", teams,
     phases: { UEFAWCQM: { ...createWorldCupPhase({ groups }, potSeedRanks), nationsLeagueRanks: aggregateRanks } },

@@ -4,6 +4,8 @@ import { assignHostsToGroups, createInternationalCupGroupMatches } from "./cupCo
 import type { InternationalCompetitionEdition } from "./cupCommon";
 import type { EuroQualifyingEdition } from "./euroQualifiers";
 import type { InternationalRound } from "../types";
+import { assignGroupDraw } from "./groupDraw";
+import { isForbiddenUefaPairing } from "./uefaDrawRestrictions";
 
 const groupNames = [..."ABCDEF"];
 
@@ -48,11 +50,10 @@ function drawEuroGroups(
   const groups = groupNames.map(() => [] as string[]);
   const hostGroupIndexes = assignHostsToGroups(groups, groupNames, hosts);
   const nonHostGroupIndexes = groups.map((_, index) => index).filter(index => !hostGroupIndexes.has(index));
-  shuffledCopy(potOne.filter(team => !hostSet.has(team)))
-    .forEach((team, index) => groups[nonHostGroupIndexes[index]].push(team));
-  for (const pot of pots.slice(1)) {
-    shuffledCopy(pot).forEach((team, index) => groups[index].push(team));
-  }
+  assignGroupDraw(groups, [
+    { teams: shuffledCopy(potOne.filter(team => !hostSet.has(team))), slots: nonHostGroupIndexes },
+    ...pots.slice(1).map(pot => ({ teams: shuffledCopy(pot), slots: groups.map((_, index) => index) }))
+  ], isForbiddenUefaPairing);
   return { pots, groups };
 }
 

@@ -2,6 +2,8 @@ import hostOptionsRaw from "../data/tournament_hosts.json";
 import { getCountriesByRegion } from "../../nations/nations";
 import type { Bracket } from "../../shared/bracketTypes";
 import { shuffledCopy, random } from "../../shared/random";
+import { assignGroupDraw } from "./groupDraw";
+import { isForbiddenUefaPairing } from "./uefaDrawRestrictions";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "./eligibility";
 import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
@@ -98,13 +100,9 @@ function groupPots(teams: string[], groupCount: number, nationsLeagueEditions: N
     sorted.slice(index * groupCount, (index + 1) * groupCount)
   );
   const groups = Array.from({ length: groupCount }, () => [] as string[]);
-  for (const pot of pots.map(shuffledCopy)) {
-    const eligible = groups
-      .map((group, index) => ({ group, index }))
-      .filter(({ group }) => group.length === Math.min(...groups.map(item => item.length)))
-      .slice(0, pot.length);
-    pot.forEach((team, index) => eligible[index].group.push(team));
-  }
+  assignGroupDraw(groups, pots.map(pot => ({
+    teams: shuffledCopy(pot), slots: pot.map((_, index) => index)
+  })), isForbiddenUefaPairing);
   return groups;
 }
 

@@ -219,10 +219,10 @@
           ]
         ]
       },
-      "fixtures": "8ba878ef06df8d33db7420312786d8b1c7e0256f1277c7645de4967843062ea6",
+      "fixtures": "a89b8398fd4a496b4c0df41757c668661e6a2ee97c564c62106b2236de28c85f",
       "finals": "dfa533e3e59878dd963ea96ede5624a67a73cbbffe9ead587c8da1461f621c18",
-      "qualifiers": "0ad781434aeb5c4d9c35732de549368eed92b4185ee63086cf78c328ae68582e",
-      "careers": "5244bbd03abfd193fc377e8a66454e945d3e7e42333a7e6ef635b06db53b69d3"
+      "qualifiers": "a6d4bf56740ca116a8f5ee2f08ee05cd617acfca822c8f39c32cc7a954697046",
+      "careers": "c43efda0588824de931a984192c85cc5113a0270aab6f10a250f5dd2fb2435db"
     },
     {
       "year": 2029,
@@ -257,7 +257,7 @@
         "worldCup": [
           [
             "WCQ-2029",
-            "FRA"
+            "ESP"
           ]
         ],
         "euro": [
@@ -312,10 +312,10 @@
           ]
         ]
       },
-      "fixtures": "fc6042dee9ffc3a3223c9edd695a07c8ef6ef1d27e7a81ce53753e1b6e580301",
-      "finals": "37ca626de54f7b7b30df11dc6f015b441f1623f80ff24473703c2b2498ba877a",
-      "qualifiers": "25b96ede9685036f6d369612b338903a6b63c8025108456ce27a9ce3885a2758",
-      "careers": "b09aa3381f288f5acfaf84dd849e2f41ab5b34c8bb29161d25bc7cbc5f360a39"
+      "fixtures": "9351fae1c74bfdfd27bf45cc1413da9f5bf684a9670d1303fb6cbe43ced3af3f",
+      "finals": "6651ef2e5d53441bd1c804dd963c2e8dcfc15459798cac8d8f973bc284cc262a",
+      "qualifiers": "9bb6deda030cb79b7708866a9daad6d251aeeb0c6994721a02f0512a48928bec",
+      "careers": "da08d6f7074c4c8f78156d2e9952170e58287340b2fa449cbf52789075cdcf33"
     },
     {
       "year": 2030,
@@ -345,12 +345,12 @@
           "matchdays": 7
         }
       ],
-      "players": 32750,
+      "players": 32739,
       "completedFinals": {
         "worldCup": [
           [
             "WCQ-2029",
-            "FRA"
+            "ESP"
           ]
         ],
         "euro": [
@@ -390,7 +390,7 @@
           ],
           [
             "AFCON-2030-1",
-            "MAR"
+            "NGA"
           ]
         ],
         "afcCup": [
@@ -400,7 +400,7 @@
           ],
           [
             "AFC-2030",
-            "JPN"
+            "QAT"
           ]
         ],
         "ofcCup": [
@@ -422,14 +422,14 @@
           ],
           [
             "U20WC-2030-IW4",
-            "FRA"
+            "GER"
           ]
         ]
       },
-      "fixtures": "8ae4a34306e4657ff7c87beffd340a294645dc8fb112b41d953651b0978c356e",
-      "finals": "a9429ef754af515824c7be54bf058fbc9e794639ebe9a047597b86b5078173d5",
-      "qualifiers": "e6a7cdb8ad22614784fb374f2e6b075998492a4ff746068f873e0b0e2938aa9a",
-      "careers": "a329d521e403c9cc14cb9c71fabb6bb17ccd7ae5691c6330e7028f7b74884006"
+      "fixtures": "ac35215510f6e54c073fdb7bb0c9f2a2b65e03df0c5d4e9d5dc33f1816ed2159",
+      "finals": "f74ea507a389871dff229e75908860ea6731692b109077f9a3739c9077976ef6",
+      "qualifiers": "eb01a3d4f1dd9dfd3bc915209776e733e8455135af592a9ef830450b6e80b0da",
+      "careers": "cc0bf59c29645443035274f6c78a16bce4f8881b16a5b489cd972ef6ab42ee6d"
     }
   ]
 }
