@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { Game } from "../../src/engine/game";
 import {
-  getNationsLeagueDivisionHistory, getNationsLeagueRoundsForWindow, getNationsLeagueStandings
+  getNationsLeagueDivisionHistory, getNationsLeagueEditionMovement, getNationsLeagueRoundsForWindow, getNationsLeagueStandings
 } from "../../src/engine/international/competitions/nationsLeague";
 import type { NationsLeagueEdition, NationsLeagueState } from "../../src/engine/international/competitions/nationsLeague";
 import { exportNationsLeague } from "../../src/engine/save/competitionExport";
@@ -111,6 +111,10 @@ export function checkNationsLeague(world: World): void {
   }
 
   const firstOrder = getNationsLeagueDivisionHistory([legacy]).rows.map(row => row.code);
+  assert.deepEqual(getNationsLeagueEditionMovement(legacy), {
+    promoted: { A: [], B: firstOrder.slice(16, 18), C: firstOrder.slice(32, 36), D: firstOrder.slice(48) },
+    relegated: { A: [], B: [], C: [], D: [] }
+  });
   const nextOrder = getNationsLeagueDivisionHistory([firstSwiss]).rows.map(row => row.code);
   for (const [index, division] of divisions.entries()) {
     assert.deepEqual(firstSwiss.drawPots![division].flat(), firstOrder.slice(index * 18, (index + 1) * 18));

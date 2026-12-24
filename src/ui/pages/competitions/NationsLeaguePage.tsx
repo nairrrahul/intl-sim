@@ -2,14 +2,15 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import {
-  getNationsLeagueDivisionHistory, getNationsLeagueStandings, isNationsLeagueConfederation
+  getNationsLeagueDivisionHistory, getNationsLeagueEditionMovement, getNationsLeagueStandings,
+  isNationsLeagueConfederation, precedesUefaSwissFormat
 } from "../../../engine/international/competitions/nationsLeague";
 import type { NationsLeagueEdition, NationsLeagueGroup } from "../../../engine/international/competitions/nationsLeague";
 import { getSwissNationsLeagueMovement } from "../../../engine/international/competitions/nationsLeagueSwiss";
 import { seasonDisplay } from "../../../engine/config";
 import { computeRankings } from "../../../engine/international/rankings";
 import { useGame } from "../../../store/gameStore";
-import { Empty, NationLink, PageHeader, Panel, Tabs } from "../../components/common";
+import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { exportNationsLeague } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
@@ -63,12 +64,21 @@ function GroupTable(props: {
   edition: NationsLeagueEdition;
   division: string;
   group: NationsLeagueGroup;
+  transition?: ReturnType<typeof getNationsLeagueEditionMovement>;
 }) {
-  const { edition, division, group } = props;
+  const { edition, division, group, transition } = props;
   const rows = getNationsLeagueStandings(edition, division, group);
+  const highlights: RowHighlights = transition ? {} : getGroupHighlights(edition, division, rows.length);
+  if (transition) {
+    // The 2028–29 transition depends on cross-group rankings.
+    for (const row of rows) {
+      if (transition.promoted[division]?.includes(row.code)) highlights[row.position] = ROW_HIGHLIGHT.GREEN;
+      if (transition.relegated[division]?.includes(row.code)) highlights[row.position] = ROW_HIGHLIGHT.RED;
+    }
+  }
   return (
     <Panel title={`Group ${group.name}`}>
-      <InternationalGroupTable rows={rows} highlights={getGroupHighlights(edition, division, rows.length)} />
+      <InternationalGroupTable rows={rows} highlights={highlights} />
       <InternationalGroupMatchdays rounds={getGroupRounds(edition, division, group)} />
     </Panel>
   );
@@ -78,6 +88,7 @@ function EditionTables(props: {
   edition: NationsLeagueEdition;
   goldCupWorldRanks?: Record<string, number>;
 }) {
+  const transition = precedesUefaSwissFormat(props.edition) ? getNationsLeagueEditionMovement(props.edition) : undefined;
   return (
     <div className="space-y-5">
       {Object.entries(props.edition.divisions).sort(([a], [b]) => a.localeCompare(b)).map(([division, groups]) => (
@@ -90,6 +101,7 @@ function EditionTables(props: {
                 edition={props.edition}
                 division={division}
                 group={group}
+                transition={transition}
               />
             ))}
           </div>
@@ -114,8 +126,12 @@ function EditionTables(props: {
 
 function PromotionRelegationOverview(props: { edition: NationsLeagueEdition; right?: ReactNode }) {
   const divisions = Object.keys(props.edition.divisions).sort();
+  const { promoted, relegated } = getNationsLeagueEditionMovement(props.edition);
   return (
     <Panel title="Promotion and Relegation Overview" right={props.right}>
+      {precedesUefaSwissFormat(props.edition) && (
+        <p className="px-3 py-2 text-sm text-navy-300">League assignments for 2028–29 follow the 2026–27 aggregate ranking.</p>
+      )}
       <div className="overflow-x-auto">
         <table className="tbl">
           <thead>
@@ -131,14 +147,14 @@ function PromotionRelegationOverview(props: { edition: NationsLeagueEdition; rig
                 <td className="font-semibold">League {division}</td>
                 <td>
                   <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    {(props.edition.promoted[division] ?? []).map(code => <NationLink key={code} code={code} />)}
-                    {(props.edition.promoted[division] ?? []).length === 0 && <span className="text-navy-400">—</span>}
+                    {(promoted[division] ?? []).map(code => <NationLink key={code} code={code} />)}
+                    {(promoted[division] ?? []).length === 0 && <span className="text-navy-400">—</span>}
                   </div>
                 </td>
                 <td>
                   <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    {(props.edition.relegated[division] ?? []).map(code => <NationLink key={code} code={code} />)}
-                    {(props.edition.relegated[division] ?? []).length === 0 && <span className="text-navy-400">—</span>}
+                    {(relegated[division] ?? []).map(code => <NationLink key={code} code={code} />)}
+                    {(relegated[division] ?? []).length === 0 && <span className="text-navy-400">—</span>}
                   </div>
                 </td>
               </tr>
@@ -244,32 +260,48 @@ export default function NationsLeaguePage() {
   const confederation = String(rawConfederation ?? "").toUpperCase();
   const [tab, setTab] = useState<Tab>("current");
   const [historyEditionId, setHistoryEditionId] = useState<string | null>(null);
+  const [uefaSeason, setUefaSeason] = useState<number | null>(null);
   if (!isNationsLeagueConfederation(confederation)) return <Navigate to="/international" replace />;
 
+  const isUefa = confederation === "UEFA";
   const editions = game.world.international.nationsLeague.editions
     .filter(edition => edition.confederation === confederation)
     .sort((a, b) => b.startWindowIndex - a.startWindowIndex);
-  const current = editions[0] ?? null;
+  const current = (isUefa ? editions.find(edition => edition.year === uefaSeason) : undefined) ?? editions[0] ?? null;
   const currentWorldRanks = Object.fromEntries(
     computeRankings(game.world.international).map(row => [row.code, row.rank])
   );
   const history = editions.filter(edition => edition.status === "complete");
   const historyEdition = history.find(edition => edition.id === historyEditionId) ?? history[0] ?? null;
   const historyIndex = historyEdition ? history.findIndex(edition => edition.id === historyEdition.id) : -1;
-  const selectedEdition = tab === "history" ? historyEdition : tab === "current" ? current : null;
+  const selectedEdition = tab === "divisionHistory" ? null : tab === "history" && !isUefa ? historyEdition : current;
+  const viewUefaSeason = (year: number) => {
+    setUefaSeason(year);
+    setTab("current");
+  };
 
   return (
     <div>
       <PageHeader
         title={`${confederation} Nations League`}
-        subtitle={selectedEdition?.format === "swiss"
-          ? "Six Swiss-style group matches per team, with three at home and three away"
-          : "Nations League group standings, fixtures, and results"}
-        right={<CompetitionExportActions competition={selectedEdition ? exportNationsLeague(selectedEdition) : null} selectStage />}
+        // subtitle={selectedEdition?.format === "swiss"
+        //   ? "Six Swiss-style group matches per team, with three at home and three away"
+        //   : "Nations League group standings, fixtures, and results"}
+        right={
+          <CompetitionExportActions competition={selectedEdition ? exportNationsLeague(selectedEdition) : null} selectStage>
+            {isUefa && selectedEdition && editions.length > 1 && (
+              <SeasonSelect
+                years={editions.map(edition => ({ year: edition.year, label: seasonDisplay(edition.year) }))}
+                value={selectedEdition.year}
+                onChange={viewUefaSeason}
+              />
+            )}
+          </CompetitionExportActions>
+        }
       />
       <Tabs
         tabs={[
-          { id: "current", label: "Current league standings" },
+          { id: "current", label: isUefa ? "League standings" : "Current league standings" },
           { id: "history", label: "History" },
           { id: "divisionHistory", label: "Division History" }
         ]}
@@ -292,11 +324,12 @@ export default function NationsLeaguePage() {
               {current.status === "active" && (
                 <p className="px-3 py-2 text-sm text-navy-300">League standings update as each international window is simulated.</p>
               )}
-              {current.status === "complete" && (
+              {current.status === "complete" && !isUefa && (
                 <p className="px-3 py-2 text-sm text-navy-300">The league stage is complete. See History for final standings and movement.</p>
               )}
             </Panel>
-            <EditionTables edition={current} goldCupWorldRanks={currentWorldRanks} />
+            {isUefa && current.status === "complete" && <PromotionRelegationOverview edition={current} />}
+            <EditionTables key={isUefa ? current.id : undefined} edition={current} goldCupWorldRanks={currentWorldRanks} />
           </div>
         ) : (
           <Panel>
@@ -310,6 +343,24 @@ export default function NationsLeaguePage() {
       {tab === "history" && (
         history.length === 0 ? (
           <Panel><Empty>No completed Nations League editions yet.</Empty></Panel>
+        ) : isUefa ? (
+          <Panel title="UEFA Nations League history">
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead><tr><th>Season</th><th></th></tr></thead>
+                <tbody>
+                  {history.map(edition => (
+                    <tr key={edition.id}>
+                      <td>{seasonDisplay(edition.year)}</td>
+                      <td className="text-right">
+                        <button className="btn-ghost btn-sm" onClick={() => viewUefaSeason(edition.year)}>View edition</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
         ) : (
           historyEdition && (
             <div className="space-y-4">

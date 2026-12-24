@@ -90,6 +90,32 @@ function usesSwissFormat(confederation: string, seasonYear: number): boolean {
   return confederation === "UEFA" && seasonYear >= FIRST_UEFA_SWISS_SEASON;
 }
 
+export function precedesUefaSwissFormat(edition: NationsLeagueEdition): boolean {
+  return edition.confederation === "UEFA" && edition.year === FIRST_UEFA_SWISS_SEASON - 2;
+}
+
+/** Movement shown for an edition, including the one-off UEFA realignment into three leagues. */
+export function getNationsLeagueEditionMovement(
+  edition: NationsLeagueEdition
+): Pick<NationsLeagueEdition, "promoted" | "relegated"> {
+  if (!precedesUefaSwissFormat(edition) || edition.status !== "complete") {
+    return { promoted: edition.promoted, relegated: edition.relegated };
+  }
+
+  const next = swissAllocations(edition, FIRST_UEFA_SWISS_SEASON).divisions;
+  const destinations = new Map(Object.entries(next).flatMap(([division, teams]) =>
+    teams.map(team => [team, division] as const)
+  ));
+  const promoted: Record<string, string[]> = {};
+  const relegated: Record<string, string[]> = {};
+  for (const division of Object.keys(edition.divisions).sort()) {
+    const ranked = rankDivisionTeams(edition, division).map(row => row.code);
+    promoted[division] = ranked.filter(team => (destinations.get(team) ?? division) < division);
+    relegated[division] = ranked.filter(team => (destinations.get(team) ?? division) > division);
+  }
+  return { promoted, relegated };
+}
+
 function swissAllocations(previous: NationsLeagueEdition, seasonYear: number) {
   const teamsPerDivision = UEFA_SWISS_POT_SIZE * UEFA_SWISS_GROUP_COUNT;
   const baseTeamCount = UEFA_SWISS_DIVISIONS.length * teamsPerDivision;
