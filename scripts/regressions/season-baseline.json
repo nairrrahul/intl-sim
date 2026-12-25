@@ -314,8 +314,8 @@
       },
       "fixtures": "d4cecda8972d93a4341e405e52f6b0a63027ba20e204be1115910ddfd7ec3e9d",
       "finals": "57e2ca69a3ce981ccdc5d5827baf2f63a24e46e296c40ecf024edd191bd12d37",
-      "qualifiers": "f9b0901963f487523f27ac0a6af7140e608d08502c0085018432c6896c9f410c",
-      "careers": "0c05175f78e9b2a6d374466e62895f786f1e32135f89ffe4d8f37522fc9f542e"
+      "qualifiers": "85ff84cd42683625c1f79102a679d926a4dba923b12a9ef82260e6ee382942d6",
+      "careers": "220fb4ca6f02162c9140a13f8380880b86518a3b5c45762fae4002658f0b3ef6"
     },
     {
       "year": 2030,
@@ -390,7 +390,7 @@
           ],
           [
             "AFCON-2030-1",
-            "MAR"
+            "SEN"
           ]
         ],
         "afcCup": [
@@ -412,7 +412,7 @@
         "confedCup": [
           [
             "CC-2030-IW1",
-            "MAR"
+            "USA"
           ]
         ],
         "u20WorldCup": [
@@ -422,14 +422,14 @@
           ],
           [
             "U20WC-2030-IW4",
-            "FRA"
+            "BRA"
           ]
         ]
       },
-      "fixtures": "f3fd6d5dc78b9ad1806b2bb2e25f7d8daed992842ce024d2579d301d76b0c057",
-      "finals": "b83d82032a522770d218a3ce4286adf665cd678a46a644590eaa9a4e831fe405",
-      "qualifiers": "9865efee0335f4ce9f44b674fc8e20211ce40bd56fe1b930cc18971433661a95",
-      "careers": "b70a905e748fc75f2cc1e107cffa718f71db61f5008612c2a94d31c053c638e0"
+      "fixtures": "dd1ec636bd514c04bde85e600ba658258e5ee55aa4e821774e28351d68710bd9",
+      "finals": "1e1da1112a1eb32d184751d11613e4ad5ef9d7d50b2e6d4fe911d10d70f291c5",
+      "qualifiers": "030a15c9850a1f91182e188fda0426168e2d1bcf47429929276030cd979c1d5e",
+      "careers": "0da92e0574b1cdd34671d1e6a5c3b4a0de9db3823da0810508cb2c7f29d6e483"
     }
   ]
 }

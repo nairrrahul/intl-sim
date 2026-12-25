@@ -135,6 +135,7 @@ export async function main(args: string[]) {
       assert.equal((await loadGameFile(resumedPath)).world.year, SEASON_START_YEAR + 2);
       checkCli(["benchmark-season", "--help"], 0, /Usage: npm run perf:season/);
       checkCli(["benchmark-season", "2026", "0"], 1, /Samples must be an integer/);
+      checkCli(["benchmark-season", "2026", "--switches", "--json", "--budget-ms", "10000"], 0, /"by_age":/);
       checkCli(["simulate-season", "--seed", "invalid"], 1, /Seed must be an integer/);
       checkCli(["verify-save"], 1, /Provide one .json or .json.gz save file/);
       checkCli(["missing-command"], 1, /Unknown simulation script/);

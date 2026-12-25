@@ -2,7 +2,20 @@ import { parseArgs } from "node:util";
 import { SEASON_START_YEAR } from "../src/engine/config";
 import { createGame } from "../src/engine/game";
 import { seededRandom } from "../src/engine/shared/random";
+import type { AssociationChange } from "../src/engine/world/world";
 import { DEFAULT_SEED, integerArgument, runSeason } from "./season-runner";
+
+function summarizeSwitches(changes: readonly AssociationChange[]) {
+  const by_age: Record<number, number> = {};
+  let under_22 = 0;
+  let ages_22_to_26 = 0;
+  for (const { age } of changes) {
+    by_age[age] = (by_age[age] ?? 0) + 1;
+    if (age < 22) under_22 += 1;
+    else if (age <= 26) ages_22_to_26 += 1;
+  }
+  return { total: changes.length, under_22, ages_22_to_26, by_age };
+}
 
 export function main(args: string[]) {
   const { values, positionals } = parseArgs({
@@ -13,12 +26,14 @@ export function main(args: string[]) {
       seed: { type: "string" },
       "budget-ms": { type: "string" },
       windows: { type: "boolean" },
+      switches: { type: "boolean" },
       json: { type: "boolean" },
       help: { type: "boolean", short: "h" }
     }
   });
   if (values.help) {
-    console.log("Usage: npm run perf:season -- [target year] [samples] [--from YEAR] [--budget-ms MS] [--seed N] [--windows] [--json]");
+    console.log("Usage: npm run perf:season -- [target year] [samples] [--from YEAR] [--budget-ms MS] [--seed N] [--windows] [--switches] [--json]");
+    console.log("--switches reports ages and totals from world creation through the final rollover for each seed.");
     console.log("Defaults to 2040–2049, one sample, and a strict median budget below 500 ms.");
     return;
   }
@@ -30,8 +45,10 @@ export function main(args: string[]) {
   const seed = integerArgument(values.seed ?? DEFAULT_SEED, "Seed", 0, 0xffffffff);
 
   const byYear = new Map<number, { timing: ReturnType<typeof runSeason>; players: number; undecided: number }[]>();
+  const switchSamples: ({ seed: number } & ReturnType<typeof summarizeSwitches>)[] = [];
   for (let sample = 0; sample < samples; sample++) {
-    const game = createGame(seededRandom(seed + sample));
+    const sampleSeed = (seed + sample) >>> 0;
+    const game = createGame(seededRandom(sampleSeed));
     while (game.world.year <= targetYear) {
       const year = game.world.year;
       if (year < firstYear) {
@@ -46,6 +63,9 @@ export function main(args: string[]) {
       const seasonSamples = byYear.get(year) ?? [];
       seasonSamples.push({ timing, players, undecided });
       byYear.set(year, seasonSamples);
+    }
+    if (values.switches) {
+      switchSamples.push({ seed: sampleSeed, ...summarizeSwitches(game.world.associationChanges) });
     }
   }
 
@@ -66,6 +86,7 @@ export function main(args: string[]) {
   if (values.json) {
     console.log(JSON.stringify({
       seed, samples, budget_ms: budget, seasons: report,
+      ...(values.switches ? { switches: switchSamples } : {}),
       ...(values.windows ? { windows: [...byYear].map(([year, runs]) => ({
         year, samples: runs.map(run => run.timing.windows)
       })) } : {})
@@ -82,6 +103,13 @@ export function main(args: string[]) {
     console.log("year\tmedian_ms\tmin_ms\tmax_ms\tplayers\tundecided");
     for (const { year, median_ms, min_ms, max_ms, players, undecided } of report) {
       console.log(`${year}\t${median_ms.toFixed(1)}\t${min_ms.toFixed(1)}\t${max_ms.toFixed(1)}\t${players}\t${undecided}`);
+    }
+    if (values.switches) {
+      console.log("seed\tswitches\tunder_22\tages_22_to_26\tcount_by_age");
+      for (const sample of switchSamples) {
+        const ages = Object.entries(sample.by_age).map(([age, count]) => `${age}=${count}`).join(", ");
+        console.log(`${sample.seed}\t${sample.total}\t${sample.under_22}\t${sample.ages_22_to_26}\t${ages || "-"}`);
+      }
     }
   }
 

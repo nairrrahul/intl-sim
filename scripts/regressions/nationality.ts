@@ -47,6 +47,69 @@ function checkProposalOrder(game: Game) {
   assert.equal(evaluateCommitmentProposal(nextSnapshot, 0.96, 80, 80)?.rule, "voluntary");
 }
 
+function checkSwitchAges(game: Game) {
+  const { world } = game;
+  const player = world.players[0];
+  Object.assign(player, { primaryNationality: "USA", secondaryNationality: "MEX", overall: 65, potential: 75 });
+  assert.ok(isDualNational(player));
+  initializeNationalityDecision(world, player);
+  const decision = player.nationalityDecision;
+  assert.ok(decision);
+  const snapshot: PlayerSnapshot = {
+    player, decision, primaryPreference: 0.14,
+    primary: { currentFit: false, potentialFit: false, score: 0 },
+    secondary: { currentFit: true, potentialFit: true, score: 1 }
+  };
+  const evaluate = (age: number, afterPersuasion = snapshot.primaryPreference) => {
+    player.age = age;
+    return evaluateCommitmentProposal(snapshot, afterPersuasion, 80, 65);
+  };
+
+  assert.equal(evaluate(17, 0.04), null, "Strong preference must respect the minimum switch age");
+  assert.equal(evaluate(20), null, "Regular switches cannot use the early exception");
+  assert.equal(evaluate(20, 0.11)?.nationCode, "MEX", "Age 20 can qualify with a lower immediate threshold");
+  assert.equal(evaluate(20, 0.12), null, "Age 20 still requires strong preference");
+  assert.equal(evaluate(20, 0.04)?.nationCode, "MEX", "Strong preference can qualify for the early exception");
+  assert.equal(evaluate(21, 0.11)?.nationCode, "MEX", "Age 21 can also use the lower immediate threshold");
+  snapshot.primary = { currentFit: false, potentialFit: true, score: 0.65 };
+  assert.equal(evaluate(20, 0.11), null, "The lower threshold requires no projected primary path");
+  assert.equal(evaluate(21, 0.04), null, "A projected primary path blocks the early exception");
+  snapshot.primary = { currentFit: false, potentialFit: false, score: 0 };
+
+  assert.equal(evaluate(22), null, "Age 22 requires a stronger preference");
+  assert.equal(evaluate(23)?.rule, "clear-path", "The same preference can qualify a year later");
+  snapshot.secondary = { currentFit: false, potentialFit: true, score: 0.65 };
+  assert.equal(evaluate(23), null, "Potential alone is insufficient for a clear-path switch");
+  assert.equal(evaluate(21, 0.04), null, "The early exception requires current secondary fit");
+  snapshot.secondary = { currentFit: true, potentialFit: true, score: 1 };
+
+  snapshot.primaryPreference = 0.35;
+  assert.equal(evaluate(25), null);
+  assert.equal(evaluate(26)?.rule, "clear-path");
+  assert.equal(evaluate(27)?.rule, "age-27-fallback", "The late fallback remains available");
+
+  player.potential = 89;
+  assert.equal(evaluate(17), null, "The high-performer rule begins at 18");
+  assert.equal(evaluate(18)?.rule, "high-performer");
+  assert.equal(evaluate(18)?.nationCode, "MEX", "High performers can take an available secondary senior path");
+  snapshot.primary = { currentFit: false, potentialFit: true, score: 0.68 };
+  assert.equal(evaluate(18), null, "A strong primary path protects against an early high-performer switch");
+  snapshot.primary = { currentFit: true, potentialFit: true, score: 1 };
+  snapshot.primaryPreference = 0.65;
+  assert.equal(evaluate(18)?.rule, "high-performer");
+  assert.equal(evaluate(18)?.nationCode, "USA", "High performers can commit early to their primary team");
+
+  player.potential = 75;
+  decision.generationPotential = 89;
+  snapshot.primary = { currentFit: false, potentialFit: false, score: 0 };
+  assert.equal(evaluate(21), null, "Generation high performers can wait until their deadline");
+  assert.equal(evaluate(22)?.rule, "high-performer-deadline");
+  assert.equal(evaluate(22)?.nationCode, "MEX", "The deadline can pick the available secondary team");
+  snapshot.primaryPreference = 0.80;
+  assert.equal(evaluate(22)?.rule, "high-performer-deadline");
+  assert.equal(evaluate(22)?.nationCode, "USA", "Strong primary preference can prevail at the deadline");
+}
+
 function checkSimultaneousDepartures(game: Game) {
   const { world } = game;
   const template = world.players[0];
@@ -165,6 +228,7 @@ function checkYouthAndSeniorAppearances(game: Game) {
 export function checkNationalityCommitments(game: Game) {
   const save = gameToSave(game);
   checkProposalOrder(gameFromSave(save));
+  checkSwitchAges(gameFromSave(save));
   checkSimultaneousDepartures(gameFromSave(save));
   checkManualSwitch(gameFromSave(save));
   checkYouthAndSeniorAppearances(gameFromSave(save));

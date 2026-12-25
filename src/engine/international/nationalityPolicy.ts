@@ -18,6 +18,12 @@ const GENERATION_PRIMARY_ONLY_WINDOWS = 4;
 const VOLUNTARY_HISTORY_LENGTH = 12;
 const VOLUNTARY_QUALIFYING_WINDOWS = 10;
 const VOLUNTARY_STRONG_WINDOWS = 5;
+const HIGH_PERFORMER_DEADLINE_AGE = 22;
+const EARLY_IMMEDIATE_SWITCH_SHARE = 0.884;
+const FIRST_STANDARD_SWITCH_AGE = 22;
+// Require more conviction in the first eligible seasons so switches don't all land at age 22.
+const STANDARD_SWITCH_MIN_SHARES = [0.88, 0.85, 0.78, 0.70, 0.60];
+const LAST_STANDARD_SWITCH_AGE = FIRST_STANDARD_SWITCH_AGE + STANDARD_SWITCH_MIN_SHARES.length - 1;
 
 export interface PlayerSnapshot {
   player: DualNationalPlayer;
@@ -179,8 +185,9 @@ function allocatePersuasionCredits(snapshots: PlayerSnapshot[], windowOrdinal: n
   return allocations;
 }
 
-function earlySecondaryBlocked(snapshot: PlayerSnapshot): boolean {
-  return snapshot.player.age < 22 && snapshot.primary.score >= 0.65;
+function getStandardSwitchMinimumShare(age: number): number {
+  if (age < FIRST_STANDARD_SWITCH_AGE) return Infinity;
+  return STANDARD_SWITCH_MIN_SHARES[age - FIRST_STANDARD_SWITCH_AGE] ?? 0;
 }
 
 function chooseCurrentLeader(snapshot: PlayerSnapshot): string {
@@ -204,14 +211,17 @@ function updateStrongPreferenceStreak(snapshot: PlayerSnapshot): void {
   else decision.strongPreferenceStreak = { nationCode, windows: 1 };
 }
 
-function getStrongVoluntaryProposal(snapshot: PlayerSnapshot, afterPersuasion: number): ProposedCommitment | null {
+function getStrongVoluntaryProposal(
+  snapshot: PlayerSnapshot, afterPersuasion: number, earlySwitchEligible: boolean
+): ProposedCommitment | null {
   const { player, decision, primaryPreference: beforePersuasion } = snapshot;
   // An annual update or persuasion can cross the immediate threshold during this window.
   const primaryPeak = Math.max(beforePersuasion, afterPersuasion);
   const secondaryPeak = Math.min(beforePersuasion, afterPersuasion);
   const streak = decision.strongPreferenceStreak;
+  const secondaryThreshold = earlySwitchEligible ? 1 - EARLY_IMMEDIATE_SWITCH_SHARE : 0.05;
   const nationCode = primaryPeak > 0.95 ? player.primaryNationality
-    : secondaryPeak < 0.05 ? player.secondaryNationality
+    : secondaryPeak < secondaryThreshold ? player.secondaryNationality
     : streak && streak.windows >= VOLUNTARY_STRONG_WINDOWS ? streak.nationCode
     : null;
   if (!nationCode) return null;
@@ -223,37 +233,41 @@ function getStrongVoluntaryProposal(snapshot: PlayerSnapshot, afterPersuasion: n
 export function evaluateCommitmentProposal(
   snapshot: PlayerSnapshot, afterPersuasion: number, primaryOverall: number, secondaryOverall: number
 ): ProposedCommitment | null {
-  const strongVoluntary = getStrongVoluntaryProposal(snapshot, afterPersuasion);
-  if (strongVoluntary) return strongVoluntary;
   const { player, decision, primary, secondary } = snapshot;
   const primaryCode = player.primaryNationality;
   const secondaryCode = player.secondaryNationality;
   const primaryShare = snapshot.primaryPreference;
   const secondaryShare = 1 - primaryShare;
+  const minSwitchShare = getStandardSwitchMinimumShare(player.age);
+  const canSwitch = secondaryShare >= minSwitchShare;
+  const earlySwitchEligible = player.age >= 20 && player.age < FIRST_STANDARD_SWITCH_AGE &&
+    secondary.currentFit && !primary.currentFit && !primary.potentialFit;
+  const strongVoluntary = getStrongVoluntaryProposal(snapshot, afterPersuasion, earlySwitchEligible);
+  if (strongVoluntary) {
+    const strongShare = (1 + strongVoluntary.margin) / 2;
+    if (strongVoluntary.nationCode === primaryCode || strongShare >= minSwitchShare || earlySwitchEligible) {
+      return strongVoluntary;
+    }
+  }
   const leaderCode = chooseCurrentLeader(snapshot);
   const leaderShare = Math.max(primaryShare, secondaryShare);
   const generationHighPerformer = decision.generationPotential >= 87 || decision.generationOverall >= 80;
   const currentlyHighPerformer = player.potential >= 87 || player.overall >= 80;
 
   const propose = (nationCode: string, rule: AutomaticCommitmentRule, finalDeadline = false): ProposedCommitment | null => {
-    if (nationCode === secondaryCode && earlySecondaryBlocked(snapshot)) return null;
+    if (nationCode === secondaryCode) {
+      // High performers keep their earlier decision rules and primary-path protection.
+      const switchAllowed = rule === "high-performer" ? player.age >= HIGH_PERFORMER_DEADLINE_AGE || primary.score < 0.65
+        : rule === "high-performer-deadline" || canSwitch;
+      if (!switchAllowed) return null;
+    }
     const margin = nationCode === primaryCode ? primaryShare - secondaryShare : secondaryShare - primaryShare;
     return { player, nationCode, rule, margin, finalDeadline };
   };
 
   if (player.age >= 18 && player.age <= 20) {
-    if (primary.potentialFit !== secondary.potentialFit) {
-      const nationCode = primary.potentialFit ? primaryCode : secondaryCode;
-      const share = nationCode === primaryCode ? primaryShare : secondaryShare;
-      if (share >= 0.7) {
-        const proposal = propose(nationCode, "clear-path");
-        if (proposal) return proposal;
-      }
-    }
-    if (primaryOverall - secondaryOverall >= 25 &&
-        player.potential <= primaryOverall - 30 && secondaryShare >= 0.66) {
-      const proposal = propose(secondaryCode, "clear-path");
-      if (proposal) return proposal;
+    if (primary.potentialFit && !secondary.potentialFit && primaryShare >= 0.7) {
+      return propose(primaryCode, "clear-path");
     }
     if (secondaryOverall - primaryOverall >= 25 &&
         player.potential <= secondaryOverall - 30 && primaryShare >= 0.66) {
@@ -262,23 +276,27 @@ export function evaluateCommitmentProposal(
   }
 
   if (player.age >= 18 && currentlyHighPerformer) {
-    if (primary.currentFit && secondary.currentFit) {
-      if (primaryShare >= 0.6) return propose(primaryCode, "high-performer");
-      if (primaryShare <= 0.4) return propose(secondaryCode, "high-performer");
-    } else if (primary.currentFit && primaryShare >= 0.6) {
+    if (primary.currentFit && primaryShare >= 0.6) {
       return propose(primaryCode, "high-performer");
-    } else if (secondary.currentFit && secondaryShare >= 0.6) {
+    }
+    if (secondary.currentFit && secondaryShare >= 0.6) {
       const proposal = propose(secondaryCode, "high-performer");
       if (proposal) return proposal;
     }
   }
 
-  if (generationHighPerformer && player.age >= 22) {
-    if (primary.currentFit !== secondary.currentFit) {
-      if (secondary.currentFit && primaryShare >= 0.75) return propose(primaryCode, "high-performer-deadline");
-      return propose(primary.currentFit ? primaryCode : secondaryCode, "high-performer-deadline");
-    }
-    return propose(leaderCode, "high-performer-deadline");
+  if (generationHighPerformer && player.age >= HIGH_PERFORMER_DEADLINE_AGE) {
+    const deadlineNation = primary.currentFit === secondary.currentFit ? leaderCode
+      : primary.currentFit || primaryShare >= 0.75 ? primaryCode
+      : secondaryCode;
+    return propose(deadlineNation, "high-performer-deadline");
+  }
+
+  if (player.age >= FIRST_STANDARD_SWITCH_AGE && player.age <= LAST_STANDARD_SWITCH_AGE &&
+      secondary.currentFit && canSwitch &&
+      (!primary.potentialFit ||
+        (primaryOverall - secondaryOverall >= 25 && player.potential <= primaryOverall - 30))) {
+    return propose(secondaryCode, "clear-path");
   }
 
   if (player.age >= 18 && player.age <= 24 && decision.preferenceHistory.length >= VOLUNTARY_HISTORY_LENGTH) {
@@ -286,11 +304,9 @@ export function evaluateCommitmentProposal(
     const secondaryWindows = decision.preferenceHistory.filter(code => code === secondaryCode).length;
     const primaryHasAttempt = (decision.persuasionAttempts[primaryCode] ?? 0) > 0 ||
       getNationCaps(player.youthCapsByNation, primaryCode) > 0;
-    const secondaryHasAttempt = (decision.persuasionAttempts[secondaryCode] ?? 0) > 0;
     if (primaryWindows >= VOLUNTARY_QUALIFYING_WINDOWS &&
         (primaryHasAttempt || player.age >= 21)) return propose(primaryCode, "voluntary");
-    if (secondaryWindows >= VOLUNTARY_QUALIFYING_WINDOWS &&
-        (secondaryHasAttempt || player.age >= 21)) return propose(secondaryCode, "voluntary");
+    if (secondaryWindows >= VOLUNTARY_QUALIFYING_WINDOWS && canSwitch) return propose(secondaryCode, "voluntary");
   }
 
   if (player.age >= 18 && player.age <= 24) {
@@ -298,13 +314,8 @@ export function evaluateCommitmentProposal(
     const primaryAttempts = decision.persuasionAttempts[primaryCode] ?? 0;
     const secondaryAttempts = decision.persuasionAttempts[secondaryCode] ?? 0;
     if (eligible && leaderShare >= 0.6) {
-      if (primaryShare < 0.35 && secondary.currentFit &&
-          secondaryAttempts >= 3 && decision.eligibilityObservations[secondaryCode] >= 3) {
-        return propose(secondaryCode, "expedited");
-      }
-      const secondaryOnlyThreshold =
-        !primary.currentFit && secondary.currentFit && player.age >= 21 && primary.score < 0.65;
-      if (secondaryOnlyThreshold && primaryShare < 0.385 &&
+      const secondaryThreshold = !primary.currentFit && primary.score < 0.65 ? 0.385 : 0.35;
+      if (canSwitch && secondary.currentFit && primaryShare < secondaryThreshold &&
           secondaryAttempts >= 3 && decision.eligibilityObservations[secondaryCode] >= 3) {
         return propose(secondaryCode, "expedited");
       }

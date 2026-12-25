@@ -39,6 +39,9 @@ The benchmark starts a fresh game per sample and reports median, minimum and max
 By default it reports 2040 through 2049 and exits with an error if any season median reaches
 500 ms. Use `--from YEAR`, `--budget-ms MS`, or `--seed N` to customize a run, and
 `npm run --silent perf:season -- 2049 3 --json` for machine-readable output.
+Add `--switches` to report nationality switches per seed, including each age's count,
+the total under 22, and the total at ages 22–26. Switch counts cover the full simulation
+through the final rollover. `--from` limits the timing report.
 
 ## Regression baseline
 
