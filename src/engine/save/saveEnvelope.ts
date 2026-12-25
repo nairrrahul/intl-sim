@@ -17,8 +17,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v12: saves store whether superstar regens are enabled.
  * v13: saves store custom national team kits.
  * v14: scheduled rounds carry progression metadata and World Cup phases record their format.
+ * v15: national squads refresh with role flow when the next window opens.
  */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {

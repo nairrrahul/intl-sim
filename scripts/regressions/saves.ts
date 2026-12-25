@@ -81,6 +81,9 @@ export function checkRoundMetadataMigration(game: Game, checkPlayoff = false) {
     }
   }
   const migrated = gameFromSave({ ...file, version: 13, ...serializeGraph({ world }) }, seededRandom(42));
+  assert.equal(migrated.world.international.squadsSeason, undefined);
+  // Compare the other migration fields independently of the pending squad refresh.
+  migrated.world.international.squadsSeason = game.world.international.squadsSeason;
   assert.equal(compareGraphs(game.world, migrated.world), null, "Version 13 must restore progression metadata and shared fixtures");
 
   if (checkPlayoff) {
@@ -110,6 +113,9 @@ export function checkLegacySaves(game: Game) {
   const legacyWorld = gameFromSave(current).world;
   const window = getActiveWindow(legacyWorld.international.windows);
   assert.ok(window, "The legacy fixture needs an open window");
+  const migratedSquads = gameFromSave({ ...current, version: 14 }, seededRandom(42));
+  assert.equal(migratedSquads.world.international.squadsSeason, undefined);
+  assert.deepEqual(getActiveWindow(migratedSquads.world.international.windows)?.callUps, window.callUps);
   const round = window.rounds.find(round => round.kind === "friendly" && round.matches.length > 0);
   assert.ok(round, "The legacy fixture needs a friendly in the first window");
   const [match] = round.matches;

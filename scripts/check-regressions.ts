@@ -14,6 +14,7 @@ import { checkNationsLeague, checkSwissSave } from "./regressions/nationsLeague"
 import { checkRandomness } from "./regressions/randomness";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
+import { checkOptimizedSquadSelection } from "./regressions/squadSelection";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
 import { checkTie } from "./regressions/tie";
 import { checkUefaDraws } from "./regressions/uefaDraws";
@@ -99,6 +100,8 @@ export async function main(args: string[]) {
       return;
     }
     if (args.length) throw new Error("Usage: npm run check:regressions [-- --print-baseline]");
+
+    checkOptimizedSquadSelection();
 
     const directory = await mkdtemp(join(tmpdir(), "intl-sim-regressions-"));
     try {

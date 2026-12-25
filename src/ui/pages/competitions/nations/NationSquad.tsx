@@ -1,7 +1,8 @@
 import { useGame, useGameStore } from "../../../../store/gameStore";
 import { getPlayersById } from "../../../../engine/players/lookup";
 import { getPlayerName } from "../../../../engine/players/display";
-import { U20_SUBSTITUTE_COUNT, getU20Candidates, getViableFormations } from "../../../../engine/international/squads";
+import { U20_SUBSTITUTE_COUNT, getU20Candidates } from "../../../../engine/international/squads";
+import { getOptimizedViableFormations } from "../../../../engine/international/squads/squadSelection";
 import { getSeniorNationCode } from "../../../../engine/players/nationality";
 import type { Player } from "../../../../engine/players/types";
 import { Empty, Panel } from "../../../components/common";
@@ -44,7 +45,9 @@ export default function NationSquad({ code, team = "senior" }: { code: string; t
     return player ? [playerForView(player)] : [];
   });
   const activePlayers = game.world.players.filter(player => !player.isRetired && getSeniorNationCode(player) === code);
-  const viable = getViableFormations(team === "senior" ? activePlayers : getU20Candidates(activePlayers, nation));
+  const viable = getOptimizedViableFormations(
+    team === "senior" ? activePlayers : getU20Candidates(activePlayers, nation), team
+  );
   const note = squad.formationLocked
     ? "This formation was set manually (God Mode)."
     : "The formation with the highest-rated starting XI is chosen automatically.";

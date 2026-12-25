@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import type { ArenaTeam } from "../../engine/arena/types";
 import { getArenaMatchSquad, setArenaFormation } from "../../engine/arena/squads";
-import { getViableFormations } from "../../engine/international/squads";
+import { getOptimizedViableFormations } from "../../engine/international/squads/squadSelection";
 import { Empty, OvrBadge, PageHeader, Panel } from "../components/common";
 import { FlagIcon } from "../components/FlagIcon";
 import { SquadView } from "../components/SquadView";
@@ -16,7 +16,7 @@ export function ArenaSquads({ teams, youth, canChangeFormations, onChange }: {
   const squad = selected.squad;
   const imported = selected.importedSquad?.squad ?? squad;
   const roster = imported && getArenaMatchSquad(imported);
-  const viable = roster ? getViableFormations([...roster.starters, ...roster.bench]) : [];
+  const viable = roster ? getOptimizedViableFormations([...roster.starters, ...roster.bench], "xi") : [];
   const changeFormation = (formation: string | null) => {
     if (setArenaFormation(selected, formation)) onChange();
   };

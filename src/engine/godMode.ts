@@ -7,7 +7,8 @@ import type { NationKitsConfig } from "./nations/jerseys";
 import {
   isCompetitionHostSelectionLocked, validateFixedCompetitionHosts
 } from "./international/competitions/fixedHosts";
-import { getU20Candidates, getViableFormations, refreshNationSquad } from "./international/squads";
+import { getU20Candidates, refreshNationSquad } from "./international/squads";
+import { getOptimizedViableFormations } from "./international/squads/squadSelection";
 import { commitPlayerToNation, initializeNationalityDecision, refreshNationalitySquads } from "./international/nationalityCommitment";
 import { invalidateNationalityOpportunityCache } from "./international/nationalityOpportunity";
 import { getActiveWindow, getWindowCalendarYear } from "./international/calendar/windows";
@@ -201,7 +202,7 @@ export type SquadTeam = "senior" | "u20";
 export function getEligibleFormations(game: Game, code: string, team: SquadTeam = "senior") {
   const nation = game.world.international.nations[code];
   const players = game.world.players.filter(player => !player.isRetired && getSeniorNationCode(player) === code);
-  return getViableFormations(team === "senior" ? players : getU20Candidates(players, nation));
+  return getOptimizedViableFormations(team === "senior" ? players : getU20Candidates(players, nation), team);
 }
 
 /** Forces a nation's senior or U20 team to use a formation (it must be one the squad can fill). */

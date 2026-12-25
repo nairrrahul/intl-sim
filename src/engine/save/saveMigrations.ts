@@ -218,6 +218,7 @@ export function migrateSavedWorld(world: World, version: number): void {
   // Association history is restored before nationality swaps and senior-cap locks.
   migratePlayerNationalities(world, version);
   if (missingU20 || version < 11) refreshAllNationSquads(world);
+  if (version < 15) delete world.international.squadsSeason;
   if (version < 11) {
     const activeWindow = getActiveWindow(world.international.windows);
     if (activeWindow) activeWindow.callUps = getMatchdaySquads(world.international.nations);

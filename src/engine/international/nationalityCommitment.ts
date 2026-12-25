@@ -191,7 +191,7 @@ export function processNationalityCommitmentWindow(world: World, windowOrdinal: 
   const accepted = arbitrateCommitmentProposals(proposals, (code, removedIds) => {
     const nation = nations[code];
     const squad = buildNationSquad(activeNationPlayers(pools, code, removedIds), nation?.formationLocked ? nation.formation : null);
-    return squad.viableFormations.length > 0 && squad.substitutes.length === SENIOR_SUBSTITUTE_COUNT;
+    return squad.startingXI.every(Boolean) && squad.substitutes.length === SENIOR_SUBSTITUTE_COUNT;
   });
 
   const changedNations = new Set<string>();

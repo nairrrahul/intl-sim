@@ -1,4 +1,4 @@
-import { averageOverall, rankByOverall, selectBestStartingXI } from "../international/squads";
+import { rankByOverall, selectOptimizedSquad } from "../international/squads/squadSelection";
 import { getFormationRequirements } from "../players/formations";
 import type { SquadFileRoster } from "../save/squadFile";
 import type { ArenaTeam } from "./types";
@@ -26,11 +26,12 @@ export function setArenaFormation(team: ArenaTeam, formation: string | null): bo
   const { starters, bench } = getArenaMatchSquad(imported.squad);
   const roster = [...starters, ...bench];
   const ranked = rankByOverall(roster);
-  const xi = selectBestStartingXI(roster, formation, ranked);
-  if (!xi) return false;
+  const selection = selectOptimizedSquad(roster, formation, "xi");
+  if (!selection || selection.startingXI.some(pick => !pick)) return false;
+  const xi = selection.startingXI.map(pick => pick!.player);
 
   const selected = new Set(xi);
-  const overall = averageOverall(xi);
+  const { overall } = selection;
   team.importedSquad = imported;
   team.squad = {
     ...imported.squad, formation, overall,
