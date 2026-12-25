@@ -29,11 +29,11 @@ Years refer to the start of the season. The simulator finishes the target season
 Use `--load` to resume a browser or CLI save. Saves can be plain JSON or gzip, and the output path
 must be new. A seed makes a run reproducible from the same starting state.
 When loading a save, the CLI starts a fresh random stream using `--seed` or the default seed.
-Version 14 saves store the world and omit the random stream position.
+Saves store the world and omit the random stream position.
 `sim:verify-save` loads and upgrades the input, then checks a fresh round trip of the loaded world.
 Browser and CLI exports use that same round-trip check on the JSON they write.
-New saves use version 14 to store round progression and World Cup phase formats explicitly.
-Supported saves from versions 2 through 13 are upgraded when loaded.
+New saves use version 16 to store extra regen settings and the selected countries.
+Supported saves from versions 2 through 15 are upgraded when loaded.
 
 The benchmark starts a fresh game per sample and reports median, minimum and maximum season times.
 By default it reports 2040 through 2049 and exits with an error if any season median reaches

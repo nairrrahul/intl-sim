@@ -157,7 +157,11 @@ export interface GeneratedName {
   secondaryNationality: string | null;
 }
 
-export function generatePlayerName(primaryCode: string): GeneratedName {
+export function getBaseDualNationalityRate(primaryCode: string): number {
+  return BASE_PROBS[primaryCode.toUpperCase()] ?? 0;
+}
+
+export function generatePlayerName(primaryCode: string, dualNationalityRate?: number): GeneratedName {
   if (typeof primaryCode !== "string") {
     throw new Error("Primary nationality must be a three-letter code.");
   }
@@ -170,7 +174,7 @@ export function generatePlayerName(primaryCode: string): GeneratedName {
   }
 
   const secondaryNationality =
-    random() <= (BASE_PROBS[nationality] ?? 0)
+    random() <= (dualNationalityRate ?? getBaseDualNationalityRate(nationality))
       ? getSecondaryNationality(nationality)
       : null;
 

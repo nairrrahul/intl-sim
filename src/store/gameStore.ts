@@ -47,6 +47,8 @@ interface GameStore {
   /** Adds/removes a player from the shortlist (silent). */
   toggleShortlist: (playerId: string) => ActionResult;
   setSuperstarRegens: (enabled: boolean) => ActionResult;
+  setExtraRegens: (enabled: boolean) => ActionResult;
+  setExtraRegenNation: (code: string, included: boolean) => ActionResult;
   importKits: (data: unknown) => ActionResult;
 
   /** God Mode. */
@@ -133,6 +135,18 @@ export const useGameStore = create<GameStore>()((set, get) => {
       const changed = game.world.superstarRegens !== enabled;
       game.world.superstarRegens = enabled;
       return { ok: true, changed };
+    }, true),
+    setExtraRegens: enabled => act(({ world }) => {
+      const changed = world.extraRegens.enabled !== enabled;
+      world.extraRegens.enabled = enabled;
+      return { ok: true, changed };
+    }, true),
+    setExtraRegenNation: (code, included) => act(({ world }) => {
+      if (!Object.hasOwn(world.international.nations, code)) return actionFailed("Unknown nation.");
+      const { nationCodes } = world.extraRegens;
+      if (nationCodes.includes(code) === included) return { ok: true, changed: false };
+      world.extraRegens.nationCodes = included ? [...nationCodes, code] : nationCodes.filter(nation => nation !== code);
+      return { ok: true, changed: true };
     }, true),
     importKits: data => act(game => {
       try {

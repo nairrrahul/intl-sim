@@ -4,12 +4,14 @@ import { FIRST_WINDOW_ID, LAST_WINDOW_ID, WINDOW_DEFS } from "../../src/engine/i
 import { getWindowMatchdayCount } from "../../src/engine/international/lanes";
 import { isYouthMatch } from "../../src/engine/international/matchResolution";
 import { getNationMatches } from "../../src/engine/international/nationViews";
+import { NEWGENS_PER_NATION } from "../../src/engine/players/config";
 import { compareGraphs } from "../../src/engine/save/graphSerializer";
-import { gameToSave } from "../../src/engine/save/saveFile";
+import { gameFromSave, gameToSave } from "../../src/engine/save/saveFile";
 import { playMatchday, playWindow } from "../../src/engine/world/lifecycle";
 import { useGameStore } from "../../src/store/gameStore";
 import { seededRandom } from "../../src/engine/shared/random";
 import { BASELINE_SEED } from "./season-snapshot";
+import { runSeason } from "../season-runner";
 
 function checkAdvancementEquivalence() {
   const stepped = createGame(seededRandom(BASELINE_SEED)).world;
@@ -211,9 +213,44 @@ function checkStoreRevisions() {
   }
 }
 
+function checkExtraRegens() {
+  const initial = gameToSave(createGame(seededRandom(BASELINE_SEED)));
+  const store = useGameStore.getState();
+  assert.ok(store.loadSave(initial).ok);
+  const { game } = useGameStore.getState();
+  assert.ok(game);
+  assert.deepEqual(game.world.extraRegens, {
+    enabled: false,
+    nationCodes: ["FRA", "GER", "USA", "CAN", "POR", "ESP", "ITA", "ENG", "SWE", "NED", "BEL"]
+  });
+  assert.ok(store.setExtraRegenNation("FRA", false).changed);
+  assert.ok(store.setExtraRegenNation("BER", true).changed);
+  assert.equal(store.setExtraRegenNation("BER", true).changed, false);
+  assert.ok(store.setExtraRegens(true).changed);
+
+  const control = gameFromSave(initial, seededRandom(BASELINE_SEED));
+  const enabled = gameFromSave(gameToSave(game), seededRandom(BASELINE_SEED));
+  assert.deepEqual(enabled.world.extraRegens, game.world.extraRegens);
+  runSeason(control);
+  runSeason(enabled);
+
+  const regularIds = new Set(control.world.players.map(player => player.id));
+  const extra = enabled.world.players.filter(player => !regularIds.has(player.id));
+  const selected = new Set(enabled.world.extraRegens.nationCodes);
+  for (const code of Object.keys(enabled.world.international.nations)) {
+    const count = extra.filter(player => player.primaryNationality === code).length;
+    assert.ok(selected.has(code) ? count >= 5 && count <= 10 : count === 0, `Extra intake size for ${code}: ${count}`);
+    assert.equal(control.world.players.filter(player => player.age === 15 && player.primaryNationality === code &&
+      player.progression[0].year === control.world.year).length, NEWGENS_PER_NATION);
+  }
+  assert.equal(new Set(extra.map(player => player.id)).size, extra.length);
+  assert.ok(extra.every(player => player.age === 15 && Boolean(player.nationalityDecision) === Boolean(player.secondaryNationality)));
+}
+
 export function checkLifecycle() {
   checkAdvancementEquivalence();
   checkWindowPreflight();
   checkPartialFailureRecovery();
   checkStoreRevisions();
+  checkExtraRegens();
 }

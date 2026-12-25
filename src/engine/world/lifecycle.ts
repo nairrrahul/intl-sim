@@ -11,9 +11,10 @@ import { DEVELOPMENT_FACILITY_RATING } from "../players/config";
 import { formatPlayerId } from "../players/ids";
 import { advancePlayerOneYear } from "../players/growth";
 import { loadPlayersFromFile, nextSequenceAfter } from "../players/loader";
-import { applyNewgenAdjustments, applyWonderkids, generateNationNewgens } from "../players/newgen";
+import { applyNewgenAdjustments, applyWonderkids, generateExtraNationNewgens, generateNationNewgens } from "../players/newgen";
 import { pruneRetiredPlayers, retireScheduledPlayers, schedulePlayerRetirements } from "../players/retirement";
 import type { World } from "./world";
+import { createExtraRegensSettings } from "./world";
 import type { Player } from "../players/types";
 import type { RandomSource } from "../shared/random";
 import { setWorldRandomSource, withWorldRandom } from "./random";
@@ -32,6 +33,7 @@ export function createWorld(randomSource?: RandomSource): World {
     nextPlayerSeq: nextSequenceAfter(players),
     godMode: false,
     superstarRegens: true,
+    extraRegens: createExtraRegensSettings(),
     yearlyAwards: createYearlyAwards(),
     associationChanges: [],
     nationKitOverrides: {},
@@ -48,10 +50,6 @@ export function allocatePlayerId(world: World): string {
   return formatPlayerId(world.nextPlayerSeq++);
 }
 
-/**
- * Adds the new season's 11 fifteen-year-old newgens for every nation, based on its youth rating,
- * then picks a handful of the whole intake to be wonderkids.
- */
 function youthTier(rating: number): "high" | "mid" | "low" {
   if (rating > 115) return "high";
   if (rating >= 60) return "mid";
@@ -75,6 +73,15 @@ function generateSeasonNewgens(world: World): void {
   
   if (world.superstarRegens) applyWonderkids(intake);
   world.players.push(...intake);
+
+  if (world.extraRegens.enabled) {
+    for (const code of world.extraRegens.nationCodes) {
+      const nation = world.international.nations[code];
+      world.players.push(...generateExtraNationNewgens(
+        code, nation.youthRating, world.year, () => allocatePlayerId(world)
+      ));
+    }
+  }
 }
 
 /**

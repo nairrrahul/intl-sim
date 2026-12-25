@@ -13,6 +13,18 @@ export interface AssociationChange {
   year: number;
 }
 
+interface ExtraRegensSettings {
+  enabled: boolean;
+  nationCodes: string[];
+}
+
+export function createExtraRegensSettings(): ExtraRegensSettings {
+  return {
+    enabled: false,
+    nationCodes: ["FRA", "GER", "USA", "CAN", "POR", "ESP", "ITA", "ENG", "SWE", "NED", "BEL"]
+  };
+}
+
 /** The whole simulated world: the current season year, national teams and competitions, and the player pool. */
 export interface World {
   /** Start year of the current season (2026 = the 2026-27 season). */
@@ -25,6 +37,7 @@ export interface World {
   godMode: boolean;
   /** Whether future newgen intakes receive randomly selected superstar boosts. */
   superstarRegens: boolean;
+  extraRegens: ExtraRegensSettings;
   yearlyAwards: YearlyAwards;
   /** Switches are retained even if the retired player is later pruned. */
   associationChanges: AssociationChange[];

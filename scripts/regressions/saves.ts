@@ -137,7 +137,9 @@ export function checkLegacySaves(game: Game) {
   player.nationalityDecision.commitment = {
     nationCode: newNation, age: player.age, year: legacyWorld.year, rule: "manual"
   };
-  Object.assign(legacyWorld, { associationChanges: undefined, superstarRegens: undefined, nationKitOverrides: undefined });
+  Object.assign(legacyWorld, {
+    associationChanges: undefined, superstarRegens: undefined, extraRegens: undefined, nationKitOverrides: undefined
+  });
   Object.assign(legacyWorld.international, { fixedCompetitionHosts: undefined });
 
   function loadFixture(version: number, world = legacyWorld) {
@@ -155,6 +157,8 @@ export function checkLegacySaves(game: Game) {
   assert.ok(upgraded.world.associationChanges.some(change =>
     change.playerId === player.id && change.originalNation === originalNation && change.newNation === newNation));
   assert.equal(upgraded.world.superstarRegens, true);
+  assert.equal(upgraded.world.extraRegens.enabled, false);
+  assert.equal(upgraded.world.extraRegens.nationCodes.length, 11);
   assert.deepEqual(upgraded.world.nationKitOverrides, {});
   const reloaded = gameFromSave(parseSaveText(createVerifiedSave(upgraded).json));
   assert.deepEqual(reloaded.world.associationChanges, upgraded.world.associationChanges);

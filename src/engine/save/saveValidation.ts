@@ -139,6 +139,10 @@ function validateOpenWindow(world: World, open: WindowRecord): void {
 /** Checks the normalized data needed to install a game and advance its open window. */
 export function validateResumableWorld(world: World): void {
   const state = world.international;
+  const extraRegens = world.extraRegens;
+  requireSaveData(isRecord(extraRegens) && typeof extraRegens.enabled === "boolean" && Array.isArray(extraRegens.nationCodes) &&
+    extraRegens.nationCodes.every(code => typeof code === "string" && Object.hasOwn(state.nations, code)) &&
+    new Set(extraRegens.nationCodes).size === extraRegens.nationCodes.length, "extra regen settings");
   const open = state.windows.filter(window => window.status === "scheduled");
   requireSaveData(open.length === 1 && open[0] === state.windows.at(-1) && open[0].year === world.year &&
     WINDOW_DEFS.some(def => def.id === open[0].windowId), "open international window");

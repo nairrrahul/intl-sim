@@ -1,5 +1,5 @@
 import { gauss, pickRandom, randInt, shuffledCopy, truncatedNormal, uniform, random } from "../shared/random";
-import { generatePlayerName } from "./names/nameGenerator";
+import { generatePlayerName, getBaseDualNationalityRate } from "./names/nameGenerator";
 import {
   ABILITY_MAX, NEWGEN_AGE, NEWGENS_PER_NATION, RATING_MAX, RATING_MIN, WONDERKIDS_PER_SEASON,
   WONDERKID_ELIGIBILITY_CEILING, WONDERKID_OVERALL_SHARE_MAX, WONDERKID_OVERALL_SHARE_MIN,
@@ -69,11 +69,13 @@ export function pickNewgenPositions(): Position[] {
   ];
 }
 
-export function createNewgen(id: string, nationCode: string, position: Position, youthRating: number, year: number): Player {
+export function createNewgen(
+  id: string, nationCode: string, position: Position, youthRating: number, year: number, dualNationalityRate?: number
+): Player {
   const { currentAbility, potentialAbility } = generateNewgenAbility(youthRating, NEWGEN_AGE, false);
   const potential = abilityToRating(potentialAbility);
   const overall = Math.min(abilityToRating(currentAbility), potential);
-  const name = generatePlayerName(nationCode);
+  const name = generatePlayerName(nationCode, dualNationalityRate);
 
   return {
     id,
@@ -112,6 +114,20 @@ export function generateNationNewgens(
   const positions = pickNewgenPositions();
   if (positions.length !== NEWGENS_PER_NATION) throw new Error("A newgen intake must contain 11 players.");
   return positions.map(position => createNewgen(allocateId(), nationCode, position, youthRating, year));
+}
+
+export function generateExtraNationNewgens(
+  nationCode: string,
+  youthRating: number,
+  year: number,
+  allocateId: () => string
+): Player[] {
+  const count = randInt(5, 10);
+  const positions = shuffledCopy(pickNewgenPositions()).slice(0, count);
+  const dualNationalityRate = Math.min(1.5 * getBaseDualNationalityRate(nationCode), 0.85);
+  return positions.map(position =>
+    createNewgen(allocateId(), nationCode, position, youthRating * 0.85, year, dualNationalityRate)
+  );
 }
 
 function boostPlayers(
