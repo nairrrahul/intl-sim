@@ -12,7 +12,7 @@ const VIRTUALIZE_AFTER = 100;
 const DEFAULT_VIEWPORT_HEIGHT = 560;
 
 // Keep filters when navigation unmounts the page, for this app session only.
-const useAssociationFilters = create(() => ({ year: "", originalNation: "", newNation: "" }));
+const useAssociationFilters = create(() => ({ year: "", age: "", originalNation: "", newNation: "" }));
 
 function NationFilter({ label, value, codes, onChange }: {
   label: string;
@@ -39,21 +39,23 @@ function sortedNationCodes(codes: string[]): string[] {
 export default function ChangeOfAssociation() {
   const { world } = useGame();
   const changes = world.associationChanges;
-  const { year, originalNation, newNation } = useAssociationFilters();
+  const { year, age, originalNation, newNation } = useAssociationFilters();
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(DEFAULT_VIEWPORT_HEIGHT);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { years, originalNations, newNations, orderedChanges } = useMemo(() => ({
+  const { years, ages, originalNations, newNations, orderedChanges } = useMemo(() => ({
     years: [...new Set(changes.map(change => change.year))].sort((a, b) => b - a),
+    ages: [...new Set(changes.map(change => change.age))].sort((a, b) => a - b),
     originalNations: sortedNationCodes(changes.map(change => change.originalNation)),
     newNations: sortedNationCodes(changes.map(change => change.newNation)),
     orderedChanges: [...changes].sort((a, b) => b.year - a.year || a.playerName.localeCompare(b.playerName))
   }), [changes, changes.length]);
   const rows = useMemo(() => orderedChanges.filter(change =>
     (!year || change.year === Number(year)) &&
+    (!age || change.age === Number(age)) &&
     (!originalNation || change.originalNation === originalNation) &&
     (!newNation || change.newNation === newNation)
-  ), [orderedChanges, year, originalNation, newNation]);
+  ), [orderedChanges, year, age, originalNation, newNation]);
   const playersById = rows.length ? getPlayersById(world.players) : null;
   const { virtualized, firstRow, visibleCount } = computeVirtualWindow({
     rowCount: rows.length,
@@ -79,19 +81,27 @@ export default function ChangeOfAssociation() {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     setScrollTop(0);
-  }, [year, originalNation, newNation]);
+  }, [year, age, originalNation, newNation]);
 
   return (
     <div>
       <PageHeader title="Change of Association" />
       <Panel title="Filters">
-        <div className="grid gap-3 p-4 sm:grid-cols-3">
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs text-navy-300">
             Year
             <select className="input mt-1 w-full" value={year} onChange={event => useAssociationFilters.setState({ year: event.target.value })}>
               <option value="">All years</option>
               {year && !years.includes(Number(year)) && <option value={year}>{year}</option>}
               {years.map(value => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-navy-300">
+            Age of Switch
+            <select className="input mt-1 w-full" value={age} onChange={event => useAssociationFilters.setState({ age: event.target.value })}>
+              <option value="">All ages</option>
+              {age && !ages.includes(Number(age)) && <option value={age}>{age}</option>}
+              {ages.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
           <NationFilter label="Original Nationality" value={originalNation} codes={originalNations}
