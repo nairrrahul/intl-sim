@@ -2,7 +2,7 @@ import type { MatchModalOptions } from "../../engine/world/world";
 import { Panel } from "./common";
 
 const choices = [
-  ["viewYellowCards", "View Yellow Cards", "Show bookings in the timeline and card totals. Dismissals are always shown."],
+  ["viewYellowCards", "View Yellow Cards", "Show bookings in the timeline. Dismissals and card totals stay visible."],
   ["viewAllSubstitutions", "View All Substitutions", "Show every recorded substitution, including changes unrelated to goals or cards."]
 ] as const;
 

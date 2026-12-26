@@ -191,7 +191,7 @@ function playRound(
     }
 
     playMatch(state, match, home.overall - prepared.sides.home.penalty, away.overall - prepared.sides.away.penalty,
-      world.nationKitOverrides);
+      world.nationKitOverrides, prepared);
     if (!isYouthMatch(match)) rankings.update(match.home, match.away);
     match.goalInfo!.startingPositions = { home: home.positions, away: away.positions };
     recordMatchDetails(match, window, world, playersById, prepared);

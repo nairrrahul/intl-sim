@@ -2,7 +2,7 @@ import type { MatchKits } from "../nations/matchKits";
 import type { Position } from "../players/types";
 import type { CompetitionName, CompetitionStage } from "./competitionStages";
 import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
-import type { Scoreline } from "../match/types";
+import type { Scoreline, Shootout } from "../match/types";
 import type { AfconState } from "./competitions/afcon";
 import type { AfcCupState } from "./competitions/afcCup";
 import type { ConfedCupState } from "./competitions/confedCup";
@@ -277,6 +277,7 @@ export interface InternationalMatch {
   /** Penalty shootout results, when applicable. */
   homePenalties?: string[];
   awayPenalties?: string[];
+  penaltyTakers?: Shootout["takers"];
 
   /** God Mode: the result this match is forced to when played (a drawn knockout goes to random penalties). */
   rigged?: Scoreline;

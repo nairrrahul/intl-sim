@@ -10,7 +10,14 @@ export interface Scoreline {
   awayGoals: number;
 }
 
+export interface PenaltyTaker {
+  playerId: string;
+  name: string;
+}
+
 export interface Shootout {
+  /** Aligned with each side's kicks, including misses and sudden death. */
+  takers?: { home: PenaltyTaker[]; away: PenaltyTaker[] };
   home: string[];
   away: string[];
 }

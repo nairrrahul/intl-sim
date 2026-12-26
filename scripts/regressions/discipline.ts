@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { eligibleSquad, recordDiscipline, warningsFor } from "../../src/engine/international/discipline";
-import { generateMatchDetails, planMatch } from "../../src/engine/international/matchEvents";
+import type { Shootout } from "../../src/engine/match/types";
+import { secondLegShootout } from "../../src/engine/match/fixtureResult";
+import { assignPenaltyTakers, generateMatchDetails, planMatch } from "../../src/engine/international/matchEvents";
 import { createMatch, finalsCompetition } from "../../src/engine/international/matchInfo";
 import type { CardEvent, InternationalState } from "../../src/engine/international/types";
 import { getFormationRequirements } from "../../src/engine/players/formations";
@@ -51,6 +53,33 @@ export function checkDiscipline() {
   assert.equal(warningsFor(team, finals(2030))?.h1, undefined);
   recordDiscipline(state, finals(2034), "home", false, []);
   assert.equal(team.bans.h2.remaining, 1);
+
+  // A late substitute takes a kick, but neither the starter he replaced nor
+  // another substitute sent off in extra time can participate.
+  const shootout: Shootout = { home: Array(12).fill("O"), away: Array(11).fill("X") };
+  assignPenaltyTakers(shootout, {
+    home: {
+      squad: home, penalty: 0,
+      plan: [
+        { minute: 120, off: home.starters[1], on: home.bench[1] },
+        { minute: 67, off: home.starters[2], on: home.bench[2] }
+      ],
+      sentOff: [{ minute: 115, side: "home", playerId: home.bench[2].id, type: "secondYellow" }]
+    },
+    away: { squad: away, plan: [], sentOff: [], penalty: 0 }
+  }, player => "Name " + player.id);
+  const takers = shootout.takers!;
+  assert.equal(takers.home.length, 12);
+  assert.equal(takers.away.length, 11);
+  const ids = takers.home.map(taker => taker.playerId);
+  assert.ok(ids.includes("h1b") && !ids.includes("h1") && !ids.includes("h2") && !ids.includes("h2b"));
+  assert.equal(new Set(ids.slice(0, 10)).size, 10);
+  assert.equal(takers.home[9].name, "Name h0");
+  assert.equal(ids[10], ids[0]);
+  assert.equal(takers.away[9].playerId, "a0");
+  assert.deepEqual(takers.away[10], takers.away[0]);
+  const reversed = secondLegShootout(shootout)!;
+  assert.deepEqual(reversed.takers, { home: takers.away, away: takers.home });
 
   withRandomSource(seededRandom(123), () => {
     let penaltyBookings = 0, dismissals = 0, secondYellows = 0;

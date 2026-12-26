@@ -1,5 +1,6 @@
 import { POSITION_GROUP } from "../players/positions";
 import { shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
+import type { Shootout } from "../match/types";
 import type { Player, Position } from "../players/types";
 import type { CardEvent, GoalEvent, MatchSide, SubstitutionEvent } from "./types";
 
@@ -264,6 +265,30 @@ export function planMatch<P extends MatchPlayer>(home: MatchSquad<P>, away: Matc
     away: planSide(away, "away", cards, rate + Math.min(0.15, Math.max(0, gap / 150)))
   };
   return { sides, cards };
+}
+
+/** Assign kickers without changing the shootout result or consuming further random draws. */
+export function assignPenaltyTakers<P extends MatchPlayer>(
+  shootout: Shootout, sides: Record<MatchSide, SideDraft<P>>, nameOf: (player: P) => string
+): void {
+  function eligible(side: SideDraft<P>) {
+    // Query just beyond the final whistle to include even a last-minute keeper change.
+    return participation(side, EXTRA_TIME_MATCH_MINUTES).onPitch(EXTRA_TIME_MATCH_MINUTES + 1)
+      .sort((a, b) => Number(a.position === "GK") - Number(b.position === "GK") || b.overall - a.overall);
+  }
+  const home = eligible(sides.home);
+  const away = eligible(sides.away);
+  const count = Math.min(home.length, away.length);
+  if (!count) return;
+
+  function order(players: P[], kicks: string[]) {
+    // Equalize squad sizes after dismissals, retaining the goalkeeper on each side.
+    const keeper = players.at(-1)!;
+    if (players.length > count && keeper.position === "GK") players[count - 1] = keeper;
+    const takers = players.slice(0, count).map(player => ({ playerId: player.id, name: nameOf(player) }));
+    return kicks.map((_, index) => takers[index % count]);
+  }
+  shootout.takers = { home: order(home, shootout.home), away: order(away, shootout.away) };
 }
 
 function bookPenalty<P extends MatchPlayer>(side: MatchSide, minute: number, onPitch: P[], cards: CardEvent[]) {

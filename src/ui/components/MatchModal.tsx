@@ -7,6 +7,7 @@ import { getPlayersById } from "../../engine/players/lookup";
 import { getPlayerName } from "../../engine/players/display";
 import { getCompetitionNameForKind } from "../competitions";
 import { JERSEY_PRESETS } from "../../engine/nations/jerseys";
+import type { PenaltyTaker } from "../../engine/match/types";
 import type { MatchModalOptions } from "../../engine/world/world";
 import type { JerseyConfig } from "../../engine/nations/jerseys";
 import { DisciplineCard } from "./DisciplineCard";
@@ -41,7 +42,7 @@ type MatchTimeline = {
 const countScored = (kicks: string[] | undefined): number => (kicks ?? []).filter(kick => kick === "O").length;
 const KICKS_PER_ROW = 8;
 
-function PenaltyKicks({ kicks, side }: { kicks: string[]; side: MatchSide }) {
+function PenaltyKicks({ kicks, side, takers }: { kicks: string[]; side: MatchSide; takers?: PenaltyTaker[] }) {
   const rows = Array.from({ length: Math.ceil(kicks.length / KICKS_PER_ROW) }, (_, row) =>
     kicks.slice(row * KICKS_PER_ROW, (row + 1) * KICKS_PER_ROW)
   );
@@ -50,11 +51,15 @@ function PenaltyKicks({ kicks, side }: { kicks: string[]; side: MatchSide }) {
     <div>
       {rows.map((row, rowIndex) => (
         <div key={rowIndex} className={`flex flex-wrap gap-x-1 ${side === "home" ? "justify-end" : "justify-start"}`}>
-          {row.map((kick, index) => (
-            <span key={index} className={`text-lg font-bold ${kick === "X" ? "text-red-500" : "text-green-500"}`}>
-              {kick === "X" ? "✕" : "○"}
-            </span>
-          ))}
+          {row.map((kick, index) => {
+            const taker = takers?.[rowIndex * KICKS_PER_ROW + index]?.name || "?";
+            return (
+              <span key={index} data-tooltip={taker} aria-label={`${taker} · ${kick === "X" ? "Missed" : "Scored"}`}
+                className={`cursor-help text-lg font-bold ${kick === "X" ? "text-red-500" : "text-green-500"}`}>
+                {kick === "X" ? "✕" : "○"}
+              </span>
+            );
+          })}
         </div>
       ))}
     </div>
@@ -111,7 +116,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
   const totals = (side: MatchSide) => {
     const cards = match.goalInfo?.cards?.filter(card => card.side === side) ?? [];
     return <span className="text-xs tabular-nums">
-      {options.viewYellowCards && <><DisciplineCard type="yellow" />{cards.filter(c => c.type !== "red").length}</>}
+      <DisciplineCard type="yellow" />{cards.filter(c => c.type !== "red").length}
       <DisciplineCard type="red" />{cards.filter(c => c.type !== "yellow").length}
     </span>;
   };
@@ -169,7 +174,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
           <NationLink code={match.away} />
           <KitBar kit={match.goalInfo?.kits?.away} />
         </div>
-        {match.goalInfo?.cards?.some(card => options.viewYellowCards || card.type !== "yellow") && <>
+        {!!match.goalInfo?.cards?.length && <>
           <div className="text-right">{totals("home")}</div>
           <div className="text-center text-xs text-navy-300">Cards</div>
           <div>{totals("away")}</div>
@@ -267,9 +272,9 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
       )}
       {match.homePenalties && match.awayPenalties && (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
-          <PenaltyKicks kicks={match.homePenalties} side="home" />
+          <PenaltyKicks kicks={match.homePenalties} side="home" takers={match.penaltyTakers?.home} />
           <div className="text-center text-[12px] font-bold uppercase leading-7 tracking-widest text-navy-400">Penalties</div>
-          <PenaltyKicks kicks={match.awayPenalties} side="away" />
+          <PenaltyKicks kicks={match.awayPenalties} side="away" takers={match.penaltyTakers?.away} />
         </div>
       )}
     </section>

@@ -40,5 +40,8 @@ export function resolveTwoLeggedTie(
 
 /** The second-leg home and away sides are reversed relative to the tie record. */
 export function secondLegShootout(shootout: Shootout | null): Shootout | null {
-  return shootout && { home: [...shootout.away], away: [...shootout.home] };
+  if (!shootout) return null;
+  const reversed: Shootout = { home: [...shootout.away], away: [...shootout.home] };
+  if (shootout.takers) reversed.takers = { home: shootout.takers.away, away: shootout.takers.home };
+  return reversed;
 }

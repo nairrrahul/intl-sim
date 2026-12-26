@@ -1,5 +1,5 @@
 import { matchKits } from "../nations/matchKits";
-import { generateMatchDetails, planMatch } from "../international/matchEvents";
+import { assignPenaltyTakers, generateMatchDetails, planMatch } from "../international/matchEvents";
 import { createGoalInfo } from "../international/matchInfo";
 import { resolveTwoLeggedTie, secondLegShootout, simulateFixtureResult } from "../match/fixtureResult";
 import type { InternationalMatch } from "../international/types";
@@ -31,6 +31,7 @@ export function playSquadMatch(
     const goalInfo = createGoalInfo(homeGoals, awayGoals);
     goalInfo.kits = matchKits(match.home, match.away);
     if (prepared && hosts && visitors) {
+      if (penalties) assignPenaltyTakers(penalties, prepared.sides, player => player.name);
       goalInfo.startingPositions = { home: hosts.positions, away: visitors.positions };
       const details = generateMatchDetails(homeGoals, awayGoals,
         prepared.sides.home.squad, prepared.sides.away.squad, knockout, prepared);
@@ -50,6 +51,7 @@ export function playSquadMatch(
     match.goalInfo = goalInfo;
     match.homePenalties = penalties?.home;
     match.awayPenalties = penalties?.away;
+    match.penaltyTakers = penalties?.takers;
     return (tie ?? decider)?.winner;
   });
 }

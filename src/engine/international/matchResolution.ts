@@ -1,3 +1,7 @@
+import { assignPenaltyTakers } from "./matchEvents";
+import type { planMatch } from "./matchEvents";
+import { getPlayerName } from "../players/display";
+import type { Player } from "../players/types";
 import { matchKits } from "../nations/matchKits";
 import type { NationKitOverrides } from "../nations/jerseys";
 import { resolveTwoLeggedTie, secondLegShootout, simulateFixtureResult } from "../match/fixtureResult";
@@ -218,7 +222,7 @@ function recordKnockoutWinner(state: InternationalState, match: InternationalMat
 
 /** Plays one fixture: simulates it, updates both nations' ranking points and records its result. */
 export function playMatch(state: InternationalState, match: InternationalMatch, homeOverall?: number, awayOverall?: number,
-  overrides?: NationKitOverrides): void {
+  overrides?: NationKitOverrides, prepared?: ReturnType<typeof planMatch<Player>>): void {
   const home = state.nations[match.home];
   const away = state.nations[match.away];
   const youth = isYouthMatch(match);
@@ -252,9 +256,16 @@ export function playMatch(state: InternationalState, match: InternationalMatch, 
     goalInfo.homeChange = round2(homeChange);
     goalInfo.awayChange = round2(awayChange);
   }
+  if (prepared && decider?.shootout) {
+    assignPenaltyTakers(decider.shootout, prepared.sides, getPlayerName);
+  } else if (prepared && tie?.shootout) {
+    // The tie stores kicks in first-leg order. The report below reverses both kicks and takers.
+    assignPenaltyTakers(tie.shootout, { home: prepared.sides.away, away: prepared.sides.home }, getPlayerName);
+  }
   const penalties = decider?.shootout ?? secondLegShootout(tie?.shootout ?? null);
   match.homePenalties = penalties?.home;
   match.awayPenalties = penalties?.away;
+  if (penalties?.takers) match.penaltyTakers = penalties.takers;
 
   tie?.commit();
 
