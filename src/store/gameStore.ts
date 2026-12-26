@@ -29,7 +29,7 @@ interface GameStore {
   gameId: number;
   toasts: Toast[];
 
-  startGame: () => void;
+  startGame: (realLifeGroups?: boolean) => void;
   notify: (kind: Toast["kind"], text: string) => void;
   /** Builds and verifies a save, or raises an error toast. */
   exportSave: () => ActionResult<{ filename: string; json: string }>;
@@ -46,6 +46,7 @@ interface GameStore {
   finishSeason: () => ActionResult;
   /** Adds/removes a player from the shortlist (silent). */
   toggleShortlist: (playerId: string) => ActionResult;
+  setRealLifeGroups: (enabled: boolean) => ActionResult;
   setSuperstarRegens: (enabled: boolean) => ActionResult;
   setExtraRegens: (enabled: boolean) => ActionResult;
   setExtraRegenNation: (code: string, included: boolean) => ActionResult;
@@ -96,8 +97,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
     gameId: 0,
     toasts: [],
 
-    startGame: () => {
-      const game = createGame();
+    startGame: (realLifeGroups = true) => {
+      const game = createGame(undefined, { realLifeGroups });
       set(state => ({ game, gameId: state.gameId + 1, toasts: [] }));
     },
     notify: (kind, text) => pushToast(kind, text),
@@ -131,6 +132,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     finishSeason: () => act(finishSeason),
     toggleShortlist: playerId => act(game => toggleShortlist(game, playerId), true),
 
+    setRealLifeGroups: enabled => act(({ world }) => {
+      const changed = world.realLifeGroups !== enabled;
+      world.realLifeGroups = enabled;
+      return { ok: true, changed };
+    }, true),
     setSuperstarRegens: enabled => act(game => {
       const changed = game.world.superstarRegens !== enabled;
       game.world.superstarRegens = enabled;

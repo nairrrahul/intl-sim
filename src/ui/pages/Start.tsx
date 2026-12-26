@@ -3,18 +3,20 @@ import { Link, useMatch, useNavigate } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import { LoadGameButton } from "../components/SaveLoad";
 import { ConfirmDialog } from "../components/common";
+import { RealLifeGroupsToggle } from "../components/RealLifeGroupsToggle";
 
 export default function Start() {
   const startGame = useGameStore(s => s.startGame);
   const hasGame = useGameStore(s => s.game !== null);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const [realLifeGroups, setRealLifeGroups] = useState(true);
   const startRoute = useMatch("/start");
   const navigate = useNavigate();
 
   const enterSimulation = () => { if (startRoute) navigate("/", { replace: true }); };
   const startNewGame = () => {
     setConfirmNewGame(false);
-    startGame();
+    startGame(realLifeGroups);
     enterSimulation();
   };
 
@@ -42,7 +44,10 @@ export default function Start() {
               Starts in the 2026-27 season
             </p>
           </div>
-          <button className="btn-yellow shrink-0" onClick={() => hasGame ? setConfirmNewGame(true) : startNewGame()}>
+          <button className="btn-yellow shrink-0" onClick={() => {
+            setRealLifeGroups(true);
+            setConfirmNewGame(true);
+          }}>
             Start Simulation ▸
           </button>
         </div>
@@ -65,8 +70,12 @@ export default function Start() {
         </div>
       </div>
       {confirmNewGame && <ConfirmDialog title="Start a new simulation?" confirmLabel="Start Simulation"
-        secondaryAction={<Link to="/" replace className="btn-ghost">Continue Current Simulation</Link>}
-        message="This replaces the simulation currently in memory." onConfirm={startNewGame} onCancel={() => setConfirmNewGame(false)} />}
+        secondaryAction={hasGame && <Link to="/" replace className="btn-ghost">Continue Current Simulation</Link>}
+        message={<>
+          <RealLifeGroupsToggle checked={realLifeGroups} onChange={setRealLifeGroups} />
+          {hasGame && <p className="mt-4">This replaces the simulation currently in memory.</p>}
+        </>}
+        onConfirm={startNewGame} onCancel={() => setConfirmNewGame(false)} />}
     </div>
   );
 }

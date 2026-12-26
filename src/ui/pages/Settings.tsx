@@ -6,11 +6,13 @@ import { exportSeniorSquads, seniorSquadsFilename } from "../../engine/save/squa
 import { LoadGameButton, SaveGameButton } from "../components/SaveLoad";
 import { PageHeader, Panel } from "../components/common";
 import { FlagIcon } from "../components/FlagIcon";
+import { RealLifeGroupsToggle } from "../components/RealLifeGroupsToggle";
 import { downloadFile } from "../download";
 import { readJsonFile } from "../readJsonFile";
 
 export default function Settings() {
   const { world } = useGame();
+  const setRealLifeGroups = useGameStore(state => state.setRealLifeGroups);
   const setGodMode = useGameStore(state => state.setGodMode);
   const setSuperstarRegens = useGameStore(state => state.setSuperstarRegens);
   const setExtraRegens = useGameStore(state => state.setExtraRegens);
@@ -83,6 +85,9 @@ export default function Settings() {
           </Panel>
           <Panel title="Simulation">
             <div className="divide-y divide-navy-700">
+              <div className="p-4">
+                <RealLifeGroupsToggle checked={world.realLifeGroups} onChange={setRealLifeGroups} />
+              </div>
               <label className="flex cursor-pointer items-start gap-3 p-4">
                 <input
                   type="checkbox"

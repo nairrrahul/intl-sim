@@ -35,6 +35,7 @@ export interface World {
   nextPlayerSeq: number;
   /** God Mode: unlocks editing (youth ratings, players, formations) and rigging matches. */
   godMode: boolean;
+  realLifeGroups: boolean;
   /** Whether future newgen intakes receive randomly selected superstar boosts. */
   superstarRegens: boolean;
   extraRegens: ExtraRegensSettings;

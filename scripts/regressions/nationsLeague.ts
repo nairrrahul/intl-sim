@@ -111,13 +111,23 @@ export function checkNationsLeague(world: World): void {
   }
 
   const firstOrder = getNationsLeagueDivisionHistory([legacy]).rows.map(row => row.code);
-  assert.deepEqual(getNationsLeagueEditionMovement(legacy), {
-    promoted: { A: [], B: firstOrder.slice(16, 18), C: firstOrder.slice(32, 36), D: firstOrder.slice(48) },
-    relegated: { A: [], B: [], C: [], D: [] }
-  });
+  const movement = {
+    promoted: { A: [], B: firstOrder.slice(16, 20), C: firstOrder.slice(32, 36), D: firstOrder.slice(48) },
+    relegated: { A: firstOrder.slice(14, 16), B: [], C: [], D: [] }
+  };
+  assert.deepEqual(getNationsLeagueEditionMovement(legacy), movement);
+  assert.deepEqual(legacy.promoted, movement.promoted);
+  assert.deepEqual(legacy.relegated, movement.relegated);
+  assert.deepEqual(exportNationsLeague(legacy).stages.map(stage =>
+    [stage.rules?.promotion, stage.rules?.relegation]), [[0, 2], [4, 0], [4, 0], [6, 0]]);
+  const firstPots = {
+    A: [...firstOrder.slice(0, 14), ...movement.promoted.B],
+    B: [...movement.relegated.A, ...firstOrder.slice(20, 36)],
+    C: firstOrder.slice(36)
+  };
   const nextOrder = getNationsLeagueDivisionHistory([firstSwiss]).rows.map(row => row.code);
   for (const [index, division] of divisions.entries()) {
-    assert.deepEqual(firstSwiss.drawPots![division].flat(), firstOrder.slice(index * 18, (index + 1) * 18));
+    assert.deepEqual(firstSwiss.drawPots![division].flat(), firstPots[division]);
     const outgoing = new Set([...firstSwiss.promoted[division], ...firstSwiss.relegated[division]]);
     const nextTeams = new Set([
       ...firstSwiss.divisions[division].flatMap(group => group.teams).filter(team => !outgoing.has(team)),

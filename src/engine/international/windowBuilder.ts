@@ -257,13 +257,13 @@ function addFriendlies(
   }
 }
 
-function addNationsLeagueRounds(build: WindowBuild): void {
+function addNationsLeagueRounds(build: WindowBuild, realLifeGroups: boolean): void {
   const { state, year, windowId } = build;
   // Every confederation's matchday N is merged into one round.
   const roundsByNumber = new Map<number, InternationalRound>();
   let includesSwiss = false;
   for (const confederation of Object.keys(state.nationsLeague.divisions)) {
-    const scheduled = getNationsLeagueRoundsForWindow(state.nationsLeague, confederation, year, windowId);
+    const scheduled = getNationsLeagueRoundsForWindow(state.nationsLeague, confederation, year, windowId, realLifeGroups);
     if (!scheduled) continue;
     includesSwiss ||= scheduled.edition.format === "swiss";
     for (const item of scheduled.rounds) {
@@ -349,7 +349,7 @@ export function openNextWindow(world: World): WindowRecord {
   const { year, windowId } = nextWindowToOpen(world);
   if (year !== world.year) throw new Error(`Window ${windowId} of ${year} cannot open in season ${world.year}.`);
 
-  prepareNationsLeagueDraws(state.nationsLeague, year, windowId);
+  prepareNationsLeagueDraws(state.nationsLeague, year, windowId, world.realLifeGroups);
   // Players only change at the season rollover (or in God Mode, which refreshes the nation itself), so
   // squads are rebuilt once per season rather than every window.
   if (state.squadsSeason !== world.year) {
@@ -394,7 +394,7 @@ export function openNextWindow(world: World): WindowRecord {
     throw new Error("A nation cannot be scheduled for both a World Cup qualifier and a friendly in the same window.");
   }
 
-  addNationsLeagueRounds(build);
+  addNationsLeagueRounds(build, world.realLifeGroups);
   if (goldCupPlayoff) {
     state.goldCup.playoffEditions.push(goldCupPlayoff.edition);
     build.rounds.push(...goldCupPlayoff.rounds);

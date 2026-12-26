@@ -213,6 +213,34 @@ function checkStoreRevisions() {
   }
 }
 
+function checkRealLifeGroups() {
+  const store = useGameStore.getState();
+  store.startGame();
+  const game = useGameStore.getState().game!;
+  assert.equal(game.world.realLifeGroups, true);
+  const uefa = game.world.international.nationsLeague.editions.find(edition => edition.confederation === "UEFA")!;
+  assert.deepEqual(Object.entries(uefa.divisions).flatMap(([division, groups]) =>
+    groups.map(group => division + group.name + " " + group.teams.join(" "))), [
+    "A1 FRA BEL ITA TUR", "A2 GER NED GRE SRB", "A3 ENG ESP CRO CZE", "A4 POR NOR DEN WAL",
+    "B1 SUI SVN SCO MKD", "B2 NIR HUN UKR GEO", "B3 AUT IRL KVX ISR", "B4 SWE BIH POL ROU",
+    "C1 ALB BLR FIN SMR", "C2 MNE CYP ARM LVA", "C3 SVK FRO MDA KAZ", "C4 ISL EST BUL LUX",
+    "D1 MLT AND GIB", "D2 AZE LTU LIE"
+  ]);
+  assert.equal(uefa.matches.length, 156);
+  assert.equal(store.setRealLifeGroups(false).changed, true);
+  assert.equal(store.setRealLifeGroups(false).changed, false);
+  const restored = gameFromSave(gameToSave(game)).world;
+  assert.equal(restored.realLifeGroups, false);
+  assert.deepEqual(restored.international.nationsLeague.editions.find(e => e.confederation === "UEFA")?.divisions, uefa.divisions);
+
+  store.startGame(false);
+  const random = useGameStore.getState().game!.world;
+  assert.equal(random.realLifeGroups, false);
+  const drawn = random.international.nationsLeague.editions.find(e => e.confederation === "UEFA")!;
+  // Random Division D draws must separate the two top seeds.
+  assert.ok(drawn.divisions.D.every(group => group.teams.includes("AZE") !== group.teams.includes("LTU")));
+}
+
 function checkExtraRegens() {
   const initial = gameToSave(createGame(seededRandom(BASELINE_SEED)));
   const store = useGameStore.getState();
@@ -252,5 +280,6 @@ export function checkLifecycle() {
   checkWindowPreflight();
   checkPartialFailureRecovery();
   checkStoreRevisions();
+  checkRealLifeGroups();
   checkExtraRegens();
 }

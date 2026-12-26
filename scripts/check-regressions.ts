@@ -30,7 +30,8 @@ function checkCli(args: string[], exitCode: number, expected: RegExp) {
 }
 
 async function runCycle(directory?: string) {
-  const game = createGame(seededRandom(BASELINE_SEED));
+  // Keep the original seeded simulation as the regression baseline for random draws.
+  const game = createGame(seededRandom(BASELINE_SEED), { realLifeGroups: false });
   if (directory) await checkSaveCheckpoint(game, directory, "open");
   const seasons: ReturnType<typeof seasonSnapshot>[] = [];
   let checkedKnockout = false;

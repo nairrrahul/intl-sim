@@ -91,6 +91,7 @@ function EditionTables(props: {
   const transition = precedesUefaSwissFormat(props.edition) ? getNationsLeagueEditionMovement(props.edition) : undefined;
   return (
     <div className="space-y-5">
+      {transition && props.edition.status !== "complete" && <TransitionRules />}
       {Object.entries(props.edition.divisions).sort(([a], [b]) => a.localeCompare(b)).map(([division, groups]) => (
         <section key={division} className="space-y-3">
           <h3 className="text-lg font-semibold">League {division}</h3>
@@ -124,14 +125,21 @@ function EditionTables(props: {
   );
 }
 
+function TransitionRules() {
+  return (
+    <p className="px-3 py-2 text-sm text-navy-300">
+      The two lowest-ranked fourth-place teams in League A drop to League B. All four League B group winners
+      move up to League A. League C group winners move up to League B, and all League D teams join League C.
+    </p>
+  );
+}
+
 function PromotionRelegationOverview(props: { edition: NationsLeagueEdition; right?: ReactNode }) {
   const divisions = Object.keys(props.edition.divisions).sort();
   const { promoted, relegated } = getNationsLeagueEditionMovement(props.edition);
   return (
     <Panel title="Promotion and Relegation Overview" right={props.right}>
-      {precedesUefaSwissFormat(props.edition) && (
-        <p className="px-3 py-2 text-sm text-navy-300">League assignments for 2028–29 follow the 2026–27 aggregate ranking.</p>
-      )}
+      {precedesUefaSwissFormat(props.edition) && <TransitionRules />}
       <div className="overflow-x-auto">
         <table className="tbl">
           <thead>
