@@ -49,16 +49,14 @@ export function ArenaSquads({ teams, discipline, youth, canChangeFormations, onC
           {selected.overall > 0 && <OvrBadge value={available?.overall ?? selected.overall} />}
         </div>
       </Panel>
-      {banned?.map(player => <p key={player.id} className="mb-2 text-sm text-red-400">
-        {player.name} · Suspended for {team!.bans[player.id].remaining} {team!.bans[player.id].remaining === 1 ? "match" : "matches"}
-      </p>)}
       {squad && available ? (
         <SquadView
           formation={squad.formation}
           overall={available.overall}
           viableFormations={new Map(viable.map(option => [option.formation, option.overall]))}
           slots={banned?.length ? available.starters.map(view) : squad.startingXI.map(slot => slot.player && view(slot.player))}
-          substitutes={available.bench.map(view)}
+          bans={team?.bans}
+          substitutes={available.bench.concat(banned ?? []).map(view)}
           onSelectFormation={canChangeFormations ? changeFormation : undefined}
           reset={canChangeFormations && selected.importedSquad
             ? { label: "Restore Imported XI", onClick: () => changeFormation(null) } : undefined}

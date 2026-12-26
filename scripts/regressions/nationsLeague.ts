@@ -7,6 +7,8 @@ import {
   rankDivisionTeams, getNationsLeagueDivisionHistory, getNationsLeagueEditionMovement, getNationsLeagueRoundsForWindow, getNationsLeagueStandings
 } from "../../src/engine/international/competitions/nationsLeague";
 import type { NationsLeagueEdition, NationsLeagueState } from "../../src/engine/international/competitions/nationsLeague";
+import { playoffOpponents } from "../../src/engine/international/competitions/nationsLeaguePlayoffs";
+import { isForbiddenUefaPairing } from "../../src/engine/international/competitions/uefaDrawRestrictions";
 import { getNationTrophies } from "../../src/engine/international/trophies";
 import { exportNationsLeague } from "../../src/engine/save/competitionExport";
 import { gameFromSave, gameToSave } from "../../src/engine/save/saveFile";
@@ -106,8 +108,10 @@ function checkPlayoffs(edition: NationsLeagueEdition, world: World) {
   const ranked = (division: string) => rankDivisionTeams(edition, division).map(row => row.code);
   assert.deepEqual(playoffs.seeds, ranked("A").slice(0, 8));
   assert.deepEqual(playoffs.knockout.map(round => round.matches.length), [4, 2, 1]);
-  assert.deepEqual(playoffs.knockout[0].matches.flatMap(match => [match.home, match.away]),
-    [1, 8, 4, 5, 2, 7, 3, 6].map(seed => playoffs.seeds[seed - 1]));
+  const quarters = playoffs.knockout[0].matches;
+  const hosts = [1, 4, 2, 3].map(seed => playoffs.seeds[seed - 1]);
+  assert.deepEqual(quarters.map(match => match.home), hosts);
+  checkOpponents(hosts, [8, 5, 7, 6].map(seed => playoffs.seeds[seed - 1]), quarters.map(match => match.away));
   const final = playoffs.knockout[2].matches[0];
   const order = getNationsLeagueDivisionHistory([edition]).rows.map(row => row.code);
   assert.equal(order[0], final.winner);
@@ -122,13 +126,27 @@ function checkPlayoffs(edition: NationsLeagueEdition, world: World) {
     const count = edition.format ? 3 : key === "AB" ? 2 : 4;
     const start = edition.format ? 3 : 4;
     assert.deepEqual(ties.map(tie => tie.team2), ranked(key[0]).slice(12, 12 + count));
-    assert.deepEqual(ties.map(tie => tie.team1), ranked(key[1]).slice(start, start + count).reverse());
+    checkOpponents(ties.map(tie => tie.team2), ranked(key[1]).slice(start, start + count).reverse(),
+      ties.map(tie => tie.team1));
     for (const tie of ties) {
       assert.ok(tie.winner);
       const first = tie.firstLeg.goalInfo!, second = tie.secondLeg.goalInfo!;
       const diff = first.homeGoals + second.awayGoals - first.awayGoals - second.homeGoals;
       if (diff) assert.equal(tie.winner, diff > 0 ? tie.team1 : tie.team2);
       else assert.ok(tie.secondLeg.homePenalties?.length);
+    }
+  }
+}
+
+function checkOpponents(teams: string[], preferred: string[], actual: string[]) {
+  assert.deepEqual([...actual].sort(), [...preferred].sort());
+  if (!teams.some((team, i) => isForbiddenUefaPairing(team, preferred[i]))) {
+    assert.deepEqual(actual, preferred);
+  }
+  for (const [i, team] of teams.entries()) {
+    if (isForbiddenUefaPairing(team, actual[i])) {
+      assert.ok(preferred.every(code => isForbiddenUefaPairing(team, code))
+        || teams.every(code => isForbiddenUefaPairing(code, actual[i])));
     }
   }
 }
@@ -222,6 +240,11 @@ export function checkNationsLeague(world: World): void {
 }
 
 export function checkPlayoffSave() {
+  assert.deepEqual(playoffOpponents(["BEL", "SRB"], ["SUI", "KVX"]), ["KVX", "SUI"]);
+  assert.deepEqual(playoffOpponents(["BEL", "SRB", "BIH"], ["SUI", "KVX", "ITA"]), ["KVX", "SUI", "ITA"]);
+  // Kosovo cannot face either opponent. Still avoid the other forbidden tie.
+  assert.deepEqual(playoffOpponents(["KVX", "UKR"], ["SRB", "RUS"]), ["RUS", "SRB"]);
+  assert.deepEqual(playoffOpponents(["ARM"], ["AZE"]), ["AZE"]);
   const game = createGame(seededRandom(42));
   assert.ok(simulateWindows(game, 1).ok);
   const edition = game.world.international.nationsLeague.editions.find(item => item.confederation === "UEFA")!;

@@ -6,7 +6,7 @@ import {
 import type { InternationalCommitment, LiveCommitmentRule, NationalityDecision, Player, DualNationalPlayer } from "../players/types";
 import type { AssociationChange, World } from "../world/world";
 import {
-  activeNationPlayers, buildActiveNationPools, getCallUpCutoff, getOpportunityComparison, invalidateNationalityOpportunityCache
+  activeNationPlayers, buildActiveNationPools, getActiveRoster, getCallUpCutoff, getOpportunityComparison, invalidateNationalityOpportunityCache
 } from "./nationalityOpportunity";
 import type { NationPools } from "./nationalityOpportunity";
 import {
@@ -167,9 +167,9 @@ function movePlayerBetweenPools(pools: NationPools, player: Player, previousNati
 
 /** Runs persuasion and arbitrates proposals against pre-switch squads before applying any commitments. */
 export function processNationalityCommitmentWindow(world: World, windowOrdinal: number, calendarYear: number): number {
-  const pools = buildActiveNationPools(world);
+  const { pools, dualNationals } = getActiveRoster(world);
   const snapshots: PlayerSnapshot[] = [];
-  for (const player of world.players) {
+  for (const player of dualNationals) {
     const decision = player.nationalityDecision;
     if (!decision || decision.commitment || !isDualNational(player) || player.isRetired || player.caps > 0) continue;
     const { primary, secondary } = getOpportunityComparison(world, pools, player);

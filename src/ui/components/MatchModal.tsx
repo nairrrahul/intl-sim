@@ -8,7 +8,7 @@ import { getPlayerName } from "../../engine/players/display";
 import { getCompetitionNameForKind } from "../competitions";
 import { DisciplineCard } from "./DisciplineCard";
 import type { CardEvent, GoalEvent, InternationalMatch, MatchSide, SubstitutionEvent } from "../../engine/international/types";
-import { Modal, NationLink } from "./common";
+import { Modal, NationLink, PosBadge } from "./common";
 
 type TimelineEvent =
   | { type: "card"; minute: number; side: MatchSide; card: CardEvent }
@@ -158,7 +158,13 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
         <summary className="cursor-pointer text-center text-navy-200">Starting lineups</summary>
         <div className="grid grid-cols-2 gap-5 py-2">
           {(["home", "away"] as const).map(side => <div key={side} className={side === "home" ? "text-right" : ""}>
-            {match.goalInfo!.startingXI![side].map(id => <div key={id}>{playerLink(id)}</div>)}
+            {match.goalInfo!.startingXI![side].map((id, index) => {
+              const position = match.goalInfo?.startingPositions?.[side][index];
+              return <div key={id} className={`flex items-center gap-2 py-0.5 ${side === "home" ? "flex-row-reverse" : ""}`}>
+                {position && <PosBadge position={position} />}
+                <span className="min-w-0">{playerLink(id)}</span>
+              </div>;
+            })}
           </div>)}
         </div>
       </details>}

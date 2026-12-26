@@ -3,18 +3,32 @@ export interface SquadRole {
   edges: { player: number; cost: number }[];
 }
 
-/** Shortest augmenting paths on the residual graph, with interchangeable slots sharing a capacity. */
-export function solveSquadRoleFlow(roles: SquadRole[], playerCount: number): Int32Array {
+/** Scratch space shared by the independent groups and formations of one selection. */
+export function createRoleWorkspace(slots: number, players: number) {
+  return {
+    capacityUsed: new Int32Array(slots),
+    owner: new Int32Array(players),
+    assignedCost: new Float64Array(players),
+    potential: new Float64Array(slots + 1),
+    distance: new Float64Array(slots + 1),
+    visited: new Uint8Array(slots),
+    previousRole: new Int32Array(slots + 1),
+    previousPlayer: new Int32Array(slots + 1),
+    previousCost: new Float64Array(slots + 1)
+  };
+}
+
+/** Shortest augmenting paths on the residual graph, with interchangeable slots sharing a capacity.
+ * The caller consumes the returned owners before reusing the workspace. */
+export function solveSquadRoleFlow(roles: SquadRole[], playerCount: number,
+  workspace = createRoleWorkspace(roles.length, playerCount)): Int32Array {
   const sink = roles.length;
-  const capacityUsed = new Int32Array(sink);
-  const owner = new Int32Array(playerCount).fill(-1);
-  const assignedCost = new Float64Array(playerCount);
-  const potential = new Float64Array(sink + 1);
-  const distance = new Float64Array(sink + 1);
-  const visited = new Uint8Array(sink);
-  const previousRole = new Int32Array(sink + 1);
-  const previousPlayer = new Int32Array(sink + 1);
-  const previousCost = new Float64Array(sink + 1);
+  const { capacityUsed, owner, assignedCost, potential, distance, visited,
+    previousRole, previousPlayer, previousCost } = workspace;
+  capacityUsed.fill(0, 0, sink);
+  owner.fill(-1, 0, playerCount);
+  assignedCost.fill(0, 0, playerCount);
+  potential.fill(0, 0, sink + 1);
   // Set the initial sink potential to make the first search's reduced costs nonnegative.
   for (const role of roles) {
     for (const edge of role.edges) potential[sink] = Math.min(potential[sink], edge.cost);
@@ -23,8 +37,8 @@ export function solveSquadRoleFlow(roles: SquadRole[], playerCount: number): Int
   while (true) {
     const sinkPotential = potential[sink];
     distance[sink] = Infinity;
-    visited.fill(0);
-    previousRole.fill(-1);
+    visited.fill(0, 0, sink);
+    previousRole.fill(-1, 0, sink + 1);
     for (let role = 0; role < sink; role += 1) {
       distance[role] = capacityUsed[role] < roles[role].slots.length ? -potential[role] : Infinity;
     }

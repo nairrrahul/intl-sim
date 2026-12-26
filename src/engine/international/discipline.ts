@@ -60,11 +60,12 @@ export function recordDiscipline(state: Pick<InternationalState, "discipline">, 
 // Work only with the called-up players. Never change the saved preferred XI.
 export function eligibleSquad<P extends Pick<Player, "id" | "overall" | "position" | "secondPositions">>(
   squad: MatchSquad<P>, formation: string, overall: number, team?: TeamDiscipline) {
+  const positions = squad.positions ?? getFormationRequirements(formation);
   const bans = team?.bans;
-  if (!bans || !Object.keys(bans).length) return { ...squad, overall };
+  if (!bans || !Object.keys(bans).length) return { starters: squad.starters, positions, bench: squad.bench, overall };
   const eligible = (player: P) => !bans[player.id];
   const bench = squad.bench.filter(eligible);
-  if (squad.starters.every(eligible)) return { starters: squad.starters, bench, overall };
+  if (squad.starters.every(eligible)) return { starters: squad.starters, positions, bench, overall };
 
   const pool = squad.starters.filter(eligible).concat(bench);
   const selection = selectOptimizedSquad(pool, formation, "xi");
@@ -85,5 +86,9 @@ export function eligibleSquad<P extends Pick<Player, "id" | "overall" | "positio
     const [player] = remaining.splice(best, 1);
     picks[i] = { player, position: slots[i], overall: Math.max(1, player.overall - 10) };
   }
-  return { starters: picks.flatMap(pick => pick ? [pick.player] : []), bench: remaining, overall: averageOverall(picks) };
+  return {
+    starters: picks.flatMap(pick => pick ? [pick.player] : []),
+    positions: picks.every(Boolean) ? slots : slots.filter((_, index) => picks[index]),
+    bench: remaining, overall: averageOverall(picks)
+  };
 }

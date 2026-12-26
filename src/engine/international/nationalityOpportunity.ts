@@ -1,4 +1,5 @@
-import { getSeniorNationCode } from "../players/nationality";
+import { getPlayersById } from "../players/lookup";
+import { getSeniorNationCode, isDualNational } from "../players/nationality";
 import { POSITION_GROUP } from "../players/positions";
 import type { DualNationalPlayer, Player } from "../players/types";
 import type { World } from "../world/world";
@@ -20,77 +21,61 @@ export type NationPools = Map<string, Player[]>;
 type PoolPlayerState = Pick<Player, "id" | "overall" | "position" | "secondPositions">;
 
 interface NationOpportunityCache {
-  players: PoolPlayerState[];
-  playerIds: Set<string>;
-  formation: string | null;
   fits: Map<string, boolean>;
   callUpCutoffs: Record<string, number>;
 }
 
 const opportunityCacheByWorld = new WeakMap<World, Map<string, NationOpportunityCache>>();
-const activePoolsByWorld = new WeakMap<World, { year: number; playerCount: number; pools: NationPools }>();
+interface ActiveRoster {
+  year: number;
+  playerCount: number;
+  pools: NationPools;
+  dualNationals: DualNationalPlayer[];
+}
+
+const activePoolsByWorld = new WeakMap<World, ActiveRoster>();
 
 export function buildActiveNationPools(world: World): NationPools {
+  return getActiveRoster(world).pools;
+}
+
+export function getActiveRoster(world: World): ActiveRoster {
   const cachedPools = activePoolsByWorld.get(world);
   if (cachedPools?.year === world.year && cachedPools.playerCount === world.players.length) {
-    return cachedPools.pools;
+    return cachedPools;
   }
   const pools: NationPools = new Map();
+  // Keep world order for arbitration. Commitment and cap status are checked live.
+  const dualNationals: DualNationalPlayer[] = [];
   for (const player of world.players) {
     if (player.isRetired) continue;
+    if (isDualNational(player)) dualNationals.push(player);
     const nationCode = getSeniorNationCode(player);
     const pool = pools.get(nationCode);
     if (pool) pool.push(player);
     else pools.set(nationCode, [player]);
   }
 
-  let nationCaches = opportunityCacheByWorld.get(world);
-  if (!nationCaches) {
-    nationCaches = new Map();
-    opportunityCacheByWorld.set(world, nationCaches);
-  }
+  // Cutoffs depend only on the called-up players. Rebuild the small per-team
+  // cache with the pool instead of cloning every player's secondary positions.
+  const nationCaches = new Map<string, NationOpportunityCache>();
+  const byId = getPlayersById(world.players);
   for (const nation of Object.values(world.international.nations)) {
-    const players = pools.get(nation.code) ?? [];
-    const formation = nation.formation;
-    const existing = nationCaches.get(nation.code);
-    let unchanged = existing?.formation === formation && existing.players.length === players.length;
-    if (unchanged && existing) {
-      for (let index = 0; index < players.length; index += 1) {
-        const player = players[index];
-        const previous = existing.players[index];
-        if (previous.id !== player.id || previous.overall !== player.overall || previous.position !== player.position ||
-            previous.secondPositions.length !== player.secondPositions.length ||
-            previous.secondPositions.some((option, index) => option.position !== player.secondPositions[index].position ||
-              option.overall !== player.secondPositions[index].overall)) {
-          unchanged = false;
-          break;
-        }
+    const callUpCutoffs: Record<string, number> = {};
+    for (const ids of [nation.startingXI, nation.substitutes]) {
+      for (const id of ids) {
+        const player = id === null ? undefined : byId.get(id);
+        if (!player || player.isRetired || getSeniorNationCode(player) !== nation.code) continue;
+        const group = POSITION_GROUP[player.position];
+        callUpCutoffs[group] = Math.min(callUpCutoffs[group] ?? Infinity, player.overall);
       }
     }
-    if (!unchanged) {
-      const calledUp = new Set([...nation.startingXI, ...nation.substitutes]);
-      const callUpCutoffs: Record<string, number> = {};
-      const playerIds = new Set<string>();
-      const playerStates: PoolPlayerState[] = [];
-      for (const { id, overall, position, secondPositions } of players) {
-        playerIds.add(id);
-        playerStates.push({ id, overall, position, secondPositions: secondPositions.map(option => ({ ...option })) });
-        if (calledUp.has(id)) {
-          const group = POSITION_GROUP[position];
-          callUpCutoffs[group] = Math.min(callUpCutoffs[group] ?? Number.POSITIVE_INFINITY, overall);
-        }
-      }
-      nationCaches.set(nation.code, {
-        players: playerStates,
-        playerIds,
-        formation,
-        fits: new Map(),
-        callUpCutoffs
-      });
-    }
+    nationCaches.set(nation.code, { fits: new Map(), callUpCutoffs });
   }
-  activePoolsByWorld.set(world, { year: world.year, playerCount: world.players.length, pools });
-  return pools;
+  opportunityCacheByWorld.set(world, nationCaches);
+  const roster = { year: world.year, playerCount: world.players.length, pools, dualNationals };
+  activePoolsByWorld.set(world, roster);
+  return roster;
 }
 
 /** Clears derived opportunity data after squads or their eligible player pools change. */
@@ -123,7 +108,9 @@ function selectedInCallup(
       position: option.position, overall: option.overall + (overall - player.overall)
     }))
   };
-  const member = cache?.playerIds.has(player.id) ?? false;
+  // Only incomplete squads need a hypothetical selection.
+  const pool = pools.get(nationCode) ?? [];
+  const member = pool.some(p => p.id === player.id);
   const positions = candidate.secondPositions.map(option => `${option.position}:${option.overall}`).join(",");
   // Existing players keep their position in the pool because it can break rating ties.
   const cacheKey = member ? `member:${player.id}:${overall}:${positions}` : `external:${player.position}:${overall}:${positions}`;
@@ -132,8 +119,7 @@ function selectedInCallup(
 
   const nation = world.international.nations[nationCode];
   if (!nation) return false;
-  const pool = pools.get(nationCode) ?? [];
-  const players = member || (!cache && pool.some(player => player.id === candidate.id))
+  const players = member
     ? pool.map(player => player.id === candidate.id ? candidate : player)
     : [...pool, candidate];
   const selected = isPlayerSelectedInNationSquad(

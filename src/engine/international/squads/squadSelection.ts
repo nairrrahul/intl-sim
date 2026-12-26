@@ -2,7 +2,7 @@ import { FORMATIONS, canPlayPosition, getFormationRequirements } from "../../pla
 import { POSITION_GROUP, POSITION_ORDER } from "../../players/positions";
 import { RATING_MAX, RATING_MIN } from "../../players/config";
 import type { Player, Position, PositionGroup, SecondPosition } from "../../players/types";
-import { solveSquadRoleFlow, type SquadRole } from "./squadRoleFlow";
+import { createRoleWorkspace, solveSquadRoleFlow, type SquadRole } from "./squadRoleFlow";
 
 export const BENCH_QUOTAS = {
   senior: { GK: 1, DEF: 3, MID: 3, FWD: 3 },
@@ -162,7 +162,8 @@ function assignRoleFlowColumns(
   matches: Map<number, SecondPosition>[],
   playerColumns: Int32Array,
   playerCount: number,
-  costFor: (slot: number, overall: number) => number
+  costFor: (slot: number, overall: number) => number,
+  workspace: ReturnType<typeof createRoleWorkspace>
 ): number[] {
   const byOptions = new Map<Map<number, SecondPosition>, SquadRole>();
   for (const [row, slot] of group.entries()) {
@@ -179,7 +180,7 @@ function assignRoleFlowColumns(
     byOptions.set(options, { slots: [row], edges });
   }
   const roles = [...byOptions.values()];
-  const owners = solveSquadRoleFlow(roles, playerCount);
+  const owners = solveSquadRoleFlow(roles, playerCount, workspace);
   const nextSlot = new Int32Array(roles.length);
   const columns = new Array<number>(group.length).fill(-1);
   for (let column = 0; column < playerCount; column += 1) {
@@ -201,19 +202,29 @@ function shortlistSquadCandidates<P extends VersatilePlayer>(players: P[], slotC
   const bench = new Map<PositionGroup, Map<number, SecondPosition>>();
   for (const group of Object.keys(BENCH_QUOTAS.senior) as PositionGroup[]) bench.set(group, new Map());
 
-  const rankedPositions = rankByOverall(players.flatMap((player, playerIndex) => [
-    { position: player.position, overall: player.overall, playerIndex },
-    ...(player.secondPositions ?? []).map(option => ({ ...option, playerIndex }))
-  ]));
-  function offer(candidates: Map<number, SecondPosition>, option: (typeof rankedPositions)[number]) {
+  // Preserve stable rating order without building a flat list and sorting it again.
+  type Candidate = SecondPosition & { playerIndex: number };
+  const buckets: Candidate[][] = [];
+  for (let playerIndex = 0; playerIndex < players.length; playerIndex++) {
+    const { position, overall, secondPositions } = players[playerIndex];
+    (buckets[overall] ??= []).push({ position, overall, playerIndex });
+    if (secondPositions) for (const other of secondPositions) {
+      (buckets[other.overall] ??= []).push({ position: other.position, overall: other.overall, playerIndex });
+    }
+  }
+  function offer(candidates: Map<number, SecondPosition>, option: Candidate) {
     // At most slotCount - 1 other slots can take the players ahead of a discarded candidate.
     if (candidates.size < slotCount && !candidates.has(option.playerIndex)) {
       candidates.set(option.playerIndex, option);
     }
   }
-  for (const option of rankedPositions) {
-    for (const required of eligibleStarterSlots.get(option.position)!) offer(starters.get(required)!, option);
-    offer(bench.get(POSITION_GROUP[option.position])!, option);
+  for (let rating = RATING_MAX; rating >= 0; rating--) {
+    const bucket = buckets[rating];
+    if (!bucket) continue;
+    for (const option of bucket) {
+      for (const required of eligibleStarterSlots.get(option.position)!) offer(starters.get(required)!, option);
+      if (slotCount > STARTING_XI_SIZE) offer(bench.get(POSITION_GROUP[option.position])!, option);
+    }
   }
   return { starters, bench };
 }
@@ -249,6 +260,7 @@ function prepareOptimizedSquadSelector<P extends VersatilePlayer>(
   const slotCount = STARTING_XI_SIZE + benchGroups.length;
   let shortlists: ReturnType<typeof shortlistSquadCandidates<P>> | undefined;
   let workspace: ReturnType<typeof createAssignmentWorkspace> | undefined;
+  let roleWorkspace: ReturnType<typeof createRoleWorkspace> | undefined;
   let firstSlotByPlayer: Int32Array | undefined;
   let columnByPlayer: Int32Array | undefined;
 
@@ -283,8 +295,22 @@ function prepareOptimizedSquadSelector<P extends VersatilePlayer>(
     }
 
     for (const group of groups) {
+      // A single role with interchangeable slots has no competing assignments.
+      // The shortlist is already in the solver's tie-breaking order.
+      const only = matches[group[0]];
+      if (solver === "role-flow" && group.every(slot => matches[slot] === only)) {
+        let row = 0;
+        for (const [index, option] of only) {
+          assignments[group[row++]] = { player: players[index], position: option.position, overall: option.overall };
+          if (row === group.length) break;
+        }
+        continue;
+      }
       const playerAtColumn: number[] = [];
+      let previous: Map<number, SecondPosition> | undefined;
       for (const slot of group) {
+        if (matches[slot] === previous) continue;
+        previous = matches[slot];
         for (const playerIndex of matches[slot].keys()) {
           if (playerColumns[playerIndex] !== -1) continue;
           playerColumns[playerIndex] = playerAtColumn.length;
@@ -294,7 +320,8 @@ function prepareOptimizedSquadSelector<P extends VersatilePlayer>(
       const playerCount = playerAtColumn.length;
       let columns: number[];
       if (solver === "role-flow") {
-        columns = assignRoleFlowColumns(group, matches, playerColumns, playerCount, costFor);
+        roleWorkspace ??= createRoleWorkspace(slotCount, Math.min(players.length, slotCount * slotCount));
+        columns = assignRoleFlowColumns(group, matches, playerColumns, playerCount, costFor, roleWorkspace);
       } else {
         const assignmentWorkspace = workspace ??= createAssignmentWorkspace(
           slotCount, Math.min(players.length, slotCount * slotCount) + slotCount

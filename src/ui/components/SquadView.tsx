@@ -1,3 +1,4 @@
+import type { TeamDiscipline } from "../../engine/international/types";
 import { DisciplineCard } from "./DisciplineCard";
 import { FORMATIONS, getFormationLayoutSlots, getFormationRequirements } from "../../engine/players/formations";
 import { POSITION_GROUP } from "../../engine/players/positions";
@@ -19,6 +20,7 @@ interface SquadViewProps {
   viableFormations: ReadonlyMap<string, number>;
   slots: (SquadViewPlayer | null)[];
   substitutes: SquadViewPlayer[];
+  bans?: TeamDiscipline["bans"];
   onSelectFormation?: (formation: string) => void;
   reset?: { label: string; onClick: () => void };
   formationNote: string;
@@ -29,10 +31,19 @@ export function SquadView(props: SquadViewProps) {
   const requirements = getFormationRequirements(props.formation);
   const rows = getFormationLayoutSlots(props.formation);
   const complete = requirements.every((_, index) => Boolean(props.slots[index]));
+  const suspension = (id: string) => {
+    const ban = props.bans?.[id];
+    if (!ban) return null;
+    const reason = ban.reason === "yellow" ? "Yellow card accumulation" : ban.reason === "red" ? "Straight red" : "Second yellow";
+    const label = `${reason} · ${ban.remaining} competitive ${ban.remaining === 1 ? "match" : "matches"} left · Eligible for friendlies`;
+    return <span className="inline-flex shrink-0 items-center text-xs font-semibold text-red-300" title={label}>
+      <DisciplineCard type="red" title={label} />{ban.remaining}
+    </span>;
+  };
   const playerName = (player: SquadViewPlayer, short = false) => {
     const name = short ? player.shortName || player.name : player.name;
     return <>
-      {player.warned && <DisciplineCard type="yellow" title="One booking from suspension in the upcoming competition" />}
+      {player.warned && !props.bans?.[player.id] && <DisciplineCard type="yellow" title="One booking from suspension in the upcoming competition" />}
       {props.linkPlayers ? <PlayerLink id={player.id} name={name} /> : <span title={player.name}>{name}</span>}
     </>;
   };
@@ -96,7 +107,7 @@ export function SquadView(props: SquadViewProps) {
                       {player ? playerName(player, true) : "Empty"}
                     </span>
                     <span className="text-[10px] text-navy-300">
-                      {requirements[slotIndex]}{player && player.position !== requirements[slotIndex] ? ` (${player.position})` : ""}
+                      {player && suspension(player.id)} {requirements[slotIndex]}{player && player.position !== requirements[slotIndex] ? ` (${player.position})` : ""}
                     </span>
                   </div>
                 );
@@ -118,9 +129,12 @@ export function SquadView(props: SquadViewProps) {
               </h3>
               <ul>
                 {players.map(player => (
-                  <li key={player.id} className="flex items-center gap-3 border-b border-navy-700/60 px-3 py-1.5 text-sm">
+                  <li key={player.id} className={`flex items-center gap-3 border-b border-navy-700/60 px-3 py-1.5 text-sm ${props.bans?.[player.id] ? "bg-red-500/10" : ""}`}>
                     <OvrBadge value={player.overall} />
-                    <span className="flex-1 truncate">{playerName(player)}</span>
+                    <span className="flex flex-1 min-w-0 items-center gap-1">
+                      <span className="truncate">{playerName(player)}</span>
+                      {suspension(player.id)}
+                    </span>
                     <PosBadge position={player.position} />
                   </li>
                 ))}

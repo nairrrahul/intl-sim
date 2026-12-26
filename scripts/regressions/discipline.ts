@@ -15,6 +15,11 @@ export function checkDiscipline() {
   };
   const home = squad("h");
   const away = squad("a");
+  // A winger assigned to the right midfield slot must be reported as RM.
+  const winger = home.starters.find(p => p.position === "RM")!;
+  winger.position = "RW";
+  const regular = eligibleSquad(home, "4-4-2", 80);
+  assert.equal(regular.positions[regular.starters.indexOf(winger)], "RM");
   const state: Pick<InternationalState, "discipline"> = {};
   const finals = (year: number, id?: string) => createMatch("AAA", "BBB", id ? "worldCupKnockout" : "worldCupGroup", {
     competitionInformation: finalsCompetition("worldCup", year, { stage: id ? "knockout" : "group", knockoutMatchId: id })
@@ -33,6 +38,7 @@ export function checkDiscipline() {
   const replacement = eligibleSquad(home, "4-4-2", 80, team);
   assert.equal(replacement.starters[0].id, "h0b");
   assert.equal(replacement.overall, 79);
+  assert.equal(replacement.positions[replacement.starters.indexOf(winger)], "RM");
   assert.equal(replacement.bench.length, 10);
   assert.equal(home.starters[0].id, "h0");
   recordDiscipline(state, finals(2030), "home", false, [

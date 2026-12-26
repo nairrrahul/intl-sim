@@ -21,17 +21,27 @@ import { commitPlayerToNation, initializeNationalityDecision } from "./nationali
 
 type PlayersById = Map<string, Player>;
 
+// Window call-up arrays are replaced on roster edits and discarded at window
+// close. Cache only the base squad, never the result of a suspension check.
+const calledSquads = new WeakMap<string[], { index: PlayersById; squad: MatchSquad }>();
+
 /** A nation's matchday squad for a window: the starting XI first, then the substitutes. */
 function getMatchSquad(window: WindowRecord, code: string, playersById: PlayersById): MatchSquad {
+  const ids = window.callUps[code];
+  if (!ids) return { starters: [], bench: [] };
+  const cached = calledSquads.get(ids);
+  if (cached?.index === playersById) return cached.squad;
   const starters: Player[] = [];
   const bench: Player[] = [];
-  for (const id of window.callUps[code] ?? []) {
+  for (const id of ids) {
     const player = playersById.get(id);
     if (player && getSeniorNationCode(player) === code) {
       (starters.length < STARTING_XI_SIZE ? starters : bench).push(player);
     }
   }
-  return { starters, bench };
+  const squad = { starters, bench };
+  calledSquads.set(ids, { index: playersById, squad });
+  return squad;
 }
 
 /** A nation's U20 squad as it stands now: the starting XI, then the substitutes. */
@@ -69,21 +79,39 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   goalInfo.goals = details.goals;
   goalInfo.substitutions = details.substitutions;
 
+  // Update caps and the recent-game entry together while the player is in hand.
   for (const side of ["home", "away"] as const) {
+    const nationCode = match[side];
+    const players = details.appearances[side];
+    const minutes = details.minutesPlayed[side];
     recordDiscipline(world.international, match, side, youth, details.cards);
     const opponentNationCode = match[side === "home" ? "away" : "home"];
-    for (let index = 0; index < details.appearances[side].length; index += 1) {
-      const player = details.appearances[side][index];
-      const minutesPlayed = details.minutesPlayed[side][index] ?? 0;
-      if (minutesPlayed <= 0) continue;
-      player.recentGames.push({
-        opponentNationCode,
-        windowLabel: window.label,
-        minutesPlayed,
-        category: youth ? "u20" : "senior",
-        competitionKind: match.kind
-      });
-      if (player.recentGames.length > 5) player.recentGames.shift();
+    for (let index = 0; index < players.length; index++) {
+      const player = players[index];
+      const minutesPlayed = minutes[index];
+      if (minutesPlayed > 0) {
+        const recent = player.recentGames;
+        if (recent.length >= 5) recent.shift();
+        recent.push({ opponentNationCode, windowLabel: window.label, minutesPlayed,
+          category: youth ? "u20" : "senior", competitionKind: match.kind });
+      }
+      const row = getSeasonRow(player.progression, world.year);
+      if (youth) {
+        player.u20Caps++;
+        player.youthCapsByNation[nationCode] = (player.youthCapsByNation[nationCode] ?? 0) + 1;
+        if (row) row.u20Caps++;
+        continue;
+      }
+      if (player.secondaryNationality && !player.nationalityDecision?.commitment) {
+        if (!player.nationalityDecision) initializeNationalityDecision(world, player);
+        commitPlayerToNation(world, player, nationCode, "senior-cap", getWindowCalendarYear(window.year, window.windowId));
+      }
+      player.caps++;
+      player.seniorCapsByNation[nationCode] = (player.seniorCapsByNation[nationCode] ?? 0) + 1;
+      if (row) {
+        row.caps++;
+        if (player === details.cleanSheets[side]) row.cleanSheets++;
+      }
     }
   }
 
@@ -108,42 +136,8 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
     if (details.cleanSheets.away) goalInfo.cleanSheets.away = details.cleanSheets.away.id;
   }
 
-  if (youth) {
-    for (const side of ["home", "away"] as const) {
-      for (const player of details.appearances[side]) {
-        player.u20Caps += 1;
-        const nationCode = match[side];
-        player.youthCapsByNation[nationCode] = (player.youthCapsByNation[nationCode] ?? 0) + 1;
-
-        const row = getSeasonRow(player.progression, world.year);
-        if (row) row.u20Caps += 1;
-      }
-    }
-    return;
-  }
-
+  if (youth) return;
   const season = (player: Player) => getSeasonRow(player.progression, world.year);
-  for (const side of ["home", "away"] as const) {
-    const nationCode = match[side];
-    for (const player of details.appearances[side]) {
-      let capNation = nationCode;
-      if (player.secondaryNationality && !player.nationalityDecision?.commitment) {
-        if (!player.nationalityDecision) initializeNationalityDecision(world, player);
-        // The call-up already belongs to this nation. Lock eligibility and leave the window's squads intact.
-        const commitment = commitPlayerToNation(
-          world, player, nationCode, "senior-cap", getWindowCalendarYear(window.year, window.windowId)
-        );
-        capNation = commitment.nationCode;
-      }
-      player.caps += 1;
-      player.seniorCapsByNation[capNation] = (player.seniorCapsByNation[capNation] ?? 0) + 1;
-      const row = season(player);
-      if (row) row.caps += 1;
-    }
-    const goalkeeper = details.cleanSheets[side];
-    const goalkeeperRow = goalkeeper && season(goalkeeper);
-    if (goalkeeperRow) goalkeeperRow.cleanSheets += 1;
-  }
   for (const goal of details.goals) {
     const scorerRow = season(playersById.get(goal.scorerId) as Player);
     if (scorerRow) scorerRow.goals += 1;
@@ -198,6 +192,7 @@ function playRound(
 
     playMatch(state, match, home.overall - prepared.sides.home.penalty, away.overall - prepared.sides.away.penalty);
     if (!isYouthMatch(match)) rankings.update(match.home, match.away);
+    match.goalInfo!.startingPositions = { home: home.positions, away: away.positions };
     recordMatchDetails(match, window, world, playersById, prepared);
   }
   // Publish sporting results, downstream fields and trophies before freezing insights and rating effects.

@@ -7,7 +7,7 @@ import { U20_SUBSTITUTE_COUNT, getU20Candidates } from "../../../../engine/inter
 import { getOptimizedViableFormations } from "../../../../engine/international/squads/squadSelection";
 import { getSeniorNationCode } from "../../../../engine/players/nationality";
 import type { Player } from "../../../../engine/players/types";
-import { Empty, Panel, PlayerLink } from "../../../components/common";
+import { Empty, Panel } from "../../../components/common";
 import { SquadView } from "../../../components/SquadView";
 
 const playerForView = (player: Player) => ({
@@ -51,7 +51,11 @@ export default function NationSquad({ code, team = "senior" }: { code: string; t
     ? squad.startingXI.map(id => id && playersById.has(id) ? view(playersById.get(id)!) : null)
     : available.starters.map(view);
   const substitutes = available.bench.map(view);
-  const bans = Object.entries(discipline?.bans ?? {});
+  // Keep suspended players visible without duplicating anyone eligible for a friendly.
+  for (const id of Object.keys(discipline?.bans ?? {})) {
+    const player = playersById.get(id);
+    if (player && !available.starters.includes(player) && !available.bench.includes(player)) substitutes.push(view(player));
+  }
   const activePlayers = game.world.players.filter(player => !player.isRetired && getSeniorNationCode(player) === code);
   const viable = getOptimizedViableFormations(
     team === "senior" ? activePlayers : getU20Candidates(activePlayers, nation), team
@@ -60,20 +64,9 @@ export default function NationSquad({ code, team = "senior" }: { code: string; t
     ? "This formation was set manually (God Mode)."
     : "The formation with the highest-rated starting XI is chosen automatically.";
 
-  return <div className="space-y-4">
-    {bans.length > 0 && <Panel title="Competitive suspensions">
-      <div className="p-3 space-y-2 text-sm">
-        {bans.map(([id, ban]) => <div key={id} className="flex flex-wrap gap-2">
-          <PlayerLink id={id} name={playersById.has(id) ? getPlayerName(playersById.get(id)!) : id} />
-          <span className="text-navy-300">{ban.reason === "yellow" ? "Yellow card accumulation" :
-            ban.reason === "red" ? "Straight red" : "Second yellow"}</span>
-          <span className="ml-auto text-red-400">{ban.remaining} {ban.remaining === 1 ? "match" : "matches"} left</span>
-        </div>)}
-        <p className="text-xs text-navy-300">{friendly ? "Players are eligible for the upcoming friendly." :
-          `Showing the available XI for competitive play. Preferred XI OVR ${squad.overall}.`}</p>
-      </div>
-    </Panel>}
+  return (
     <SquadView
+      bans={discipline?.bans}
       formation={squad.formation}
       overall={available.overall}
       viableFormations={new Map(viable.map(option => [option.formation, option.overall]))}
@@ -84,5 +77,5 @@ export default function NationSquad({ code, team = "senior" }: { code: string; t
       formationNote={godMode ? note : note + " Enable God Mode to choose a different one."}
       linkPlayers
     />
-  </div>;
+  );
 }

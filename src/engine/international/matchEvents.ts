@@ -1,5 +1,5 @@
 import { POSITION_GROUP } from "../players/positions";
-import { pickRandom, shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
+import { shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
 import type { Player, Position } from "../players/types";
 import type { CardEvent, GoalEvent, MatchSide, SubstitutionEvent } from "./types";
 
@@ -8,6 +8,7 @@ type MatchPlayer = Pick<Player, "id" | "position" | "overall">;
 /** The players a nation brought to a match: the starting XI and the substitutes' bench. */
 export interface MatchSquad<P extends MatchPlayer = Player> {
   starters: P[];
+  positions?: readonly (Position | null)[];
   bench: P[];
 }
 
@@ -78,12 +79,25 @@ function planSubstitutions<P extends MatchPlayer>(squad: MatchSquad<P>): Planned
 
   const plan: PlannedSubstitution<P>[] = [];
   for (const minute of minutes) {
-    const on = pickRandom(availableOn);
-    availableOn.splice(availableOn.indexOf(on), 1);
+    const onIndex = randInt(0, availableOn.length - 1);
+    const on = availableOn[onIndex];
+    availableOn.splice(onIndex, 1);
     const group = POSITION_GROUP[on.position];
     const off = weightedPickBy(availableOff, player => POSITION_GROUP[player.position] === group ? 3 : 1) ?? availableOff[0];
     availableOff.splice(availableOff.indexOf(off), 1);
     plan.push({ minute, off, on });
+  }
+  // Extra windows draw from the same remaining players in their original order.
+  const extra = randInt(0, MAX_EXTRA_SUBSTITUTIONS);
+  if (extra) {
+    const windows = Array.from({ length: randInt(1, MAX_EXTRA_WINDOWS) },
+      () => randInt(EXTRA_WINDOW_FIRST_MINUTE, EXTRA_WINDOW_LAST_MINUTE));
+    for (let i = 0; i < extra && availableOff.length && availableOn.length; i++) {
+      plan.push({ minute: windows[i % windows.length],
+        off: availableOff.splice(randInt(0, availableOff.length - 1), 1)[0],
+        on: availableOn.splice(randInt(0, availableOn.length - 1), 1)[0] });
+    }
+    plan.sort((a, b) => a.minute - b.minute);
   }
   return plan;
 }
@@ -133,18 +147,39 @@ function pickGoalMinutes(homeGoals: number, awayGoals: number, isKnockout: boole
   return { goalMinutes: [...regulation, ...extra], extraTimeGoals };
 }
 
-/**
- * Whether `player` is on the pitch at `minute`: a starter until the minute they are replaced, a
- * substitute only after the minute they come on. (A substitution always happens strictly before any
- * goal its substitute is credited with, and a replaced player never scores after leaving.)
- */
-function isOnPitch<P extends MatchPlayer>(player: P, minute: number, squad: MatchSquad<P>, plan: PlannedSubstitution<P>[]): boolean {
-  if (squad.starters.includes(player)) {
-    const replacedAt = plan.find(substitution => substitution.off === player)?.minute;
-    return replacedAt === undefined || minute < replacedAt;
+// Build the participation intervals once, in starter then bench order. Keep
+// appearance records in substitution order for caps and nationality commitments.
+function participation<P extends MatchPlayer>({ squad, plan, sentOff }: SideDraft<P>, duration: number) {
+  const { starters, bench } = squad;
+  const players = starters.slice();
+  const minutes = new Array<number>(players.length).fill(duration);
+  const left = new Array<number>(starters.length + bench.length).fill(Infinity);
+  const entered = new Array<number>(bench.length).fill(Infinity);
+  for (const { off, on, minute } of plan) {
+    const offIndex = starters.indexOf(off);
+    left[offIndex] = minutes[offIndex] = minute;
+    entered[bench.indexOf(on)] = minute;
+    players.push(on);
+    minutes.push(duration - minute);
   }
-  const cameOnAt = plan.find(substitution => substitution.on === player)?.minute;
-  return cameOnAt !== undefined && minute > cameOnAt;
+  for (const card of sentOff) {
+    const index = players.findIndex(p => p.id === card.playerId);
+    const slot = index < starters.length ? index : starters.length + bench.indexOf(players[index]);
+    left[slot] = card.minute;
+    minutes[index] = card.minute - (index < starters.length ? 0 : plan[index - starters.length].minute);
+  }
+
+  function onPitch(minute: number): P[] {
+    const result: P[] = [];
+    for (let i = 0; i < starters.length; i++) {
+      if (minute < left[i]) result.push(starters[i]);
+    }
+    for (let i = 0; i < bench.length; i++) {
+      if (entered[i] < minute && minute < left[starters.length + i]) result.push(bench[i]);
+    }
+    return result;
+  }
+  return { players, minutes, onPitch };
 }
 
 function pickInvolved<P extends MatchPlayer>(
@@ -173,19 +208,6 @@ const CARD_WEIGHT: Record<Position, number> = {
 function planSide<P extends MatchPlayer>(squad: MatchSquad<P>, side: MatchSide, cards: CardEvent[],
   intensity: number): SideDraft<P> {
   const plan = planSubstitutions(squad);
-  const extra = randInt(0, MAX_EXTRA_SUBSTITUTIONS);
-  if (extra) {
-    const off = squad.starters.filter(p => p.position !== "GK" && !plan.some(s => s.off === p));
-    const on = squad.bench.filter(p => p.position !== "GK" && !plan.some(s => s.on === p));
-    const windows = Array.from({ length: randInt(1, MAX_EXTRA_WINDOWS) },
-      () => randInt(EXTRA_WINDOW_FIRST_MINUTE, EXTRA_WINDOW_LAST_MINUTE));
-    for (let i = 0; i < extra && off.length && on.length; i++) {
-      plan.push({ minute: windows[i % windows.length], off: off.splice(randInt(0, off.length - 1), 1)[0],
-        on: on.splice(randInt(0, on.length - 1), 1)[0] });
-    }
-    plan.sort((a, b) => a.minute - b.minute);
-  }
-
   const draft: SideDraft<P> = { squad, plan, sentOff: [], penalty: 0 };
   const minutes: number[] = [];
   for (let i = 0; i < 6; i++) {
@@ -244,12 +266,9 @@ export function planMatch<P extends MatchPlayer>(home: MatchSquad<P>, away: Matc
   return { sides, cards };
 }
 
-function bookPenalty<P extends MatchPlayer>(side: MatchSide, minute: number, draft: SideDraft<P>, cards: CardEvent[]) {
-  // Select a previously unplanned booking so a penalty can't retroactively
-  // change a dismissal or invalidate a later substitution.
-  const { squad, plan } = draft;
-  const candidates = squad.starters.concat(squad.bench).filter(p =>
-    isOnPitch(p, minute, squad, plan) && !cards.some(c => c.side === side && c.playerId === p.id));
+function bookPenalty<P extends MatchPlayer>(side: MatchSide, minute: number, onPitch: P[], cards: CardEvent[]) {
+  // Don't retroactively change a planned dismissal or substitution.
+  const candidates = onPitch.filter(p => !cards.some(c => c.side === side && c.playerId === p.id));
   const player = weightedPickBy(candidates, p => CARD_WEIGHT[p.position]);
   if (player) cards.push({ minute, side, playerId: player.id, type: "yellow", penalty: true });
 }
@@ -295,18 +314,17 @@ export function generateMatchDetails<P extends MatchPlayer>(
       if (!goalMinutes.includes(later)) goalMinutes[i] = later;
     }
   }
+  const duration = extraTimeGoals > 0 ? EXTRA_TIME_MATCH_MINUTES : MATCH_MINUTES;
+  const appearances = {
+    home: participation(sides.home, duration),
+    away: participation(sides.away, duration)
+  };
   const goals: GoalEvent[] = [];
   goalSides.forEach((side, index) => {
     const minute = goalMinutes[index];
-    const { squad, plan, sentOff } = sides[side];
+    const { squad } = sides[side];
     const opponent = side === "home" ? "away" : "home";
-    const onPitch: P[] = [];
-    for (const players of [squad.starters, squad.bench]) {
-      for (const player of players) {
-        if (isOnPitch(player, minute, squad, plan) &&
-          !sentOff.some(card => card.playerId === player.id && card.minute <= minute)) onPitch.push(player);
-      }
-    }
+    const onPitch = appearances[side].onPitch(minute);
     if (random() < PENALTY_CHANCE) {
       // Penalties are scored by the best outfield player on the pitch and are never assisted.
       let taker: P | undefined;
@@ -314,7 +332,7 @@ export function generateMatchDetails<P extends MatchPlayer>(
         if (player.position !== "GK" && (!taker || player.overall > taker.overall)) taker = player;
       }
       if (taker) {
-        if (random() < 0.4) bookPenalty(opponent, minute, sides[opponent], cards);
+        if (random() < 0.4) bookPenalty(opponent, minute, appearances[opponent].onPitch(minute), cards);
         goals.push({ minute, side, scorerId: taker.id, assistId: null, penalty: true });
         return;
       }
@@ -327,7 +345,11 @@ export function generateMatchDetails<P extends MatchPlayer>(
   goals.sort((a, b) => a.minute - b.minute || (a.side === b.side ? 0 : a.side === "home" ? -1 : 1));
 
   cards.sort((a, b) => a.minute - b.minute || Number(!!a.penalty) - Number(!!b.penalty));
-  const involvedIds = new Set(goals.flatMap(goal => [goal.scorerId, goal.assistId]));
+  const involvedIds = new Set<string>();
+  for (const goal of goals) {
+    involvedIds.add(goal.scorerId);
+    if (goal.assistId) involvedIds.add(goal.assistId);
+  }
   for (const card of cards) involvedIds.add(card.playerId);
   const substitutions: SubstitutionEvent[] = [];
   for (const side of ["home", "away"] as MatchSide[]) {
@@ -338,27 +360,6 @@ export function generateMatchDetails<P extends MatchPlayer>(
     }
   }
   
-  const matchMinutes = extraTimeGoals > 0 ? EXTRA_TIME_MATCH_MINUTES : MATCH_MINUTES;
-  const appearanceInfoOf = (side: MatchSide): { players: P[]; minutes: number[] } => {
-    const plans = sides[side].plan;
-    const players = [...sides[side].squad.starters];
-    const minutes = new Array<number>(players.length).fill(matchMinutes);
-    for (const { on, minute } of plans) {
-      players.push(on);
-      minutes.push(matchMinutes - minute);
-    }
-    for (const substitution of plans) {
-      const offIndex = players.findIndex(player => player.id === substitution.off.id);
-      if (offIndex >= 0) minutes[offIndex] = substitution.minute;
-    }
-    for (const card of sides[side].sentOff) {
-      const entered = plans.find(sub => sub.on.id === card.playerId)?.minute ?? 0;
-      minutes[players.findIndex(player => player.id === card.playerId)] = card.minute - entered;
-    }
-    return { players, minutes };
-  };
-  const homeAppearances = appearanceInfoOf("home");
-  const awayAppearances = appearanceInfoOf("away");
   const goalkeeperOf = (side: MatchSide) => sides[side].squad.starters.find(player =>
     player.position === "GK" && !sides[side].sentOff.some(card => card.playerId === player.id)) ?? null;
 
@@ -366,8 +367,8 @@ export function generateMatchDetails<P extends MatchPlayer>(
     goals,
     cards,
     substitutions,
-    appearances: { home: homeAppearances.players, away: awayAppearances.players },
-    minutesPlayed: { home: homeAppearances.minutes, away: awayAppearances.minutes },
+    appearances: { home: appearances.home.players, away: appearances.away.players },
+    minutesPlayed: { home: appearances.home.minutes, away: appearances.away.minutes },
     cleanSheets: {
       home: awayGoals === 0 ? goalkeeperOf("home") : null,
       away: homeGoals === 0 ? goalkeeperOf("away") : null

@@ -6,6 +6,7 @@ import type { ArenaTeam } from "./types";
 export function getArenaMatchSquad(squad: SquadFileRoster) {
   return {
     starters: squad.startingXI.flatMap(slot => slot.player ?? []),
+    positions: squad.startingXI.filter(slot => slot.player).map(slot => slot.slot),
     bench: squad.substitutes
   };
 }

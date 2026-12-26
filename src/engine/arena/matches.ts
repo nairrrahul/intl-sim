@@ -28,7 +28,8 @@ export function playSquadMatch(
     const tie = firstLeg ? resolveTwoLeggedTie(away, home, firstLeg, score) : null;
     const penalties = tie ? secondLegShootout(tie.shootout) : decider?.shootout;
     const goalInfo = createGoalInfo(homeGoals, awayGoals);
-    if (prepared) {
+    if (prepared && hosts && visitors) {
+      goalInfo.startingPositions = { home: hosts.positions, away: visitors.positions };
       const details = generateMatchDetails(homeGoals, awayGoals,
         prepared.sides.home.squad, prepared.sides.away.squad, knockout, prepared);
       goalInfo.cards = details.cards;

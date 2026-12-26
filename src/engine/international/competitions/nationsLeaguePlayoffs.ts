@@ -4,6 +4,33 @@ import { getKnockoutLosers } from "./competitionFixtures";
 import type { KnockoutRound, TwoLeggedTie } from "./competitionFixtures";
 import { rankDivisionTeams } from "./nationsLeague";
 import type { NationsLeagueEdition } from "./nationsLeague";
+import { isForbiddenUefaPairing } from "./uefaDrawRestrictions";
+
+// At most four ties. Keep the seeded opponents where possible, then change
+// as few ties as possible among draws with the fewest forbidden matchups.
+export function playoffOpponents(teams: string[], preferred: string[]): string[] {
+  let best = preferred;
+  let fewestForbidden = Infinity, fewestChanges = Infinity;
+  const draw: string[] = [];
+  function search(forbidden: number, changes: number) {
+    if (forbidden > fewestForbidden || (forbidden === fewestForbidden && changes >= fewestChanges)) return;
+    const i = draw.length;
+    if (i === teams.length) {
+      best = [...draw];
+      fewestForbidden = forbidden;
+      fewestChanges = changes;
+      return;
+    }
+    for (const opponent of preferred) {
+      if (draw.includes(opponent)) continue;
+      draw.push(opponent);
+      search(forbidden + Number(isForbiddenUefaPairing(teams[i], opponent)), changes + Number(opponent !== preferred[i]));
+      draw.pop();
+    }
+  }
+  search(0, 0);
+  return best;
+}
 
 export interface NationsLeaguePlayoffs {
   seeds: string[];
@@ -26,14 +53,20 @@ function fixture(edition: NationsLeagueEdition, home: string, away: string,
 function knockoutRound(edition: NationsLeagueEdition, teams: string[]): InternationalRound {
   const knockout = edition.playoffs!.knockout;
   const label = (["Quarter-Finals", "Semi-Finals", "Final"] as const)[knockout.length];
-  const matches = [];
-  for (let i = 0; i < teams.length; i += 2) {
-    const home = teams[i], away = teams[i + 1];
-    matches.push({
-      id: `${edition.id}-${label}-${i / 2 + 1}`, home, away, winner: null,
-      fixture: fixture(edition, home, away, "knockout", knockout.length + 1, label)
-    });
+  const hosts = teams.filter((_, i) => i % 2 === 0);
+  const opponents = playoffOpponents(hosts, teams.filter((_, i) => i % 2 === 1));
+  // Semifinalists are unseeded, so the two nominal hosts can also meet.
+  if (teams.length === 4 && hosts.some((home, i) => isForbiddenUefaPairing(home, opponents[i]))
+    && !isForbiddenUefaPairing(hosts[0], hosts[1]) && !isForbiddenUefaPairing(opponents[0], opponents[1])) {
+    [hosts[1], opponents[0]] = [opponents[0], hosts[1]];
   }
+  const matches = hosts.map((home, i) => {
+    const away = opponents[i];
+    return {
+      id: `${edition.id}-${label}-${i + 1}`, home, away, winner: null,
+      fixture: fixture(edition, home, away, "knockout", knockout.length + 1, label)
+    };
+  });
   knockout.push({ label, matches });
   return {
     kind: "nationsLeague", playoff: "knockout", leftOut: null,
@@ -48,8 +81,10 @@ export function startNationsLeaguePlayoffs(edition: NationsLeagueEdition): Inter
   const c = rankDivisionTeams(edition, "C");
   const seeds = a.slice(0, 8).map(row => row.code);
   function pair(key: "AB" | "BC", incumbents: typeof a, challengers: typeof a): TwoLeggedTie[] {
+    const opponents = playoffOpponents(incumbents.map(row => row.code),
+      challengers.slice(0, incumbents.length).map(row => row.code).reverse());
     return incumbents.map(({ code: team2 }, index) => {
-      const team1 = challengers[incumbents.length - 1 - index].code;
+      const team1 = opponents[index];
       const id = `${edition.id}-${key}-${index + 1}`;
       return {
         id, team1, team2, winner: null,

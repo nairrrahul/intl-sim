@@ -1,3 +1,4 @@
+import type { Position } from "../players/types";
 import type { CompetitionName, CompetitionStage } from "./competitionStages";
 import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
 import type { Scoreline } from "../match/types";
@@ -130,6 +131,8 @@ export interface MatchGoalInfo {
   goals: GoalEvent[];
   cards?: CardEvent[];
   startingXI?: Record<MatchSide, string[]>;
+  /** Matchday formation slots in startingXI order, independent of primary positions. */
+  startingPositions?: Record<MatchSide, readonly (Position | null)[]>;
 
   /** Players who appeared, per side (only recorded for tournament matches, to power competition stats). */
   appearances: Record<MatchSide, string[]>;
