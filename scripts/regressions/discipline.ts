@@ -108,5 +108,7 @@ export function checkDiscipline() {
       }
     }
     assert.ok(penaltyBookings && dismissals && secondYellows);
+    // Standard competitive matches should average roughly five dismissals per 100.
+    assert.ok(dismissals >= 65 && dismissals <= 155, `Unexpected dismissals in 2,000 matches: ${dismissals}`);
   });
 }

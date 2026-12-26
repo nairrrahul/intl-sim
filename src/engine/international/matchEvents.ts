@@ -201,6 +201,9 @@ interface SideDraft<P extends MatchPlayer> {
   penalty: number;
 }
 
+const STRAIGHT_RED_CHANCE = 0.015; // Per side before match intensity.
+const SECOND_YELLOW_WEIGHT = 0.075; // Relative booking weight after a first yellow.
+
 const CARD_WEIGHT: Record<Position, number> = {
   GK: 0.15, CB: 1.35, RB: 1.2, LB: 1.2, CDM: 1.5, CM: 1.1, RM: 1, LM: 1,
   CAM: 0.85, RW: 0.75, LW: 0.75, ST: 0.8
@@ -214,7 +217,7 @@ function planSide<P extends MatchPlayer>(squad: MatchSquad<P>, side: MatchSide, 
   for (let i = 0; i < 6; i++) {
     if (random() < intensity / 3) minutes.push(1 + Math.floor(90 * random() ** 0.8));
   }
-  const straight = random() < 0.03 * intensity ? randInt(1, 90) : 0;
+  const straight = random() < STRAIGHT_RED_CHANCE * intensity ? randInt(1, 90) : 0;
   if (straight && !minutes.includes(straight)) minutes.push(straight);
   if (!minutes.length) return draft;
   minutes.sort((a, b) => a - b);
@@ -232,7 +235,7 @@ function planSide<P extends MatchPlayer>(squad: MatchSquad<P>, side: MatchSide, 
     const justChanged = cursor > 0 && plan[cursor - 1].minute === minute;
     const player = weightedPickBy(active, p => {
       if (justChanged && plan.some(sub => sub.on === p && sub.minute === minute)) return 0;
-      return CARD_WEIGHT[p.position] * (booked.includes(p) ? (red ? 0 : 0.15) : 1);
+      return CARD_WEIGHT[p.position] * (booked.includes(p) ? (red ? 0 : SECOND_YELLOW_WEIGHT) : 1);
     });
     if (!player) continue;
     const type = red ? "red" : booked.includes(player) ? "secondYellow" : "yellow";
