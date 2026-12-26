@@ -1,12 +1,15 @@
 import { useSearchParams } from "react-router-dom";
-import type { ArenaTeam } from "../../engine/arena/types";
+import { eligibleSquad } from "../../engine/international/discipline";
+import type { SquadFilePlayer } from "../../engine/save/squadFile";
+import type { Arena, ArenaTeam } from "../../engine/arena/types";
 import { getArenaMatchSquad, setArenaFormation } from "../../engine/arena/squads";
 import { getOptimizedViableFormations } from "../../engine/international/squads/squadSelection";
 import { Empty, OvrBadge, PageHeader, Panel } from "../components/common";
 import { FlagIcon } from "../components/FlagIcon";
 import { SquadView } from "../components/SquadView";
 
-export function ArenaSquads({ teams, youth, canChangeFormations, onChange }: {
+export function ArenaSquads({ teams, discipline, youth, canChangeFormations, onChange }: {
+  discipline?: Arena["discipline"];
   teams: ReadonlyMap<string, ArenaTeam>; youth?: boolean; canChangeFormations: boolean; onChange: () => void;
 }) {
   const [params, setParams] = useSearchParams();
@@ -16,6 +19,11 @@ export function ArenaSquads({ teams, youth, canChangeFormations, onChange }: {
   const squad = selected.squad;
   const imported = selected.importedSquad?.squad ?? squad;
   const roster = imported && getArenaMatchSquad(imported);
+  const team = discipline?.[selected.code];
+  const available = squad && eligibleSquad(getArenaMatchSquad(squad), squad.formation, selected.overall, team);
+  const banned = roster && [...roster.starters, ...roster.bench].filter(player => team?.bans[player.id]);
+  const view = (player: SquadFilePlayer) =>
+    ({ ...player, warned: !!team?.warnings.arena?.players[player.id] });
   const viable = roster ? getOptimizedViableFormations([...roster.starters, ...roster.bench], "xi") : [];
   const changeFormation = (formation: string | null) => {
     if (setArenaFormation(selected, formation)) onChange();
@@ -38,16 +46,19 @@ export function ArenaSquads({ teams, youth, canChangeFormations, onChange }: {
               {squad && <p className="text-sm text-navy-300">{squad.formation}</p>}
             </div>
           </div>
-          {selected.overall > 0 && <OvrBadge value={selected.overall} />}
+          {selected.overall > 0 && <OvrBadge value={available?.overall ?? selected.overall} />}
         </div>
       </Panel>
-      {squad ? (
+      {banned?.map(player => <p key={player.id} className="mb-2 text-sm text-red-400">
+        {player.name} · Suspended for {team!.bans[player.id].remaining} {team!.bans[player.id].remaining === 1 ? "match" : "matches"}
+      </p>)}
+      {squad && available ? (
         <SquadView
           formation={squad.formation}
-          overall={selected.overall}
+          overall={available.overall}
           viableFormations={new Map(viable.map(option => [option.formation, option.overall]))}
-          slots={squad.startingXI.map(slot => slot.player)}
-          substitutes={squad.substitutes}
+          slots={banned?.length ? available.starters.map(view) : squad.startingXI.map(slot => slot.player && view(slot.player))}
+          substitutes={available.bench.map(view)}
           onSelectFormation={canChangeFormations ? changeFormation : undefined}
           reset={canChangeFormations && selected.importedSquad
             ? { label: "Restore Imported XI", onClick: () => changeFormation(null) } : undefined}

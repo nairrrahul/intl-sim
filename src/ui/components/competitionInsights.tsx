@@ -98,6 +98,8 @@ export function StatsTab(props: { competition: CompetitionKey; edition: CupEditi
     <div className="grid gap-6 xl:grid-cols-3 md:grid-cols-2">
       <LeaderPanel title="Most goals" valueLabel="Goals" leaders={leaders.goals} playersById={playersById} />
       <LeaderPanel title="Most assists" valueLabel="Assists" leaders={leaders.assists} playersById={playersById} />
+      {leaders.yellowCards && <LeaderPanel title="Most yellow cards" valueLabel="Yellows" leaders={leaders.yellowCards} playersById={playersById} />}
+      {leaders.redCards && <LeaderPanel title="Most red cards" valueLabel="Reds" leaders={leaders.redCards} playersById={playersById} />}
       <LeaderPanel title="Most clean sheets" valueLabel="Clean sheets" leaders={leaders.cleanSheets} playersById={playersById} />
     </div>
   );

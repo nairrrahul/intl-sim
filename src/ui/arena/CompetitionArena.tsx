@@ -30,6 +30,7 @@ export default function CompetitionArena() {
     title="Competition Arena"
     mainLabel="Competition"
     teams={arena?.teams}
+    discipline={arena?.discipline}
     youth={arena?.competition.teamCategory === "u20"}
     getMatches={() => arena?.stages.flatMap(stage => stage.days.flatMap(day => day.matches)) ?? []}
     onChange={onChange}

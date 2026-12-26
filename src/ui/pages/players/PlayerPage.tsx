@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { seasonDisplay } from "../../../engine/config";
+import { teamKey } from "../../../engine/international/discipline";
 import { getPlayer } from "../../../engine/game";
 import { getPlayerName } from "../../../engine/players/display";
 import { getSeniorNationCode, getYouthNationCode } from "../../../engine/players/nationality";
@@ -36,7 +37,14 @@ function capBreakdown(
 }
 
 function PlayerDetails({ player, godMode }: { player: Player; godMode: boolean }) {
+  const discipline = useGame().world.international.discipline;
   const details = [
+    ...[false, true].flatMap(youth => {
+      const code = youth ? getYouthNationCode(player) : getSeniorNationCode(player);
+      const ban = discipline?.[teamKey(code, youth)]?.bans[player.id];
+      return ban ? [{ label: youth ? "U20 suspension" : "Senior suspension",
+        value: <span className="text-red-400">{ban.remaining} competitive {ban.remaining === 1 ? "match" : "matches"} left</span> }] : [];
+    }),
     { label: "Primary nationality", value: <NationTag code={player.primaryNationality} label="name" /> },
     { label: "Secondary nationality", value: player.secondaryNationality
       ? <NationTag code={player.secondaryNationality} label="name" />

@@ -215,13 +215,15 @@ function recordKnockoutWinner(state: InternationalState, match: InternationalMat
 // ---------------------------------------------------------------------------
 
 /** Plays one fixture: simulates it, updates both nations' ranking points and records its result. */
-export function playMatch(state: InternationalState, match: InternationalMatch): void {
+export function playMatch(state: InternationalState, match: InternationalMatch, homeOverall?: number, awayOverall?: number): void {
   const home = state.nations[match.home];
   const away = state.nations[match.away];
   const youth = isYouthMatch(match);
   const homeTeam = toMatchTeam(state, match.home, youth);
   const awayTeam = toMatchTeam(state, match.away, youth);
 
+  if (homeOverall !== undefined) homeTeam.overall = Math.max(1, homeOverall);
+  if (awayOverall !== undefined) awayTeam.overall = Math.max(1, awayOverall);
   const { score, decider } = simulateFixtureResult(homeTeam, awayTeam, match.kind, isKnockoutMatch(match), match.rigged);
   const { homeGoals, awayGoals } = score;
   const tie = resolveSecondLeg(state, match, score);

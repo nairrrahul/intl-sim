@@ -29,7 +29,7 @@
           "matchdays": 7
         }
       ],
-      "players": 25637,
+      "players": 25638,
       "completedFinals": {
         "worldCup": [],
         "euro": [],
@@ -37,13 +37,13 @@
         "goldCup": [
           [
             "GC-2026-IW6",
-            "MEX"
+            "CAN"
           ]
         ],
         "afcon": [
           [
             "AFCON-2026-1",
-            "ALG"
+            "SEN"
           ]
         ],
         "afcCup": [
@@ -56,10 +56,10 @@
         "confedCup": [],
         "u20WorldCup": []
       },
-      "fixtures": "6596f851198337235388e84f65ca439525206836c24658767cb8b581ec05dde0",
-      "finals": "d4b67cafabd735324e6b32fe9a0731fe91c90eaf148a950d94a59b6facbede75",
-      "qualifiers": "d3906367352a182ac54dfdf5f515a7f42c853f85a2fc8fe135bf83a6ee7f314f",
-      "careers": "94581da92a08bdad8d8f84a38ae3e7c1637fc4e0b7d42a8618fa308134c46bb5"
+      "fixtures": "175ceac2bc9e57378acd4e3a9b0f0c8db73aba7627a2d80ea94d515cd346a2b4",
+      "finals": "f79bbbe28f0782207b5738d24599b006909ccf7fb35c8fd403a0d6af2d5b9cd4",
+      "qualifiers": "2e31676183c2bf1ea509ec5cd824e3514ef9725d8b3a5dac1b97cbd912ddc58d",
+      "careers": "18e73ecabcc7d30411ae99fab7420a6eaaa508ef5c4a47c96c7648568edcdacb"
     },
     {
       "year": 2027,
@@ -89,31 +89,31 @@
           "matchdays": 7
         }
       ],
-      "players": 27555,
+      "players": 27498,
       "completedFinals": {
         "worldCup": [],
         "euro": [
           [
             "EURO-2027",
-            "ESP"
+            "ENG"
           ]
         ],
         "copaAmerica": [
           [
             "COPA-2027-IW6",
-            "BRA"
+            "ARG"
           ]
         ],
         "goldCup": [
           [
             "GC-2026-IW6",
-            "MEX"
+            "CAN"
           ]
         ],
         "afcon": [
           [
             "AFCON-2026-1",
-            "ALG"
+            "SEN"
           ]
         ],
         "afcCup": [
@@ -131,10 +131,10 @@
         "confedCup": [],
         "u20WorldCup": []
       },
-      "fixtures": "d9ddc64a9540080946568af3e30ee2690183c2d0dbc9ab6cfaaecc89c86a5418",
-      "finals": "8ca470ca5fcb3a5d4730f7cbcc107d993492210ae3cd6dbf9b5f44ff7867a6c4",
-      "qualifiers": "a5922370c5cf6832d27cd9fcb55513ab0473aa99305b5a478163580395b880ba",
-      "careers": "c23690c8c9dc8bf36bcff4793a8fd68fefb1421ae8d869047d0b1f497bfb3923"
+      "fixtures": "53a81dc83fda4534c08b5549a02f2b5bc201b350be2f6fe5430454d248fd8d88",
+      "finals": "e78ad7e709cbb53075cc6b5c73d64fc30a9a24fa6970095692aa77c6d210df79",
+      "qualifiers": "2018b09cd01043077d811da4bc836f91e92c28c8cd774ec7694b129a2fe9c9b9",
+      "careers": "80f7a8a1ecbef767d223d01d6b5b6fa6eadfe800945ad5cb7a3b216cb00067e8"
     },
     {
       "year": 2028,
@@ -164,39 +164,39 @@
           "matchdays": 7
         }
       ],
-      "players": 29366,
+      "players": 29333,
       "completedFinals": {
         "worldCup": [],
         "euro": [
           [
             "EURO-2027",
-            "ESP"
+            "ENG"
           ]
         ],
         "copaAmerica": [
           [
             "COPA-2027-IW6",
-            "BRA"
+            "ARG"
           ]
         ],
         "goldCup": [
           [
             "GC-2026-IW6",
-            "MEX"
+            "CAN"
           ],
           [
             "GC-2028-IW6",
-            "CAN"
+            "USA"
           ]
         ],
         "afcon": [
           [
             "AFCON-2026-1",
-            "ALG"
+            "SEN"
           ],
           [
             "AFCON-2028-2",
-            "MAR"
+            "COD"
           ]
         ],
         "afcCup": [
@@ -219,10 +219,10 @@
           ]
         ]
       },
-      "fixtures": "434c9a3222fe73af445eba0f0e37ac10be9e5c1befb4eb87f3b2140c7f1afc9d",
-      "finals": "ecbf3b95d66a869255f4b042c19a8cbec94478a1401bea8a3391c11c00e17c34",
-      "qualifiers": "957c830a605a9929e7224d5f3b00c5527e382aa96471a5e6c00ca9a4293e1679",
-      "careers": "df18c3e962084abf8b0d90d7721c441187e7fc1b53409e41e36d816ca62b183f"
+      "fixtures": "0addcaf8c90a1a278e7e9d46ed760ad0d30b4f8db77492eb64a8b324c07e164c",
+      "finals": "6f40184f31f7bd4ec4ad77b895bf9e61b8de219e43937bd057f5b98bdb805cdf",
+      "qualifiers": "6a5d5db66a3ff7e5d38d662f4e9f72f5d200665b16066ac53629da062170d463",
+      "careers": "c79f7ab164c5202c37932ea47266875df59f5fa174d7bc03b0d30eec4abbbfec"
     },
     {
       "year": 2029,
@@ -252,7 +252,7 @@
           "matchdays": 8
         }
       ],
-      "players": 31128,
+      "players": 31108,
       "completedFinals": {
         "worldCup": [
           [
@@ -263,33 +263,33 @@
         "euro": [
           [
             "EURO-2027",
-            "ESP"
+            "ENG"
           ]
         ],
         "copaAmerica": [
           [
             "COPA-2027-IW6",
-            "BRA"
+            "ARG"
           ]
         ],
         "goldCup": [
           [
             "GC-2026-IW6",
-            "MEX"
+            "CAN"
           ],
           [
             "GC-2028-IW6",
-            "CAN"
+            "USA"
           ]
         ],
         "afcon": [
           [
             "AFCON-2026-1",
-            "ALG"
+            "SEN"
           ],
           [
             "AFCON-2028-2",
-            "MAR"
+            "COD"
           ]
         ],
         "afcCup": [
@@ -312,10 +312,10 @@
           ]
         ]
       },
-      "fixtures": "af62aeca3c8399263ec94dd216ab912db5379845d5b6f4da180dfc08e3ca8929",
-      "finals": "3afd45f932c67dcf9ccb6a88bef99dccf21632686f2042ac2c7b38b6517e27ff",
-      "qualifiers": "c1062953a32cd2de891225ef5c8ce2529433f55a55950d53bbebf430c4a94025",
-      "careers": "b3e4179a8acc0424ddad9152b0c7d8989c92ecfc39645811d0b3a4e202f08abb"
+      "fixtures": "0e6920571bb7bddd3bbbb7866f7f9945289e2cc2555167727605db5c6dbf1f99",
+      "finals": "0c7754bc03d3edb337c36d28dfdb96e9cb06dbee3df26748ac7ab85bf1f6f91e",
+      "qualifiers": "6fa5f8c57a92cc331896a7becb12c8413a73a956ddee17cd1b1e71512d6d720a",
+      "careers": "02e8d0893c0f17ea01455b7b4eab60439624338599880fd84e7c0c8ba3b9f789"
     },
     {
       "year": 2030,
@@ -345,7 +345,7 @@
           "matchdays": 7
         }
       ],
-      "players": 32757,
+      "players": 32743,
       "completedFinals": {
         "worldCup": [
           [
@@ -356,23 +356,23 @@
         "euro": [
           [
             "EURO-2027",
-            "ESP"
+            "ENG"
           ]
         ],
         "copaAmerica": [
           [
             "COPA-2027-IW6",
-            "BRA"
+            "ARG"
           ]
         ],
         "goldCup": [
           [
             "GC-2026-IW6",
-            "MEX"
+            "CAN"
           ],
           [
             "GC-2028-IW6",
-            "CAN"
+            "USA"
           ],
           [
             "GC-2030-IW6",
@@ -382,15 +382,15 @@
         "afcon": [
           [
             "AFCON-2026-1",
-            "ALG"
+            "SEN"
           ],
           [
             "AFCON-2028-2",
-            "MAR"
+            "COD"
           ],
           [
             "AFCON-2030-1",
-            "MAR"
+            "CIV"
           ]
         ],
         "afcCup": [
@@ -422,14 +422,14 @@
           ],
           [
             "U20WC-2030-IW4",
-            "ENG"
+            "SEN"
           ]
         ]
       },
-      "fixtures": "5d066ccc90e832bd31d0c5c818b42f6e20a662ddcb52bf65c62fda8afa726988",
-      "finals": "a40b512d0840576d65c0a9d1f123acc9a79aaedee9ed37a1d891d7b23cabd991",
-      "qualifiers": "14a1a9a309d949fbc949f36b2cecfdde08aae9514d8074e7781440faa2e73eb9",
-      "careers": "fb1840880cee729ed5ba61c6733fd5ac2f09fdba310cfaa7ea28a1595dde5b6d"
+      "fixtures": "a196b998a4fe516d28126eee30f3a9b492ba4077ea4ca2054fd2e6d35f89d5ac",
+      "finals": "6c7bb52e8b54ac5d05a7dddf1794430ade907b0dc0eee5dc48c377869cf42d1e",
+      "qualifiers": "5906860a8e67230ffc3de62bce80aa44fe382133b7a6bca74cb73c73a65f6ea6",
+      "careers": "6edfdb87358b3094f81f65f6e348c201677a86702345c468f1890887b5e2e51e"
     }
   ]
 }

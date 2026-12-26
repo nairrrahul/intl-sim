@@ -8,6 +8,7 @@ import { getFinals, getPlayoff, getStage } from "../../../../engine/internationa
 import { getMatchStage } from "../../../matchStageLabels";
 import { getCompetitionNameForKind, getLinkFromKind } from "../../../competitions";
 import { Empty, NationLink, Panel, SeasonSelect } from "../../../components/common";
+import { DisciplineCard } from "../../../components/DisciplineCard";
 import { useMatchInteractions } from "../../../components/matchInteractions";
 import { signed } from "../../../format";
 
@@ -57,7 +58,10 @@ export function NationMatches(props: { code: string; team?: "senior" | "u20" }) 
                         ) : fixture.kind}
                       </td>
                       <td className="text-xs text-navy-300">{getMatchStage(fixture, match.scheduled) ?? "–"}</td>
-                      <td><NationLink code={match.opponent} /></td>
+                      <td><NationLink code={match.opponent} />
+                        {fixture.goalInfo?.cards?.some(c => fixture[c.side] === match.opponent && c.type !== "yellow") &&
+                          <DisciplineCard type="red" />}
+                      </td>
                       <td className="text-xs text-navy-300">
                         {(
                           getFinals(match.match) ||
@@ -72,6 +76,8 @@ export function NationMatches(props: { code: string; team?: "senior" | "u20" }) 
                               {match.outcome === "win" ? "W" : match.outcome === "loss" ? "L" : "D"}
                             </span>
                             {match.goalsFor}-{match.goalsAgainst}
+                            {fixture.goalInfo?.cards?.some(c => fixture[c.side] === props.code && c.type !== "yellow") &&
+                              <DisciplineCard type="red" />}
                           </>
                         )}
                         {!match.scheduled && match.penaltyShootout && (

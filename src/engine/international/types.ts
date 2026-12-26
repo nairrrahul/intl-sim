@@ -58,6 +58,21 @@ export interface NationTeam {
 
 export type MatchSide = "home" | "away";
 
+export interface CardEvent {
+  minute: number;
+  side: MatchSide;
+  playerId: string;
+  type: "yellow" | "secondYellow" | "red";
+  penalty?: boolean;
+  ban?: number;
+}
+
+export interface TeamDiscipline {
+  bans: Record<string, { remaining: number; reason: CardEvent["type"] }>;
+  // Only the current edition of each competition phase needs to be retained.
+  warnings: Record<string, { edition: string; players: Record<string, true> }>;
+}
+
 export interface GoalEvent {
   minute: number;
   /** Optional stoppage-time label retained from saves that include it. */
@@ -99,6 +114,8 @@ export interface StatLeaders {
   goals: StatLeader[];
   assists: StatLeader[];
   cleanSheets: StatLeader[];
+  yellowCards?: StatLeader[];
+  redCards?: StatLeader[];
 }
 
 /** Everything that is known about a match once it has been played. */
@@ -111,6 +128,8 @@ export interface MatchGoalInfo {
 
   /** Goals in minute order. */
   goals: GoalEvent[];
+  cards?: CardEvent[];
+  startingXI?: Record<MatchSide, string[]>;
 
   /** Players who appeared, per side (only recorded for tournament matches, to power competition stats). */
   appearances: Record<MatchSide, string[]>;
@@ -118,7 +137,7 @@ export interface MatchGoalInfo {
   /** Goalkeepers credited with a clean sheet, per side (tournament matches only). */
   cleanSheets: Partial<Record<MatchSide, string>>;
 
-  /** Substitutions relevant to goals and assists: those that brought on a goalscorer or assister. */
+  /** Substitutions relevant to goals, assists or cards. */
   substitutions: SubstitutionEvent[];
 }
 
@@ -327,6 +346,7 @@ export interface RankingSnapshot {
 }
 
 export interface InternationalState {
+  discipline?: Record<string, TeamDiscipline>;
   /** Editable, save-backed hosts for future international competition editions. */
   fixedCompetitionHosts: FixedCompetitionHosts;
   nations: Record<string, NationTeam>;

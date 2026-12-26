@@ -297,6 +297,8 @@ export function computeStatLeaders(
   const goals = new Map<string, number>();
   const assists = new Map<string, number>();
   const cleanSheets = new Map<string, number>();
+  const yellowCards = new Map<string, number>();
+  const redCards = new Map<string, number>();
   const games = new Map<string, number>();
   const nationOf = new Map<string, string>();
   const bump = (counter: Map<string, number>, id: string) => counter.set(id, (counter.get(id) ?? 0) + 1);
@@ -310,6 +312,10 @@ export function computeStatLeaders(
       }
       const keeper = match.goalInfo.cleanSheets[side];
       if (keeper) bump(cleanSheets, keeper);
+    }
+    for (const card of match.goalInfo.cards ?? []) {
+      if (card.type !== "red") bump(yellowCards, card.playerId);
+      if (card.type !== "yellow") bump(redCards, card.playerId);
     }
     for (const goal of match.goalInfo.goals) {
       bump(goals, goal.scorerId);
@@ -330,7 +336,8 @@ export function computeStatLeaders(
         a.playerId.localeCompare(b.playerId))
       .slice(0, LEADERS_SHOWN);
 
-  return { goals: leaders(goals), assists: leaders(assists), cleanSheets: leaders(cleanSheets) };
+  return { goals: leaders(goals), assists: leaders(assists), cleanSheets: leaders(cleanSheets),
+    yellowCards: leaders(yellowCards), redCards: leaders(redCards) };
 }
 
 // ---------------------------------------------------------------------------

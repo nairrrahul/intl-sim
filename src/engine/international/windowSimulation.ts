@@ -1,7 +1,8 @@
 import { getWindowCalendarYear } from "./calendar/windows";
 import { getWindowMatchdayCount } from "./lanes";
 import { freezeCompletedEditions, isTrackedTournamentMatch } from "./editionInsights";
-import { generateMatchDetails } from "./matchEvents";
+import { eligibleSquad, recordDiscipline, teamKey } from "./discipline";
+import { generateMatchDetails, planMatch } from "./matchEvents";
 import type { MatchSquad } from "./matchEvents";
 import { isKnockoutMatch, isYouthMatch, playMatch } from "./matchResolution";
 import { onRoundPlayed } from "./roundProgression";
@@ -51,20 +52,25 @@ function getU20MatchSquad(world: World, code: string, playersById: PlayersById):
  * Records who played, scored, assisted and kept a clean sheet. Senior matches count towards the players'
  * season history; U20 matches only count as U20 appearances (they are not senior caps).
  */
-function recordMatchDetails(match: InternationalMatch, window: WindowRecord, world: World, playersById: PlayersById): void {
+function recordMatchDetails(match: InternationalMatch, window: WindowRecord, world: World, playersById: PlayersById,
+  prepared: ReturnType<typeof planMatch<Player>>): void {
   const youth = isYouthMatch(match);
   const goalInfo = match.goalInfo!;
   const details = generateMatchDetails(
     goalInfo.homeGoals,
     goalInfo.awayGoals,
-    youth ? getU20MatchSquad(world, match.home, playersById) : getMatchSquad(window, match.home, playersById),
-    youth ? getU20MatchSquad(world, match.away, playersById) : getMatchSquad(window, match.away, playersById),
-    isKnockoutMatch(match)
+    prepared.sides.home.squad, prepared.sides.away.squad, isKnockoutMatch(match), prepared
   );
+  goalInfo.cards = details.cards;
+  goalInfo.startingXI = {
+    home: prepared.sides.home.squad.starters.map(p => p.id),
+    away: prepared.sides.away.squad.starters.map(p => p.id)
+  };
   goalInfo.goals = details.goals;
   goalInfo.substitutions = details.substitutions;
 
   for (const side of ["home", "away"] as const) {
+    recordDiscipline(world.international, match, side, youth, details.cards);
     const opponentNationCode = match[side === "home" ? "away" : "home"];
     for (let index = 0; index < details.appearances[side].length; index += 1) {
       const player = details.appearances[side][index];
@@ -79,6 +85,16 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
       });
       if (player.recentGames.length > 5) player.recentGames.shift();
     }
+  }
+
+  for (const card of details.cards) {
+    const player = playersById.get(card.playerId)!;
+    const recent = player.recentGames.at(-1);
+    if (recent) recent.card = card.type;
+    const row = !youth && getSeasonRow(player.progression, world.year);
+    if (!row) continue;
+    if (card.type !== "red") row.yellowCards = (row.yellowCards ?? 0) + 1;
+    if (card.type !== "yellow") row.redCards = (row.redCards ?? 0) + 1;
   }
 
   // Tournament matches also keep who played and who kept clean sheets, for the competition stats tab.
@@ -159,18 +175,30 @@ function playRound(
   rankings: LiveRanking
 ): void {
   for (const match of round.matches) {
-    if (!isYouthMatch(match)) {
+    const youth = isYouthMatch(match);
+    const state = world.international;
+    const select = (code: string) => {
+      const nation = state.nations[code];
+      const preferred = youth ? nation.u20 : nation;
+      const called = youth ? getU20MatchSquad(world, code, playersById) : getMatchSquad(window, code, playersById);
+      const team = match.kind === "friendly" ? undefined : state.discipline?.[teamKey(code, youth)];
+      return eligibleSquad(called, preferred.formation, preferred.overall, team);
+    };
+    const home = select(match.home);
+    const away = select(match.away);
+    const prepared = planMatch(home, away, match.kind === "friendly", isKnockoutMatch(match), home.overall - away.overall);
+    if (!youth) {
       match.matchChangeInfo = {
         homeRankBefore: rankings.rankOf(match.home),
         awayRankBefore: rankings.rankOf(match.away),
-        homeOverallBefore: world.international.nations[match.home].overall,
-        awayOverallBefore: world.international.nations[match.away].overall
+        homeOverallBefore: home.overall,
+        awayOverallBefore: away.overall
       };
     }
 
-    playMatch(world.international, match);
+    playMatch(state, match, home.overall - prepared.sides.home.penalty, away.overall - prepared.sides.away.penalty);
     if (!isYouthMatch(match)) rankings.update(match.home, match.away);
-    recordMatchDetails(match, window, world, playersById);
+    recordMatchDetails(match, window, world, playersById, prepared);
   }
   // Publish sporting results, downstream fields and trophies before freezing insights and rating effects.
   onRoundPlayed(world.international, window, round, (code, trophy, team) =>

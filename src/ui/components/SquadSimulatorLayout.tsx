@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
-import type { ArenaTeam } from "../../engine/arena/types";
+import type { Arena, ArenaTeam } from "../../engine/arena/types";
 import { clearMatchRig, setMatchRig } from "../../engine/international/matchInfo";
 import type { InternationalMatch } from "../../engine/international/types";
 import { ArenaSquads } from "../arena/ArenaSquads";
@@ -9,12 +9,13 @@ import { NationLinkDestination, PageHeader, Panel } from "./common";
 import { MatchInteractionsProvider } from "./MatchInteractionsProvider";
 import { TooltipLayer } from "./layout/TooltipLayer";
 
-export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, youth, getMatches, onChange, settings }: {
+export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, discipline, youth, getMatches, onChange, settings }: {
   root: string;
   title: string;
   mainLabel: string;
   main: ReactNode;
   teams: ReadonlyMap<string, ArenaTeam> | undefined;
+  discipline?: Arena["discipline"];
   youth?: boolean;
   getMatches: () => InternationalMatch[];
   onChange: () => void;
@@ -87,7 +88,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, yout
             <Routes>
               <Route index element={main} />
               <Route path="squads" element={teams
-                ? <ArenaSquads teams={teams} youth={youth} canChangeFormations={canChangeFormations} onChange={onChange} />
+                ? <ArenaSquads teams={teams} discipline={discipline} youth={youth} canChangeFormations={canChangeFormations} onChange={onChange} />
                 : <Navigate to={root} replace />} />
               <Route path="settings" element={<div className="max-w-3xl">
                 <PageHeader title="Settings" />

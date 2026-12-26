@@ -6,10 +6,12 @@ import { getMatchStage } from "../matchStageLabels";
 import { getPlayersById } from "../../engine/players/lookup";
 import { getPlayerName } from "../../engine/players/display";
 import { getCompetitionNameForKind } from "../competitions";
-import type { GoalEvent, InternationalMatch, MatchSide, SubstitutionEvent } from "../../engine/international/types";
+import { DisciplineCard } from "./DisciplineCard";
+import type { CardEvent, GoalEvent, InternationalMatch, MatchSide, SubstitutionEvent } from "../../engine/international/types";
 import { Modal, NationLink } from "./common";
 
 type TimelineEvent =
+  | { type: "card"; minute: number; side: MatchSide; card: CardEvent }
   | { type: "substitution"; minute: number; side: MatchSide; substitution: SubstitutionEvent }
   | { type: "goal"; minute: number; side: MatchSide; goal: GoalEvent };
 
@@ -49,8 +51,9 @@ function PenaltyKicks({ kicks, side }: { kicks: string[]; side: MatchSide }) {
 function buildTimeline(match: InternationalMatch): MatchTimeline {
   const events: TimelineEvent[] = [
     ...(match.goalInfo?.substitutions ?? []).map(substitution => ({ type: "substitution" as const, minute: substitution.minute, side: substitution.side, substitution })),
+    ...(match.goalInfo?.cards ?? []).map(card => ({ type: "card" as const, minute: card.minute, side: card.side, card })),
     ...(match.goalInfo?.goals ?? []).map(goal => ({ type: "goal" as const, minute: goal.minute, side: goal.side, goal }))
-  ].sort((a, b) => a.minute - b.minute || (a.type === b.type ? 0 : a.type === "substitution" ? -1 : 1));
+  ].sort((a, b) => a.minute - b.minute);
   const firstHalf = events.filter(e => e.minute >= 1 && e.minute <= 45);
   const secondHalf = events.filter(e => e.minute >= 46 && e.minute <= 90);
   const firstExtraTime = events.filter(e => e.minute >= 91 && e.minute <= 105);
@@ -84,9 +87,24 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
   const awayPens = countScored(match.awayPenalties);
   const shootout = match.homePenalties && match.awayPenalties;
   const stage = getMatchStage(match);
+  const totals = (side: MatchSide) => {
+    const cards = match.goalInfo?.cards?.filter(card => card.side === side) ?? [];
+    return <span className="text-xs tabular-nums">
+      <DisciplineCard type="yellow" />{cards.filter(c => c.type !== "red").length}
+      <DisciplineCard type="red" />{cards.filter(c => c.type !== "yellow").length}
+    </span>;
+  };
 
   const renderEvent = (event: TimelineEvent) => {
     const align = event.side === "home" ? "text-right" : "text-left";
+    if (event.type === "card") {
+      const { card } = event;
+      return <div className={align}>
+        <DisciplineCard type={card.type} />{playerLink(card.playerId)}
+        {card.penalty && <div className="text-xs text-navy-300">Conceded penalty</div>}
+        {card.ban && <div className="text-xs text-red-400">{card.ban}-match suspension</div>}
+      </div>;
+    }
     if (event.type === "goal") {
       return (
         <div className={align}>
@@ -124,6 +142,11 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
           {shootout && <div className="text-xs text-navy-300">{homePens} – {awayPens} on penalties</div>}
         </div>
         <div className="text-left text-lg font-semibold"><NationLink code={match.away} /></div>
+        {!!match.goalInfo?.cards?.length && <>
+          <div className="text-right">{totals("home")}</div>
+          <div className="text-center text-xs text-navy-300">Cards</div>
+          <div>{totals("away")}</div>
+        </>}
         {((match.goalInfo?.homeGoals != match.goalInfo?.awayGoals) && hasExtraTime) && 
           <div className="col-start-2 text-center text-[12px] uppercase tracking-widest text-navy-200 font-bold">A.E.T.</div>
         }
@@ -131,6 +154,14 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
 
       
 
+      {match.goalInfo?.startingXI && <details className="mb-3 text-sm">
+        <summary className="cursor-pointer text-center text-navy-200">Starting lineups</summary>
+        <div className="grid grid-cols-2 gap-5 py-2">
+          {(["home", "away"] as const).map(side => <div key={side} className={side === "home" ? "text-right" : ""}>
+            {match.goalInfo!.startingXI![side].map(id => <div key={id}>{playerLink(id)}</div>)}
+          </div>)}
+        </div>
+      </details>}
       {!hasDetails ? (
         <p className="text-center text-sm text-navy-300 py-6">Match details are not available for this match.</p>
       ) : (

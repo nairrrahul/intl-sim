@@ -29,6 +29,8 @@ export interface ProgressionEntry {
   assists: number;
   /** Clean sheets kept (goalkeepers only). */
   cleanSheets: number;
+  yellowCards?: number;
+  redCards?: number;
   /** Trophies won with the national team during the season (competition names). */
   trophies: string[];
 }
@@ -60,6 +62,7 @@ export interface InternationalCommitment {
 }
 
 export interface PlayerRecentGame {
+  card?: "yellow" | "secondYellow" | "red";
   opponentNationCode: string;
   /** The match window's month and calendar year. Older saves may lack this. */
   windowLabel?: string;

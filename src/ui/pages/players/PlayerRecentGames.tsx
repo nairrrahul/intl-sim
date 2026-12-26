@@ -1,4 +1,5 @@
 import type { Player } from "../../../engine/players/types";
+import { DisciplineCard } from "../../components/DisciplineCard";
 import { NationTag } from "../../components/common";
 import { getCompetitionNameForKind } from "../../competitions";
 import { OverviewCard } from "./OverviewCard";
@@ -37,7 +38,7 @@ export function RecentGames({ player }: { player: Player }) {
               <tr key={`${game.competitionKind}-${game.opponentNationCode}-${index}`}>
                 <td><NationTag code={game.opponentNationCode} label="name" /></td>
                 <td className="whitespace-nowrap">{game.windowLabel ?? "—"}</td>
-                <td className="num">{game.minutesPlayed}</td>
+                <td className="num">{game.card && <DisciplineCard type={game.card} />}{game.minutesPlayed}</td>
                 <td>{game.category === "u20" ? "U20" : "Senior"}</td>
                 <td>{getCompetitionNameForKind(game.competitionKind)}</td>
               </tr>

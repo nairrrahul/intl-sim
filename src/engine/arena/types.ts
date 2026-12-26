@@ -51,6 +51,7 @@ export type ArenaProgress =
   | { kind: "completed" }
   | { kind: "preparation-failed"; index: number; error: string };
 export type Arena = {
+  discipline?: import("../international/types").InternationalState["discipline"];
   competition: ArenaCompetition;
   teams: Map<string, ArenaTeam>;
   playableTeams: Set<string>;

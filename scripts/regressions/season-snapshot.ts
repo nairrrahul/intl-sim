@@ -15,7 +15,8 @@ function digest(value: unknown) {
 function matchResult(match: InternationalMatch) {
   const result = match.goalInfo;
   return [match.home, match.away, result?.homeGoals ?? null, result?.awayGoals ?? null,
-    result?.homeChange ?? null, result?.awayChange ?? null, match.homePenalties ?? null, match.awayPenalties ?? null];
+    result?.homeChange ?? null, result?.awayChange ?? null, match.homePenalties ?? null, match.awayPenalties ?? null,
+    result?.cards, result?.startingXI];
 }
 
 function groupResults(groups: InternationalCompetitionGroup[] | null) {

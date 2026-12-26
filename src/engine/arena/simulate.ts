@@ -89,7 +89,8 @@ export function retryArenaStage(arena: Arena): void {
 function playMatch(arena: Arena, stage: ArenaStage, fixture: ArenaMatch): ArenaMatch {
   const match = { ...fixture };
   const firstLeg = match.tie && stage.day === 1 ? stage.days[0].matches.find(first => first.tie === match.tie)?.goalInfo : undefined;
-  match.winner = playSquadMatch(match, arena.teams.get(match.home), arena.teams.get(match.away), match.decider, firstLeg);
+  match.winner = playSquadMatch(match, arena.teams.get(match.home), arena.teams.get(match.away), match.decider, firstLeg,
+    arena, stage.definition.kind === "knockout" && stage.days[stage.day].matches.length === 4);
   return match;
 }
 

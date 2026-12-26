@@ -1,9 +1,10 @@
+import { DisciplineCard } from "./DisciplineCard";
 import { FORMATIONS, getFormationLayoutSlots, getFormationRequirements } from "../../engine/players/formations";
 import { POSITION_GROUP } from "../../engine/players/positions";
 import type { Player } from "../../engine/players/types";
 import { Empty, OvrBadge, Panel, PlayerLink, PosBadge } from "./common";
 
-export type SquadViewPlayer = Pick<Player, "id" | "position" | "overall"> & { name: string; shortName?: string };
+export type SquadViewPlayer = Pick<Player, "id" | "position" | "overall"> & { name: string; shortName?: string; warned?: boolean };
 
 const BENCH_SECTIONS = [
   { group: "GK", label: "GK" },
@@ -30,7 +31,10 @@ export function SquadView(props: SquadViewProps) {
   const complete = requirements.every((_, index) => Boolean(props.slots[index]));
   const playerName = (player: SquadViewPlayer, short = false) => {
     const name = short ? player.shortName || player.name : player.name;
-    return props.linkPlayers ? <PlayerLink id={player.id} name={name} /> : <span title={player.name}>{name}</span>;
+    return <>
+      {player.warned && <DisciplineCard type="yellow" title="One booking from suspension in the upcoming competition" />}
+      {props.linkPlayers ? <PlayerLink id={player.id} name={name} /> : <span title={player.name}>{name}</span>}
+    </>;
   };
 
   return (

@@ -78,8 +78,8 @@ export function PlayerProgression({ progression }: { progression: ProgressionEnt
   );
 }
 
-function sumOf(rows: ProgressionEntry[], key: "goals" | "assists" | "cleanSheets"): number {
-  return rows.reduce((total, row) => total + row[key], 0);
+function sumOf(rows: ProgressionEntry[], key: "goals" | "assists" | "cleanSheets" | "yellowCards" | "redCards"): number {
+  return rows.reduce((total, row) => total + (row[key] ?? 0), 0);
 }
 
 export function PlayerSeasonHistory({ player }: { player: Player }) {
@@ -97,6 +97,8 @@ export function PlayerSeasonHistory({ player }: { player: Player }) {
               {isGoalkeeper
                 ? <th className="num">Clean sheets</th>
                 : <><th className="num">Goals</th><th className="num">Assists</th></>}
+              <th className="num text-yellow-400" title="Senior yellow cards">YC</th>
+              <th className="num text-red-400" title="Senior dismissals">RC</th>
               <th>Trophies</th>
             </tr>
           </thead>
@@ -109,6 +111,8 @@ export function PlayerSeasonHistory({ player }: { player: Player }) {
                 {isGoalkeeper
                   ? <td className="num">{entry.cleanSheets}</td>
                   : <><td className="num">{entry.goals}</td><td className="num">{entry.assists}</td></>}
+                <td className="num">{entry.yellowCards ?? 0}</td>
+                <td className="num">{entry.redCards ?? 0}</td>
                 <td>
                   <span className="inline-flex gap-1">
                     {entry.trophies.map((trophy, index) => <TrophyIcon key={index} name={trophy} />)}
@@ -124,6 +128,8 @@ export function PlayerSeasonHistory({ player }: { player: Player }) {
               {isGoalkeeper
                 ? <td className="num">{sumOf(progression, "cleanSheets")}</td>
                 : <><td className="num">{sumOf(progression, "goals")}</td><td className="num">{sumOf(progression, "assists")}</td></>}
+              <td className="num">{sumOf(progression, "yellowCards")}</td>
+              <td className="num">{sumOf(progression, "redCards")}</td>
               <td>{progression.reduce((total, entry) => total + entry.trophies.length, 0) || ""}</td>
             </tr>
           </tfoot>
