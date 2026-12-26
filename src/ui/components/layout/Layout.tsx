@@ -6,7 +6,7 @@ import { SettingsMenu } from "./SettingsMenu";
 import { SimControls } from "./SimControls";
 import { Toasts } from "./Toasts";
 import { TooltipLayer } from "./TooltipLayer";
-import { MatchInteractionsProvider } from "../matchInteractions";
+import { MatchInteractionsProvider } from "../MatchInteractionsProvider";
 
 export function Layout(props: { children: ReactNode }) {
   const game = useGame();

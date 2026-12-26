@@ -6,7 +6,7 @@ import { clearMatchRig, setMatchRig } from "../../engine/international/matchInfo
 import type { InternationalMatch } from "../../engine/international/types";
 import { ArenaSquads } from "../arena/ArenaSquads";
 import { NationLinkDestination, PageHeader, Panel } from "./common";
-import { MatchInteractionsProvider } from "./matchInteractions";
+import { MatchInteractionsProvider } from "./MatchInteractionsProvider";
 import { TooltipLayer } from "./layout/TooltipLayer";
 
 export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, youth, getMatches, onChange, settings }: {
