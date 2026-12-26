@@ -68,7 +68,7 @@ export function scheduleSwissNationsLeagueGroup(teams: string[]): LeagueSchedule
 
 export function getSwissNationsLeagueMovement(division: string) {
   return {
-    promotion: division === "B" || division === "C" ? 2 : 0,
-    relegation: division === "A" || division === "B" ? 2 : 0
+    promotion: division === "B" || division === "C" ? 1 : 0,
+    relegation: division === "A" || division === "B" ? 1 : 0
   };
 }

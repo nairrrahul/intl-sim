@@ -129,6 +129,7 @@ export interface NationsLeagueOptions {
   leagueDivision: string;
   leagueGroup: string;
   leagueRound: number;
+  playoff?: "knockout" | "AB" | "BC";
 }
 
 /** The international window a match is played in. */
@@ -277,7 +278,7 @@ interface RoundFixtures {
 export type CupRoundKind = Exclude<CompetitionName, "worldCup" | "u20Qualifier">;
 type RoundMetadata = Record<CupRoundKind, { editionId: string; stage: CompetitionStage<"finals"> }> & {
   friendly: unknown;
-  nationsLeague: unknown;
+  nationsLeague: { playoff?: "knockout" | "ties" };
   goldCupPlayoff: { playoffId: string; leg: 1 | 2 };
   u20Qualifier:
     | { editionId: string; confederation: string; stage: "group" | "tie" | "playoff" }

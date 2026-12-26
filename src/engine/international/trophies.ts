@@ -23,6 +23,8 @@ export function getNationTrophies(state: InternationalState, code: string): Trop
     ["Asian Cup Winners", state.afcCup.editions],
     ["OFC Cup Winners", state.ofcCup.editions],
     ["EURO Winners", state.euro.editions],
+    ["UEFA Nations League Winners", state.nationsLeague.editions.filter(edition => edition.confederation === "UEFA")
+      .map(edition => ({ year: edition.year, completed: edition.status === "complete", winner: edition.playoffs?.finalRanking?.[0] ?? null }))],
     ["World Cup Winners", state.worldCup.editions.flatMap(edition => edition.tournament ? [edition.tournament] : [])]
   ];
   return tournaments

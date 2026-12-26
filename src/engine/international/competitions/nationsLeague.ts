@@ -4,6 +4,7 @@ import { scheduleLeague } from "../../shared/scheduler";
 import { shuffledCopy } from "../../shared/random";
 import { createMatch, windowOptions } from "../matchInfo";
 import type { InternationalMatch } from "../types";
+import type { NationsLeaguePlayoffs } from "./nationsLeaguePlayoffs";
 import { assertInternationalWindowCoverage, getInternationalWindowIndex, getInternationalWindowLocation, getInternationalWindowTypeAt, INTERNATIONAL_CYCLE_WINDOW_COUNT } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "./eligibility";
 import { assignGroupDraw } from "./groupDraw";
@@ -60,6 +61,8 @@ export interface NationsLeagueEdition {
   status: "scheduled" | "active" | "complete";
   divisions: Record<string, NationsLeagueGroup[]>;
   drawPots?: Record<string, string[][]>;
+  playoffWindowId?: string;
+  playoffs?: NationsLeaguePlayoffs;
   matches: InternationalMatch[];
   promoted: Record<string, string[]>;
   relegated: Record<string, string[]>;
@@ -105,7 +108,7 @@ export function precedesUefaSwissFormat(edition: NationsLeagueEdition): boolean 
 export function getNationsLeagueEditionMovement(
   edition: NationsLeagueEdition
 ): Pick<NationsLeagueEdition, "promoted" | "relegated"> {
-  if (!precedesUefaSwissFormat(edition) || edition.status !== "complete") {
+  if (edition.playoffs || !precedesUefaSwissFormat(edition) || edition.status !== "complete") {
     return { promoted: edition.promoted, relegated: edition.relegated };
   }
 
@@ -283,7 +286,8 @@ function createEdition(
         const round = Number(roundValue);
         const windowSlot = Math.min(
           competitionWindowCountForEdition - 1,
-          Math.floor((round - 1) * competitionWindowCountForEdition / rounds.length)
+          // Keep the six shared Swiss rounds aligned. The seven-team group finishes in the last group window.
+          Math.floor((round - 1) * competitionWindowCountForEdition / (swiss ? UEFA_SWISS_GROUP_SIZE : rounds.length))
         );
         const location = getInternationalWindowLocation(startWindowIndex + windowSlot);
         for (const fixture of fixtures) {
@@ -315,6 +319,9 @@ function createEdition(
     startWindowIndex,
     year: seasonYear,
     ...(swiss ? { format: "swiss" as const } : {}),
+    ...(confederation === "UEFA" ? {
+      playoffWindowId: getInternationalWindowLocation(startWindowIndex + competitionWindowCountForEdition).windowId
+    } : {}),
     status: "scheduled",
     divisions: divisionGroups,
     drawPots,
@@ -352,13 +359,16 @@ export function getNationsLeagueRoundsForWindow(
   realLifeGroups = true
 ): { edition: NationsLeagueEdition; rounds: { number: number; label: string; matches: InternationalMatch[] }[] } | null {
   const index = getInternationalWindowIndex(year, windowId);
-  const competition = getInternationalWindowTypeAt(confederation, index);
+  const slot = getInternationalWindowTypeAt(confederation, index);
+  // Older saves may still have group fixtures in the newly reserved playoff window.
+  const competition = slot === "NL1P" ? "NL1" : slot === "NL2P" ? "NL2" : slot;
   if (competition !== "NL1" && competition !== "NL2") return null;
   let edition = [...state.editions].reverse().find(candidate =>
     candidate.confederation === confederation &&
     candidate.competition === competition &&
     candidate.matches.some(match => match.windowInfo?.windowYear === year && match.windowInfo?.windowId === windowId)
   );
+  if (slot !== competition && !edition) return null;
   // Replace unplayed draws from older saves when the first competition window opens.
   if (edition?.status === "scheduled" && usesSwissFormat(confederation, year) && edition.startWindowIndex === index &&
     (edition.format !== "swiss" || (isInternationalTeamCompetitivelyEligible(RUSSIA, year) &&
@@ -466,8 +476,10 @@ export function rankDivisionTeams(edition: NationsLeagueEdition, division: strin
 }
 
 function aggregateRankedTeams(edition: NationsLeagueEdition): string[] {
-  return Object.keys(edition.divisions).sort()
+  const ranked = Object.keys(edition.divisions).sort()
     .flatMap(division => rankDivisionTeams(edition, division).map(row => row.code));
+  const top = edition.playoffs?.finalRanking;
+  return top ? [...top, ...ranked.slice(top.length)] : ranked;
 }
 
 export function getNationsLeagueDivisionHistory(
@@ -504,13 +516,7 @@ export function getNationsLeagueDivisionHistory(
 export function finalizeNationsLeagueEdition(state: NationsLeagueState, edition: NationsLeagueEdition): void {
   if (precedesUefaSwissFormat(edition)) {
     Object.assign(edition, transitionMovement(edition));
-    const next = swissAllocations(edition, FIRST_UEFA_SWISS_SEASON);
-    state.divisions[edition.confederation] = next.divisions;
-    state.pots[edition.confederation] = next.pots;
-    edition.status = "complete";
-    return;
-  }
-  if (edition.format === "swiss") {
+  } else if (edition.format === "swiss") {
     for (const division of UEFA_SWISS_DIVISIONS) {
       const { promotion, relegation } = getSwissNationsLeagueMovement(division);
       const rankings = rankDivisionTeams(edition, division);
@@ -519,7 +525,20 @@ export function finalizeNationsLeagueEdition(state: NationsLeagueState, edition:
         ? rankings.filter(row => row.groupPosition > UEFA_SWISS_GROUP_SIZE - relegation).map(row => row.code)
         : [];
     }
-    const next = swissAllocations(edition, edition.year);
+  }
+  if (precedesUefaSwissFormat(edition) || edition.format === "swiss") {
+    for (const [key, ties] of Object.entries(edition.playoffs?.ties ?? {})) {
+      const [upper, lower] = key;
+      for (const tie of ties) {
+        if (!tie.winner) throw new Error("Unresolved Nations League playoff tie.");
+        // Challengers host the first leg. Only a challenger win changes divisions.
+        if (tie.winner === tie.team1) {
+          edition.promoted[lower].push(tie.team1);
+          edition.relegated[upper].push(tie.team2);
+        }
+      }
+    }
+    const next = swissAllocations(edition, Math.max(edition.year, FIRST_UEFA_SWISS_SEASON));
     state.divisions[edition.confederation] = next.divisions;
     state.pots[edition.confederation] = next.pots;
     edition.status = "complete";
@@ -598,6 +617,7 @@ export function finalizeNationsLeagueEdition(state: NationsLeagueState, edition:
 export function completeNationsLeagueEditions(state: NationsLeagueState): void {
   for (const edition of state.editions) {
     if (edition.status === "complete") continue;
+    if (edition.playoffWindowId && !edition.playoffs?.finalRanking) continue;
     if (edition.matches.length > 0 && edition.matches.every(match => match.goalInfo !== null)) {
       finalizeNationsLeagueEdition(state, edition);
     }

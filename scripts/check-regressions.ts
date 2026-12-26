@@ -10,7 +10,7 @@ import { checkCompetitionProgression } from "./regressions/competitionProgressio
 import { checkLifecycle } from "./regressions/lifecycle";
 import { checkNationalityCommitments } from "./regressions/nationality";
 import { checkNationFixtures } from "./regressions/nationFixtures";
-import { checkNationsLeague, checkSwissSave } from "./regressions/nationsLeague";
+import { checkNationsLeague, checkPlayoffSave, checkSwissSave } from "./regressions/nationsLeague";
 import { checkRandomness } from "./regressions/randomness";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
@@ -114,6 +114,7 @@ export async function main(args: string[]) {
       }
       console.log("Seeded competition cycle and current save checkpoints passed.");
 
+      checkPlayoffSave();
       checkLifecycle();
       console.log("World advancement equivalence, preflight, and partial failure recovery passed.");
 

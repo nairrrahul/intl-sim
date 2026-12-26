@@ -82,7 +82,7 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   }
 
   // Tournament matches also keep who played and who kept clean sheets, for the competition stats tab.
-  if (isTrackedTournamentMatch(match)) {
+  if (isTrackedTournamentMatch(match) || match.nationsLeagueInfo?.playoff === "knockout") {
     goalInfo.appearances = {
       home: details.appearances.home.map(player => player.id),
       away: details.appearances.away.map(player => player.id)
@@ -137,7 +137,7 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   }
 }
 
-/** Gives every player in the winner's squad (senior matchday squad or U20 squad) the trophy on their current season's row. */
+/** Record a trophy on each eligible player’s current season row. */
 function awardTrophy(
   world: World, window: WindowRecord, playersById: PlayersById, code: string, trophy: string, team: TrophyTeam
 ): void {
@@ -173,7 +173,8 @@ function playRound(
     recordMatchDetails(match, window, world, playersById);
   }
   // Publish sporting results, downstream fields and trophies before freezing insights and rating effects.
-  onRoundPlayed(world.international, window, round, (code, trophy, team) => awardTrophy(world, window, playersById, code, trophy, team));
+  onRoundPlayed(world.international, window, round, (code, trophy, team) =>
+    awardTrophy(world, window, playersById, code, trophy, team));
   freezeCompletedEditions(world.international, playersById);
 }
 

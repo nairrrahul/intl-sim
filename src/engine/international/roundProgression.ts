@@ -34,6 +34,7 @@ import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
 import { getWorldCupEdition } from "./competitions/worldcup/worldCup";
 import { getWorldCupPathRound, recordWorldCupPathRound } from "./competitions/worldcup/utils";
 import { addRoundToWindow } from "./lanes";
+import { advanceNationsLeagueKnockout } from "./competitions/nationsLeaguePlayoffs";
 import { getWorldRanks } from "./rankings";
 import type { CupRoundKind, InternationalRound, InternationalState, RoundKind, ScheduledRound, WindowRecord } from "./types";
 
@@ -56,7 +57,7 @@ export function onRoundPlayed<K extends RoundKind>(
 /** Which of a nation's teams won a trophy: its senior matchday squad or its U20 squad. */
 export type TrophyTeam = "senior" | "u20";
 
-/** Gives a trophy to every player in a nation's squad for the given team. */
+/** Award the winning squad, including unused substitutes. */
 export type TrophyAwarder = (nationCode: string, trophy: string, team: TrophyTeam) => void;
 
 type Handler<K extends RoundKind> = (state: InternationalState, window: WindowRecord, round: ScheduledRound<K>, awardTrophy: TrophyAwarder) => void;
@@ -272,7 +273,17 @@ const u20Qualifier: Handler<"u20Qualifier"> = (state, window, round) => {
 
 const HANDLERS: { [Kind in RoundKind]: Handler<Kind> | undefined } = {
   friendly: undefined,
-  nationsLeague: undefined,
+  nationsLeague: (state, window, round, awardTrophy) => {
+    if (round.playoff !== "knockout") return;
+    const id = round.matches[0].nationsLeagueInfo!.leagueId;
+    const edition = state.nationsLeague.editions.find(item => item.id === id)!;
+    const playoffs = edition.playoffs!;
+    if (playoffs.finalRanking) return;
+    const next = advanceNationsLeagueKnockout(edition);
+    if (next) return addNext(window, next);
+    const winner = edition.playoffs!.finalRanking![0];
+    awardTrophy(winner, "UEFA Nations League", "senior");
+  },
   u20Qualifier,
   goldCupPlayoff,
   goldCup: tournamentHandler(COMPETITIONS.goldCup),

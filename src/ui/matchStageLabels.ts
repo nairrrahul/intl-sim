@@ -34,6 +34,9 @@ type CupKey = keyof typeof CUPS;
 
 /** Formats the stage metadata for a match report or upcoming fixture. */
 export function getMatchStage(match: InternationalMatch, scheduled = false): string | undefined {
+  const info = match.nationsLeagueInfo;
+  if (info?.playoff === "knockout") return `UEFA Nations League · ${info.leagueGroup}`;
+  if (info?.playoff) return `League ${info.playoff.split("").join("/")} playoff · Leg ${info.leagueRound}`;
   return scheduled ? scheduledStage(match) : playedStage(match);
 }
 

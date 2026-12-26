@@ -1,7 +1,41 @@
 import type { InternationalMatch } from "../engine/international/types";
-import type { TwoLeggedTie, TwoLeggedTieWithPenalties } from "../engine/international/competitions/competitionFixtures";
+import type { KnockoutRound, TwoLeggedTie, TwoLeggedTieWithPenalties } from "../engine/international/competitions/competitionFixtures";
 import type { Shootout } from "../engine/match/types";
-import type { EuroTieSnap, ScoreSnap, TeamRef } from "./bracketTypes";
+import type { CupSnap, EuroTieSnap, ScoreSnap, TeamRef } from "./bracketTypes";
+
+interface KnockoutView {
+  teams: string[];
+  knockout: KnockoutRound[] | null;
+  completed: boolean;
+  winner: string | null;
+  runnerUp: string | null;
+}
+
+function toTeamRef(code: string, edition: KnockoutView): TeamRef {
+  return { id: edition.teams.indexOf(code) + 1, name: code, countrycode: code };
+}
+
+export function knockoutSnapshot(edition: KnockoutView, firstMatchday: number): CupSnap {
+  return {
+    rounds: (edition.knockout ?? []).map((round, roundIndex) => ({
+      round: roundIndex + 1,
+      label: round.label,
+      matchday: roundIndex + firstMatchday,
+      matches: round.matches.map(match => ({
+        id: match.id,
+        home: toTeamRef(match.home, edition),
+        away: toTeamRef(match.away, edition),
+        score: scoreSnapshot(match.fixture),
+        winner: match.winner ? toTeamRef(match.winner, edition) : null,
+        bye: false,
+        fixture: match.fixture
+      }))
+    })),
+    complete: edition.completed,
+    winner: edition.winner ? toTeamRef(edition.winner, edition) : null,
+    runnerUp: edition.runnerUp ? toTeamRef(edition.runnerUp, edition) : null
+  };
+}
 
 export function scoreSnapshot(match: InternationalMatch): ScoreSnap | null {
   const score = match.goalInfo;

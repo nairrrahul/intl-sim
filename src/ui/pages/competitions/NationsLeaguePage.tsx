@@ -18,8 +18,10 @@ import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../..
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { RowHighlights } from "../../styles";
 import type { InternationalMatch } from "../../../engine/international/types";
+import { NationsLeaguePlayoffs } from "./NationsLeaguePlayoffs";
+import { getNationsLeagueHighlights } from "./nationsLeagueHighlights";
 
-type Tab = "current" | "history" | "divisionHistory";
+type Tab = "current" | "playoffs" | "history" | "divisionHistory";
 
 /**
  * Position highlights for a Nations League group: green for promotion, red for relegation.
@@ -29,6 +31,8 @@ function getGroupHighlights(edition: NationsLeagueEdition, division: string, gro
   if (edition.format === "swiss") {
     const { promotion, relegation } = getSwissNationsLeagueMovement(division);
     const highlights: RowHighlights = {};
+    if (division !== "A") highlights[2] = ROW_HIGHLIGHT.YELLOW;
+    if (division !== "C") highlights[groupSize - 1] = ROW_HIGHLIGHT.YELLOW;
     for (let place = 1; place <= promotion; place++) highlights[place] = ROW_HIGHLIGHT.GREEN;
     for (let place = groupSize - relegation + 1; place <= groupSize; place++) highlights[place] = ROW_HIGHLIGHT.RED;
     return highlights;
@@ -64,16 +68,15 @@ function GroupTable(props: {
   edition: NationsLeagueEdition;
   division: string;
   group: NationsLeagueGroup;
-  transition?: ReturnType<typeof getNationsLeagueEditionMovement>;
+  teamColors: ReturnType<typeof getNationsLeagueHighlights>;
 }) {
-  const { edition, division, group, transition } = props;
+  const { edition, division, group, teamColors } = props;
   const rows = getNationsLeagueStandings(edition, division, group);
-  const highlights: RowHighlights = transition ? {} : getGroupHighlights(edition, division, rows.length);
-  if (transition) {
-    // The 2028–29 transition depends on cross-group rankings.
+  const highlights: RowHighlights = teamColors ? {} : getGroupHighlights(edition, division, rows.length);
+  if (teamColors) {
     for (const row of rows) {
-      if (transition.promoted[division]?.includes(row.code)) highlights[row.position] = ROW_HIGHLIGHT.GREEN;
-      if (transition.relegated[division]?.includes(row.code)) highlights[row.position] = ROW_HIGHLIGHT.RED;
+      const color = teamColors.get(row.code);
+      if (color) highlights[row.position] = color;
     }
   }
   return (
@@ -88,10 +91,18 @@ function EditionTables(props: {
   edition: NationsLeagueEdition;
   goldCupWorldRanks?: Record<string, number>;
 }) {
-  const transition = precedesUefaSwissFormat(props.edition) ? getNationsLeagueEditionMovement(props.edition) : undefined;
+  const teamColors = getNationsLeagueHighlights(props.edition);
   return (
     <div className="space-y-5">
-      {transition && props.edition.status !== "complete" && <TransitionRules />}
+      {precedesUefaSwissFormat(props.edition) && props.edition.playoffWindowId && props.edition.status !== "complete" && (
+        <p className="text-sm text-navy-300">
+          Green marks knockout qualification or promotion, yellow marks promotion and relegation playoffs, and red marks relegation.
+        </p>
+      )}
+      {props.edition.format === "swiss" && props.edition.status !== "complete" && (
+        <p className="text-sm text-navy-300">Group winners in B and C move up. Last-place teams in A and B move down.
+          Yellow marks the two-legged promotion and relegation playoffs.</p>
+      )}
       {Object.entries(props.edition.divisions).sort(([a], [b]) => a.localeCompare(b)).map(([division, groups]) => (
         <section key={division} className="space-y-3">
           <h3 className="text-lg font-semibold">League {division}</h3>
@@ -102,7 +113,7 @@ function EditionTables(props: {
                 edition={props.edition}
                 division={division}
                 group={group}
-                transition={transition}
+                teamColors={teamColors}
               />
             ))}
           </div>
@@ -125,11 +136,12 @@ function EditionTables(props: {
   );
 }
 
-function TransitionRules() {
+function TransitionRules({ edition }: { edition: NationsLeagueEdition }) {
   return (
     <p className="px-3 py-2 text-sm text-navy-300">
       The two lowest-ranked fourth-place teams in League A drop to League B. All four League B group winners
       move up to League A. League C group winners move up to League B, and all League D teams join League C.
+      {edition.playoffWindowId && " Two-legged playoffs decide the remaining changes between A and B and between B and C."}
     </p>
   );
 }
@@ -139,7 +151,7 @@ function PromotionRelegationOverview(props: { edition: NationsLeagueEdition; rig
   const { promoted, relegated } = getNationsLeagueEditionMovement(props.edition);
   return (
     <Panel title="Promotion and Relegation Overview" right={props.right}>
-      {precedesUefaSwissFormat(props.edition) && <TransitionRules />}
+      {precedesUefaSwissFormat(props.edition)}
       <div className="overflow-x-auto">
         <table className="tbl">
           <thead>
@@ -285,7 +297,7 @@ export default function NationsLeaguePage() {
   const selectedEdition = tab === "divisionHistory" ? null : tab === "history" && !isUefa ? historyEdition : current;
   const viewUefaSeason = (year: number) => {
     setUefaSeason(year);
-    setTab("current");
+    if (tab !== "playoffs") setTab("current");
   };
 
   return (
@@ -307,15 +319,18 @@ export default function NationsLeaguePage() {
           </CompetitionExportActions>
         }
       />
-      <Tabs
+      <Tabs<Tab>
         tabs={[
           { id: "current", label: isUefa ? "League standings" : "Current league standings" },
+          ...(isUefa ? [{ id: "playoffs" as const, label: "Playoffs" }] : []),
           { id: "history", label: "History" },
           { id: "divisionHistory", label: "Division History" }
         ]}
         value={tab}
         onChange={setTab}
       />
+
+      {tab === "playoffs" && current && <NationsLeaguePlayoffs edition={current} />}
 
       {tab === "current" && (
         current ? (
@@ -330,7 +345,10 @@ export default function NationsLeaguePage() {
                 </p>
               )}
               {current.status === "active" && (
-                <p className="px-3 py-2 text-sm text-navy-300">League standings update as each international window is simulated.</p>
+                <p className="px-3 py-2 text-sm text-navy-300">
+                  {current.playoffs ? "The group stage is complete. See Playoffs for the knockout bracket and promotion and relegation ties."
+                    : "League standings update as each international window is simulated."}
+                </p>
               )}
               {current.status === "complete" && !isUefa && (
                 <p className="px-3 py-2 text-sm text-navy-300">The league stage is complete. See History for final standings and movement.</p>
@@ -355,11 +373,13 @@ export default function NationsLeaguePage() {
           <Panel title="UEFA Nations League history">
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th>Season</th><th></th></tr></thead>
+                <thead><tr><th>Season</th><th>Champion</th><th>Runner-up</th><th></th></tr></thead>
                 <tbody>
                   {history.map(edition => (
                     <tr key={edition.id}>
                       <td>{seasonDisplay(edition.year)}</td>
+                      <td>{edition.playoffs?.finalRanking && <NationLink code={edition.playoffs.finalRanking[0]} />}</td>
+                      <td>{edition.playoffs?.finalRanking && <NationLink code={edition.playoffs.finalRanking[1]} />}</td>
                       <td className="text-right">
                         <button className="btn-ghost btn-sm" onClick={() => viewUefaSeason(edition.year)}>View edition</button>
                       </td>

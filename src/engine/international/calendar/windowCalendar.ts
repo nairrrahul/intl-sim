@@ -8,7 +8,7 @@ import { SEASON_START_YEAR } from "../../config";
  */
 
 export type InternationalWindowType =
-  | "FR" | "NL1" | "NL2" | "GCPO" | "GC" | "COPA"
+  | "FR" | "NL1" | "NL2" | "NL1P" | "NL2P" | "GCPO" | "GC" | "COPA"
   | "CAFQP1" | "CAFQP2" | "CAFQM1" | "CAFQM2" | "AFCON1" | "AFCON2"
   | "AFCQP" | "AFCQM" | "AFCCUP" | "OFCCUPQ" | "OFCCUP" | "EUROQ" | "EUROQP" | "EURO"
   | "SAWCQ" | "CAFWCQ1" | "CAFWCQ" | "CAFWCQP" | "CCWCQ1" | "CCWCQ2" | "CCWCQ3"
@@ -50,7 +50,7 @@ function parseTeamWindows(csv: string): Map<string, InternationalWindowType[]> {
       throw new Error(`team_windows.csv row ${rowIndex + 1} must contain a confederation and 24 window types.`);
     }
     const types = values.map(value => {
-      if (value !== "FR" && value !== "NL1" && value !== "NL2" &&
+      if (value !== "FR" && !/^NL[12]P?$/.test(value) &&
         !/^GCPO[12]?$/.test(value) && !/^GC[12]?$/.test(value) && value !== "COPA" &&
         !/^(CAFQP|CAFQM|AFCON)[12]$/.test(value) &&
         value !== "AFCQP" && value !== "AFCQM" && value !== "AFCCUP" &&
@@ -78,6 +78,8 @@ const internationalWindowLabels = new Map(
 const internationalNames: Record<string, string> = {
   "AFCON 1": "African Cup of Nations",
   "AFCON 2": "African Cup of Nations",
+  NL1P: "UEFA Nations League Playoffs",
+  NL2P: "UEFA Nations League Playoffs",
   AFCON1: "African Cup of Nations",
   AFCON2: "African Cup of Nations",
   SAWCQ: "World Cup South American Qualifying",

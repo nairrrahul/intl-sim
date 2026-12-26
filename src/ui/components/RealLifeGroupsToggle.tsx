@@ -9,8 +9,7 @@ export function RealLifeGroupsToggle({ checked, onChange }: {
       <span>
         <span className="block text-sm font-semibold">Enable real-life groups</span>
         <span className="block text-xs text-navy-300">
-          Use real-life groups for the first edition of supported competitions, including the 2026–27 UEFA Nations League.
-          Turn off for random draws. Existing draws stay unchanged.
+          Use real-life groups for the first edition of supported competitions. If disabled, random draws will be used instead.
         </span>
       </span>
     </label>

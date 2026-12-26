@@ -8,6 +8,7 @@ import type { InternationalRound, ScheduledRound, WindowRecord } from "./types";
  */
 export function getLaneKey(round: InternationalRound): string {
   switch (round.kind) {
+    case "nationsLeague": return round.playoff ? `nationsLeague:${round.playoff}` : round.kind;
     case "worldCupQualifier": return `worldCupQualifier:${round.worldCupPhase}`;
     case "afconQualifier": return `afconQualifier:${round.afconQualifierId}`;
     case "afcCupQualifier": return `afcCupQualifier:${round.afcCupQualifierId}`;

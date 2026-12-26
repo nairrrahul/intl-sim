@@ -27,6 +27,7 @@ const toMatchTeam = (state: InternationalState, code: string, youth = false): Ma
 });
 
 export function isKnockoutMatch(match: InternationalMatch): boolean {
+  if (match.nationsLeagueInfo?.playoff === "knockout") return true;
   const competition = match.competitionInformation;
   if (!competition) return false;
   switch (competition.competitionName) {
@@ -70,6 +71,14 @@ function resolveSecondLeg(
   match: InternationalMatch,
   score: Scoreline
 ): TieResolution | null {
+  const info = match.nationsLeagueInfo;
+  if (info?.playoff && info.playoff !== "knockout" && info.leagueRound === 2) {
+    const edition = state.nationsLeague.editions.find(item => item.id === info.leagueId);
+    const tie = edition?.playoffs?.ties[info.playoff].find(item => item.secondLeg === match);
+    assertFirstLegPlayed(tie, "Nations League playoff");
+    const { winner, shootout } = decideTie(state, tie, score);
+    return { winner, shootout, commit: () => { tie.winner = winner; } };
+  }
   const goldCup = getPlayoff(match, "goldCup");
   if (goldCup?.playoffId && goldCup.tieId && goldCup.leg === 2) {
     const { playoffId, tieId } = goldCup;
@@ -143,6 +152,14 @@ const KNOCKOUT_CUPS: readonly {
 ];
 
 function recordKnockoutWinner(state: InternationalState, match: InternationalMatch, winner: string): void {
+  const info = match.nationsLeagueInfo;
+  if (info?.playoff === "knockout") {
+    const edition = state.nationsLeague.editions.find(item => item.id === info.leagueId);
+    const entry = edition?.playoffs?.knockout[info.leagueRound - 1].matches.find(item => item.fixture === match);
+    if (!entry) throw new Error("Unknown Nations League knockout fixture.");
+    entry.winner = winner;
+    return;
+  }
   for (const cup of KNOCKOUT_CUPS) {
     const cupFinals = getFinals(match, cup.name);
     if (!cupFinals?.editionId || !cupFinals.knockoutMatchId) continue;

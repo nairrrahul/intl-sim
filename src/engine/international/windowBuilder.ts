@@ -39,6 +39,7 @@ import { getWorldCupWindowType } from "./competitions/worldcup/worldCup";
 import { freezeTournamentPredictions } from "./editionInsights";
 import type { World } from "../world/world";
 import type { NationsLeagueEdition } from "./competitions/nationsLeague";
+import { startNationsLeaguePlayoffs } from "./competitions/nationsLeaguePlayoffs";
 import type { InternationalRound, InternationalState, ScheduledRound, WindowRecord } from "./types";
 import {
   createU20Playoff, createU20QualifyingEdition, findU20QualifyingEdition, getU20QualifiedTeams,
@@ -228,6 +229,7 @@ function isFriendlyCandidate(
     (getAfcCupWindowType(year, windowId) !== null && confederation === "AFC") ||
     (getOfcCupWindowType(year, windowId) !== null && confederation === "OFC") ||
     (getEuroWindowType(year, windowId) !== null && confederation === "UEFA") ||
+    (confederation === "UEFA" && ["NL1P", "NL2P"].includes(getInternationalWindowType(confederation, year, windowId))) ||
     (getGoldCupWindowType(year, windowId) === "GC" && confederation === "CONCACAF") ||
     (worldCupType !== null && WORLD_CUP_WINDOW_TYPES.has(worldCupType)) ||
     (goldCupPlayoffEntrants !== null && confederation === "CONCACAF" && !goldCupPlayoffEntrants.includes(code));
@@ -375,6 +377,27 @@ export function openNextWindow(world: World): WindowRecord {
     );
   }
 
+  const uefaSlot = getInternationalWindowType("UEFA", year, windowId);
+  if (uefaSlot === "NL1P" || uefaSlot === "NL2P") {
+    const edition = state.nationsLeague.editions.find(item =>
+      item.confederation === "UEFA" && item.year === year && item.competition + "P" === uefaSlot);
+    if (edition?.playoffWindowId === windowId) {
+      const rounds = startNationsLeaguePlayoffs(edition);
+      build.rounds.push(...rounds);
+      for (const match of rounds.flatMap(round => round.matches)) {
+        build.busy.add(match.home);
+        build.busy.add(match.away);
+      }
+    } else if (edition) {
+      // Preserve the last group matchday in pre-playoff saves.
+      for (const match of edition.matches) {
+        if (match.windowInfo?.windowId === windowId) {
+          build.busy.add(match.home);
+          build.busy.add(match.away);
+        }
+      }
+    }
+  }
   addAfconRounds(build);
   addAfcCupRounds(build);
   addOfcCupRounds(build);

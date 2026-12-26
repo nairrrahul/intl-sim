@@ -12,8 +12,7 @@ import { GoldenBoot, PredictionsTab, StatsTab } from "../../components/competiti
 import type { CompetitionKey, CupEditionLike } from "../../../engine/international/editionInsights";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
-import type { CupSnap, TeamRef } from "../../bracketTypes";
-import { scoreSnapshot } from "../../competitionSnapshots";
+import { knockoutSnapshot } from "../../competitionSnapshots";
 
 type Tab = "draw" | "predictions" | "groups" | "knockout" | "stats" | "history";
 
@@ -199,32 +198,6 @@ function DrawResults(props: {
   );
 }
 
-function toTeamRef(code: string, edition: InternationalCompetitionEdition): TeamRef {
-  return { id: edition.teams.indexOf(code) + 1, name: code, countrycode: code };
-}
-
-function toCupSnap(edition: InternationalCompetitionEdition): CupSnap {
-  return {
-    rounds: (edition.knockout ?? []).map((round, roundIndex) => ({
-      round: roundIndex + 1,
-      label: round.label,
-      // Every cup plays three group matchdays before its knockout rounds.
-      matchday: roundIndex + 4,
-      matches: round.matches.map(match => ({
-        id: match.id,
-        home: toTeamRef(match.home, edition),
-        away: toTeamRef(match.away, edition),
-        score: scoreSnapshot(match.fixture),
-        winner: match.winner ? toTeamRef(match.winner, edition) : null,
-        bye: false,
-        fixture: match.fixture
-      }))
-    })),
-    complete: edition.completed,
-    winner: edition.winner ? toTeamRef(edition.winner, edition) : null,
-    runnerUp: edition.runnerUp ? toTeamRef(edition.runnerUp, edition) : null
-  };
-}
 
 function getSemifinalLosers(edition: InternationalCompetitionEdition): string[] {
   const semiFinals = edition.knockout?.find(round => round.label === "Semi-Finals");
@@ -352,7 +325,7 @@ export default function InternationalCupPage(props: InternationalCupPageProps) {
       )}
       {tab === "knockout" && (!selected?.knockout
         ? <Panel><Empty>The knockout bracket is drawn after all group matches have been played.</Empty></Panel>
-        : <CupBracketTree cup={toCupSnap(selected)} showFlag />
+        : <CupBracketTree cup={knockoutSnapshot(selected, 4)} showFlag />
       )}
       {tab === "stats" && (!selected
         ? <Panel><Empty>Stats are available once the {title} has started.</Empty></Panel>
