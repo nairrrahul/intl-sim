@@ -15,7 +15,7 @@ export interface MatchSquad<P extends MatchPlayer = Player> {
 export interface MatchDetails<P extends MatchPlayer = Player> {
   goals: GoalEvent[];
   cards: CardEvent[];
-  /** Substitutions relevant to the match timeline. */
+  /** All substitutions, including those hidden in the short report. */
   substitutions: SubstitutionEvent[];
   /** Everyone who played: the starters plus every substitute who came on. */
   appearances: Record<MatchSide, P[]>;
@@ -345,21 +345,16 @@ export function generateMatchDetails<P extends MatchPlayer>(
   goals.sort((a, b) => a.minute - b.minute || (a.side === b.side ? 0 : a.side === "home" ? -1 : 1));
 
   cards.sort((a, b) => a.minute - b.minute || Number(!!a.penalty) - Number(!!b.penalty));
-  const involvedIds = new Set<string>();
-  for (const goal of goals) {
-    involvedIds.add(goal.scorerId);
-    if (goal.assistId) involvedIds.add(goal.assistId);
-  }
-  for (const card of cards) involvedIds.add(card.playerId);
+  // Filtering belongs to the report so a setting change also affects past games.
   const substitutions: SubstitutionEvent[] = [];
-  for (const side of ["home", "away"] as MatchSide[]) {
-    for (const substitution of sides[side].plan) {
-      if (involvedIds.has(substitution.on.id) || substitution.on.position === "GK") {
-        substitutions.push({ minute: substitution.minute, side, offId: substitution.off.id, onId: substitution.on.id });
-      }
+  for (const side of ["home", "away"] as const) {
+    for (const { minute, off, on } of sides[side].plan) {
+      const event: SubstitutionEvent = { minute, side, offId: off.id, onId: on.id };
+      if (on.position === "GK") event.keeperReplacement = true;
+      substitutions.push(event);
     }
   }
-  
+
   const goalkeeperOf = (side: MatchSide) => sides[side].squad.starters.find(player =>
     player.position === "GK" && !sides[side].sentOff.some(card => card.playerId === player.id)) ?? null;
 

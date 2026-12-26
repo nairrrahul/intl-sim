@@ -11,6 +11,7 @@ import {
 } from "../engine/godMode";
 import type { AddPlayerInput, SquadTeam } from "../engine/godMode";
 import type { InternationalMatch } from "../engine/international/types";
+import type { MatchModalOptions } from "../engine/world/world";
 import type { NationKitsConfig } from "../engine/nations/jerseys";
 import { createVerifiedSave, gameFromSave, saveFileName } from "../engine/save/saveFile";
 import { importNationKits } from "../engine/save/kitFiles";
@@ -48,6 +49,7 @@ interface GameStore {
   toggleShortlist: (playerId: string) => ActionResult;
   setRealLifeGroups: (enabled: boolean) => ActionResult;
   setSuperstarRegens: (enabled: boolean) => ActionResult;
+  setMatchModalOption: (key: keyof MatchModalOptions, enabled: boolean) => ActionResult;
   setExtraRegens: (enabled: boolean) => ActionResult;
   setExtraRegenNation: (code: string, included: boolean) => ActionResult;
   importKits: (data: unknown) => ActionResult;
@@ -140,6 +142,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     setSuperstarRegens: enabled => act(game => {
       const changed = game.world.superstarRegens !== enabled;
       game.world.superstarRegens = enabled;
+      return { ok: true, changed };
+    }, true),
+    setMatchModalOption: (key, enabled) => act(({ world }) => {
+      const changed = world.matchModalOptions[key] !== enabled;
+      world.matchModalOptions = { ...world.matchModalOptions, [key]: enabled };
       return { ok: true, changed };
     }, true),
     setExtraRegens: enabled => act(({ world }) => {

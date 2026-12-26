@@ -138,7 +138,7 @@ export function checkLegacySaves(game: Game) {
     nationCode: newNation, age: player.age, year: legacyWorld.year, rule: "manual"
   };
   Object.assign(legacyWorld, {
-    realLifeGroups: undefined,
+    realLifeGroups: undefined, matchModalOptions: undefined,
     associationChanges: undefined, superstarRegens: undefined, extraRegens: undefined, nationKitOverrides: undefined
   });
   Object.assign(legacyWorld.international, { fixedCompetitionHosts: undefined });
@@ -162,7 +162,10 @@ export function checkLegacySaves(game: Game) {
   assert.equal(upgraded.world.extraRegens.enabled, false);
   assert.equal(upgraded.world.extraRegens.nationCodes.length, 11);
   assert.deepEqual(upgraded.world.nationKitOverrides, {});
+  assert.deepEqual(upgraded.world.matchModalOptions, { viewYellowCards: false, viewAllSubstitutions: false });
+  upgraded.world.matchModalOptions.viewAllSubstitutions = true;
   const reloaded = gameFromSave(parseSaveText(createVerifiedSave(upgraded).json));
+  assert.deepEqual(reloaded.world.matchModalOptions, upgraded.world.matchModalOptions);
   assert.deepEqual(reloaded.world.associationChanges, upgraded.world.associationChanges);
   assert.ok(simulateNextMatchday(reloaded).ok, "The upgraded v2 save should resume");
   legacyWorld.associationChanges = upgraded.world.associationChanges;

@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import { getNationName } from "../../engine/nations/nations";
+import type { MatchModalOptions } from "../../engine/world/world";
 import type { InternationalMatch } from "../../engine/international/types";
 import { Modal } from "./common";
 import { MatchModal } from "./MatchModal";
@@ -54,7 +55,7 @@ function RigDialog(props: { match: InternationalMatch; rig: MatchActions["rig"];
 }
 
 /** Provides match details (click) and God Mode rigging (right-click) to every fixture rendered beneath it. */
-export function MatchInteractionsProvider(props: { godMode: boolean; actions?: MatchActions; children: ReactNode }) {
+export function MatchInteractionsProvider(props: { godMode: boolean; options: MatchModalOptions; actions?: MatchActions; children: ReactNode }) {
   const gameRig = useGameStore(s => s.godRigMatch);
   const gameClearRig = useGameStore(s => s.godClearRig);
   const [rigOverlay, setRigOverlay] = useState<RigOverlay>({ kind: "closed" });
@@ -120,7 +121,7 @@ export function MatchInteractionsProvider(props: { godMode: boolean; actions?: M
   return (
     <MatchInteractionContext.Provider value={api}>
       {props.children}
-      {report && <MatchModal matches={report} renderPlayer={props.actions?.renderPlayer} onClose={() => setReport(null)} />}
+      {report && <MatchModal options={props.options} matches={report} renderPlayer={props.actions?.renderPlayer} onClose={() => setReport(null)} />}
       {rigOverlay.kind === "menu" && (
         <div
           className="fixed z-50 min-w-40 rounded-md border border-navy-600 bg-navy-800 py-1 shadow-xl text-sm"

@@ -1,3 +1,4 @@
+import type { MatchKits } from "../nations/matchKits";
 import type { Position } from "../players/types";
 import type { CompetitionName, CompetitionStage } from "./competitionStages";
 import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
@@ -94,6 +95,8 @@ export interface SubstitutionEvent {
   offId: string;
   /** Player ID of the player brought on. */
   onId: string;
+  /** The goalkeeper replacement after a dismissal stays in the short report. */
+  keeperReplacement?: boolean;
 }
 
 /** One tier of a predicted final ranking (e.g. "Quarter-Finalists") with its teams in rank order. */
@@ -130,6 +133,7 @@ export interface MatchGoalInfo {
   /** Goals in minute order. */
   goals: GoalEvent[];
   cards?: CardEvent[];
+  kits?: MatchKits;
   startingXI?: Record<MatchSide, string[]>;
   /** Matchday formation slots in startingXI order, independent of primary positions. */
   startingPositions?: Record<MatchSide, readonly (Position | null)[]>;
@@ -140,7 +144,7 @@ export interface MatchGoalInfo {
   /** Goalkeepers credited with a clean sheet, per side (tournament matches only). */
   cleanSheets: Partial<Record<MatchSide, string>>;
 
-  /** Substitutions relevant to goals, assists or cards. */
+  /** All substitutions. Older saves contain only selected events. */
   substitutions: SubstitutionEvent[];
 }
 

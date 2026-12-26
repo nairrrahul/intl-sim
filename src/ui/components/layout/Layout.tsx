@@ -11,7 +11,7 @@ import { MatchInteractionsProvider } from "../MatchInteractionsProvider";
 export function Layout(props: { children: ReactNode }) {
   const game = useGame();
   return (
-    <MatchInteractionsProvider godMode={game.world.godMode}>
+    <MatchInteractionsProvider godMode={game.world.godMode} options={game.world.matchModalOptions}>
     <div className="h-full flex">
       <Sidebar />
       <div className="flex-1 min-w-0 flex flex-col">

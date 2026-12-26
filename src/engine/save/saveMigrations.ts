@@ -6,7 +6,7 @@ import { getPlayerName } from "../players/display";
 import { migrateLegacyMatches } from "./legacyMatches";
 import { migrateLegacyRounds } from "./legacyRounds";
 import type { World } from "../world/world";
-import { createExtraRegensSettings } from "../world/world";
+import { createExtraRegensSettings, createMatchModalOptions } from "../world/world";
 import { createU20QualifyingState } from "../international/competitions/u20Qualifying";
 import { createYearlyAwards } from "../players/awards";
 import { createUpsetHistory } from "../international/upsets";
@@ -24,6 +24,7 @@ function backfillWorldDefaults(world: World): void {
   world.realLifeGroups ??= true;
   world.superstarRegens ??= true;
   world.extraRegens ??= createExtraRegensSettings();
+  world.matchModalOptions ??= createMatchModalOptions();
   world.nationKitOverrides ??= {};
   world.yearlyAwards ??= createYearlyAwards();
   const state = world.international;

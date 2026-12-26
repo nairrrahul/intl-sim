@@ -6,9 +6,23 @@ import { getMatchStage } from "../matchStageLabels";
 import { getPlayersById } from "../../engine/players/lookup";
 import { getPlayerName } from "../../engine/players/display";
 import { getCompetitionNameForKind } from "../competitions";
+import { JERSEY_PRESETS } from "../../engine/nations/jerseys";
+import type { MatchModalOptions } from "../../engine/world/world";
+import type { JerseyConfig } from "../../engine/nations/jerseys";
 import { DisciplineCard } from "./DisciplineCard";
 import type { CardEvent, GoalEvent, InternationalMatch, MatchSide, SubstitutionEvent } from "../../engine/international/types";
 import { Modal, NationLink, PosBadge } from "./common";
+
+function KitBar({ kit }: { kit?: Readonly<JerseyConfig> }) {
+  if (!kit) return null;
+  const { style, primary, secondary } = kit;
+  const solid = style === "plain" || primary === secondary;
+  const preset = JERSEY_PRESETS[style as keyof typeof JERSEY_PRESETS] ?? style;
+  const label = `${preset} kit · ${primary}${solid ? "" : " / " + secondary}`;
+  return <span role="img" aria-label={label} title={label}
+    className="inline-block h-7 w-2.5 shrink-0 ring-1 ring-white/20"
+    style={{ background: solid ? primary : `linear-gradient(to bottom, ${primary} 50%, ${secondary} 50%)` }} />;
+}
 
 type TimelineEvent =
   | { type: "card"; minute: number; side: MatchSide; card: CardEvent }
@@ -47,12 +61,19 @@ function PenaltyKicks({ kicks, side }: { kicks: string[]; side: MatchSide }) {
   );
 }
 
-/** Goals and the substitutions behind them in minute order (a substitution comes before a goal in the same minute). */
-function buildTimeline(match: InternationalMatch): MatchTimeline {
+/** Filter only at display time. Stable sorting keeps bookings before penalty goals. */
+function buildTimeline(match: InternationalMatch, options: MatchModalOptions): MatchTimeline {
+  const goals = match.goalInfo?.goals ?? [];
+  const cards = (match.goalInfo?.cards ?? []).filter(card => options.viewYellowCards || card.type !== "yellow");
+  const substitutions = (match.goalInfo?.substitutions ?? []).filter(sub =>
+    options.viewAllSubstitutions || sub.keeperReplacement ||
+    goals.some(goal => goal.side === sub.side && (goal.scorerId === sub.onId || goal.assistId === sub.onId)) ||
+    cards.some(card => card.side === sub.side && card.playerId === sub.onId)
+  );
   const events: TimelineEvent[] = [
-    ...(match.goalInfo?.substitutions ?? []).map(substitution => ({ type: "substitution" as const, minute: substitution.minute, side: substitution.side, substitution })),
-    ...(match.goalInfo?.cards ?? []).map(card => ({ type: "card" as const, minute: card.minute, side: card.side, card })),
-    ...(match.goalInfo?.goals ?? []).map(goal => ({ type: "goal" as const, minute: goal.minute, side: goal.side, goal }))
+    ...substitutions.map(substitution => ({ type: "substitution" as const, minute: substitution.minute, side: substitution.side, substitution })),
+    ...cards.map(card => ({ type: "card" as const, minute: card.minute, side: card.side, card })),
+    ...goals.map(goal => ({ type: "goal" as const, minute: goal.minute, side: goal.side, goal }))
   ].sort((a, b) => a.minute - b.minute);
   const firstHalf = events.filter(e => e.minute >= 1 && e.minute <= 45);
   const secondHalf = events.filter(e => e.minute >= 46 && e.minute <= 90);
@@ -76,11 +97,11 @@ function renderMinute(event: TimelineEvent): string {
 }
 
 /** One match's report: team names either side, events running down the page by minute. */
-function MatchReport(props: { match: InternationalMatch; heading?: string; renderPlayer: (id: string) => ReactNode }) {
-  const { match } = props;
+function MatchReport(props: { match: InternationalMatch; options: MatchModalOptions; heading?: string; renderPlayer: (id: string) => ReactNode }) {
+  const { match, options } = props;
   const playerLink = props.renderPlayer;
 
-  const {firstHalf, secondHalf, firstExtraTime, secondExtraTime, hasExtraTime, totalEvents} = buildTimeline(match);
+  const {firstHalf, secondHalf, firstExtraTime, secondExtraTime, hasExtraTime, totalEvents} = buildTimeline(match, options);
   // Matches from saves that predate goal recording have a score but no goal events.
   const hasDetails = match.goalInfo !== null && (match.goalInfo.goals.length > 0 || match.goalInfo.homeGoals + match.goalInfo.awayGoals === 0);
   const homePens = countScored(match.homePenalties);
@@ -90,7 +111,7 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
   const totals = (side: MatchSide) => {
     const cards = match.goalInfo?.cards?.filter(card => card.side === side) ?? [];
     return <span className="text-xs tabular-nums">
-      <DisciplineCard type="yellow" />{cards.filter(c => c.type !== "red").length}
+      {options.viewYellowCards && <><DisciplineCard type="yellow" />{cards.filter(c => c.type !== "red").length}</>}
       <DisciplineCard type="red" />{cards.filter(c => c.type !== "yellow").length}
     </span>;
   };
@@ -136,13 +157,19 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
       </div>
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 mb-5">
-        <div className="text-right text-lg font-semibold"><NationLink code={match.home} /></div>
+        <div className="flex items-center justify-end gap-2 text-right text-lg font-semibold">
+          <KitBar kit={match.goalInfo?.kits?.home} />
+          <NationLink code={match.home} />
+        </div>
         <div className="text-center">
           <div className="text-3xl font-bold tabular-nums">{match.goalInfo?.homeGoals} – {match.goalInfo?.awayGoals}</div>
           {shootout && <div className="text-xs text-navy-300">{homePens} – {awayPens} on penalties</div>}
         </div>
-        <div className="text-left text-lg font-semibold"><NationLink code={match.away} /></div>
-        {!!match.goalInfo?.cards?.length && <>
+        <div className="flex items-center gap-2 text-left text-lg font-semibold">
+          <NationLink code={match.away} />
+          <KitBar kit={match.goalInfo?.kits?.away} />
+        </div>
+        {match.goalInfo?.cards?.some(card => options.viewYellowCards || card.type !== "yellow") && <>
           <div className="text-right">{totals("home")}</div>
           <div className="text-center text-xs text-navy-300">Cards</div>
           <div>{totals("away")}</div>
@@ -252,7 +279,7 @@ function MatchReport(props: { match: InternationalMatch; heading?: string; rende
 const LEG_HEADINGS = ["First leg", "Second leg"];
 
 /** The report for a match, or for each leg of a two-legged tie. */
-export function MatchModal(props: { matches: InternationalMatch[]; renderPlayer?: (id: string) => ReactNode; onClose: () => void }) {
+export function MatchModal(props: { matches: InternationalMatch[]; options: MatchModalOptions; renderPlayer?: (id: string) => ReactNode; onClose: () => void }) {
   const [first] = props.matches;
   const multiple = props.matches.length > 1;
   const players = useGameStore(state => props.renderPlayer ? undefined : state.game?.world.players);
@@ -267,7 +294,7 @@ export function MatchModal(props: { matches: InternationalMatch[]; renderPlayer?
     <Modal title={getCompetitionNameForKind(first.kind)} onClose={props.onClose} wide>
       <div className="space-y-8">
         {props.matches.map((match, index) => (
-          <MatchReport key={index} match={match} heading={multiple ? LEG_HEADINGS[index] ?? `Leg ${index + 1}` : undefined} renderPlayer={renderPlayer} />
+          <MatchReport key={index} options={props.options} match={match} heading={multiple ? LEG_HEADINGS[index] ?? `Leg ${index + 1}` : undefined} renderPlayer={renderPlayer} />
         ))}
       </div>
     </Modal>

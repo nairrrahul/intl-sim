@@ -14,7 +14,7 @@ import { loadPlayersFromFile, nextSequenceAfter } from "../players/loader";
 import { applyNewgenAdjustments, applyWonderkids, generateExtraNationNewgens, generateNationNewgens } from "../players/newgen";
 import { pruneRetiredPlayers, retireScheduledPlayers, schedulePlayerRetirements } from "../players/retirement";
 import type { World } from "./world";
-import { createExtraRegensSettings } from "./world";
+import { createExtraRegensSettings, createMatchModalOptions } from "./world";
 import type { Player } from "../players/types";
 import type { RandomSource } from "../shared/random";
 import { setWorldRandomSource, withWorldRandom } from "./random";
@@ -35,6 +35,7 @@ export function createWorld(randomSource?: RandomSource, realLifeGroups = true):
     realLifeGroups,
     superstarRegens: true,
     extraRegens: createExtraRegensSettings(),
+    matchModalOptions: createMatchModalOptions(),
     yearlyAwards: createYearlyAwards(),
     associationChanges: [],
     nationKitOverrides: {},

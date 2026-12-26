@@ -1,3 +1,5 @@
+import { matchKits } from "../nations/matchKits";
+import type { NationKitOverrides } from "../nations/jerseys";
 import { resolveTwoLeggedTie, secondLegShootout, simulateFixtureResult } from "../match/fixtureResult";
 import type { MatchDecider, MatchTeam, Scoreline } from "../match/types";
 import { resolveAfcCupPreliminaryTie } from "./competitions/afcCup";
@@ -215,7 +217,8 @@ function recordKnockoutWinner(state: InternationalState, match: InternationalMat
 // ---------------------------------------------------------------------------
 
 /** Plays one fixture: simulates it, updates both nations' ranking points and records its result. */
-export function playMatch(state: InternationalState, match: InternationalMatch, homeOverall?: number, awayOverall?: number): void {
+export function playMatch(state: InternationalState, match: InternationalMatch, homeOverall?: number, awayOverall?: number,
+  overrides?: NationKitOverrides): void {
   const home = state.nations[match.home];
   const away = state.nations[match.away];
   const youth = isYouthMatch(match);
@@ -237,6 +240,7 @@ export function playMatch(state: InternationalState, match: InternationalMatch, 
   const awayOutcome: MatchOutcome = homeOutcome === "win" ? "loss" : homeOutcome === "loss" ? "win" : "draw";
 
   const goalInfo = createGoalInfo(homeGoals, awayGoals);
+  goalInfo.kits = matchKits(match.home, match.away, overrides);
   match.goalInfo = goalInfo;
   // Youth matches do not affect the senior world rankings (their changes stay 0).
   if (!youth) {

@@ -1,4 +1,3 @@
-import { DisciplineCard } from "./DisciplineCard";
 import { NationLink, Panel } from "./common";
 import { useMatchInteractions } from "./matchInteractions";
 import { isPenaltiesOnly } from "../bracketTypes";
@@ -12,7 +11,6 @@ function TeamRow(props: {
   highlightID?: number;
   showFlag?: boolean;
   hasExtraTime?: boolean;
-  dismissal?: boolean;
 }) {
   const mine = props.team && props.highlightID === props.team.id;
   return (
@@ -24,7 +22,6 @@ function TeamRow(props: {
       <span className="truncate">
         {props.team ? (
           <span className="inline-flex items-center gap-1.5">
-            {props.dismissal && <DisciplineCard type="red" />}
             {<NationLink code={props.team.countrycode ?? props.team.name} hasExtraTime={props.hasExtraTime ? props.hasExtraTime && props.winner : false} />}
           </span>
         ) : <span className="text-navy-400">TBD</span>}
@@ -115,7 +112,6 @@ function CupMatchCardBody(props: { match: CupMatchSnap; highlightID?: number; sh
   return (
     <div className="bg-navy-900 border border-navy-700 rounded text-xs w-56 overflow-hidden">
       <TeamRow
-        dismissal={match.fixture?.goalInfo?.cards?.some(card => card.side === "home" && card.type !== "yellow")}
         team={match.home}
         winner={homeWon}
         decided={decided}
@@ -125,7 +121,6 @@ function CupMatchCardBody(props: { match: CupMatchSnap; highlightID?: number; sh
         hasExtraTime={hasExtraTime}
       />
       <TeamRow
-        dismissal={match.fixture?.goalInfo?.cards?.some(card => card.side === "away" && card.type !== "yellow")}
         team={match.away}
         winner={awayWon}
         decided={decided}

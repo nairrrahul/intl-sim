@@ -13,6 +13,15 @@ export interface AssociationChange {
   year: number;
 }
 
+export interface MatchModalOptions {
+  viewYellowCards: boolean;
+  viewAllSubstitutions: boolean;
+}
+
+export function createMatchModalOptions(): MatchModalOptions {
+  return { viewYellowCards: false, viewAllSubstitutions: false };
+}
+
 interface ExtraRegensSettings {
   enabled: boolean;
   nationCodes: string[];
@@ -39,6 +48,7 @@ export interface World {
   /** Whether future newgen intakes receive randomly selected superstar boosts. */
   superstarRegens: boolean;
   extraRegens: ExtraRegensSettings;
+  matchModalOptions: MatchModalOptions;
   yearlyAwards: YearlyAwards;
   /** Switches are retained even if the retired player is later pruned. */
   associationChanges: AssociationChange[];

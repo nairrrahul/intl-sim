@@ -139,6 +139,9 @@ function validateOpenWindow(world: World, open: WindowRecord): void {
 /** Checks the normalized data needed to install a game and advance its open window. */
 export function validateResumableWorld(world: World): void {
   const state = world.international;
+  const options = world.matchModalOptions;
+  requireSaveData(isRecord(options) && typeof options.viewYellowCards === "boolean" &&
+    typeof options.viewAllSubstitutions === "boolean", "match modal options");
   const extraRegens = world.extraRegens;
   requireSaveData(isRecord(extraRegens) && typeof extraRegens.enabled === "boolean" && Array.isArray(extraRegens.nationCodes) &&
     extraRegens.nationCodes.every(code => typeof code === "string" && Object.hasOwn(state.nations, code)) &&

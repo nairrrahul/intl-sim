@@ -4,6 +4,8 @@ import { Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import type { Arena, ArenaTeam } from "../../engine/arena/types";
 import { clearMatchRig, setMatchRig } from "../../engine/international/matchInfo";
 import type { InternationalMatch } from "../../engine/international/types";
+import { createMatchModalOptions } from "../../engine/world/world";
+import { MatchModalOptionsPanel } from "./MatchModalOptionsPanel";
 import { ArenaSquads } from "../arena/ArenaSquads";
 import { NationLinkDestination, PageHeader, Panel } from "./common";
 import { MatchInteractionsProvider } from "./MatchInteractionsProvider";
@@ -21,6 +23,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, disc
   onChange: () => void;
   settings?: ReactNode;
 }) {
+  const [options, setOptions] = useState(createMatchModalOptions);
   const [rigging, setRigging] = useState(false);
   const [canChangeFormations, setCanChangeFormations] = useState(false);
   const playerNames = useMemo(() => {
@@ -71,7 +74,7 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, disc
         </nav>
       </aside>
       <NationLinkDestination.Provider value={code => `${root}/squads?nation=${encodeURIComponent(code)}`}>
-        <MatchInteractionsProvider godMode={rigging} actions={{
+        <MatchInteractionsProvider godMode={rigging} options={options} actions={{
           rig: (match, home, away) => {
             const result = setMatchRig(match, home, away);
             if (result.changed) onChange();
@@ -108,6 +111,10 @@ export function SquadSimulatorLayout({ root, title, mainLabel, main, teams, disc
                   </label>
                   {settings}
                 </Panel>
+                <div className="mt-4">
+                  <MatchModalOptionsPanel options={options}
+                    onChange={(key, enabled) => setOptions(current => ({ ...current, [key]: enabled }))} />
+                </div>
               </div>} />
               <Route path="*" element={<Navigate to={root} replace />} />
             </Routes>

@@ -1,3 +1,4 @@
+import { matchKits } from "../nations/matchKits";
 import { generateMatchDetails, planMatch } from "../international/matchEvents";
 import { createGoalInfo } from "../international/matchInfo";
 import { resolveTwoLeggedTie, secondLegShootout, simulateFixtureResult } from "../match/fixtureResult";
@@ -28,6 +29,7 @@ export function playSquadMatch(
     const tie = firstLeg ? resolveTwoLeggedTie(away, home, firstLeg, score) : null;
     const penalties = tie ? secondLegShootout(tie.shootout) : decider?.shootout;
     const goalInfo = createGoalInfo(homeGoals, awayGoals);
+    goalInfo.kits = matchKits(match.home, match.away);
     if (prepared && hosts && visitors) {
       goalInfo.startingPositions = { home: hosts.positions, away: visitors.positions };
       const details = generateMatchDetails(homeGoals, awayGoals,
