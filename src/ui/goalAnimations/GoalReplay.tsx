@@ -224,7 +224,7 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
           Restart
         </button>
         <div role="group" aria-label="Replay speed" className="flex rounded-md bg-navy-900 p-0.5">
-          {[1, 2, 4].map(rate => (
+          {[0.5, 1, 2, 4].map(rate => (
             <button key={rate} type="button" aria-pressed={speed === rate} onClick={() => setSpeed(rate)}
               className={`h-7 w-8 rounded text-xs font-semibold sm:w-10 ${speed === rate
                 ? "bg-navy-600 text-accent-yellow" : "text-navy-200 hover:bg-navy-700 hover:text-white"}`}>

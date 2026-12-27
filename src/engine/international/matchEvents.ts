@@ -374,7 +374,7 @@ export function generateMatchDetails<P extends MatchPlayer>(
     if (!scorer) return;
     const assister = pickInvolved(onPitch.filter(player => player !== scorer), ASSIST_WEIGHT, squad);
     const goal: GoalEvent = { minute, side, scorerId: scorer.id, assistId: assister?.id ?? null };
-    goal.details = generateGoalDetails(goal, scorer.position);
+    goal.details = generateGoalDetails(goal, scorer.position, assister?.position);
     goals.push(goal);
   });
   goals.sort((a, b) => a.minute - b.minute || (a.side === b.side ? 0 : a.side === "home" ? -1 : 1));

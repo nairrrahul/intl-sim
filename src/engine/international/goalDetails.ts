@@ -5,6 +5,8 @@ import { seededRandom } from "../shared/random";
 export interface GoalDetails {
   situation: "penalty" | "corner" | "directFreeKick" | "indirectFreeKick" | "openPlay";
   buildup?: "cross" | "counterattack" | "throughBall" | "slowBuildup" | "individualPlay";
+  variant?: "cutback" | "overlap" | "switchOfPlay" | "oneTwo" | "longBall" | "pressTurnover" |
+    "soloRun" | "rebound" | "chip" | "deflection" | "shortCorner" | "nearPost" | "farPost";
   finish: "shot" | "header" | "volley";
   /** Heuristic chance quality for this scored goal, not a match xG total. */
   xG: number;
@@ -18,7 +20,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 /** Generate descriptive data using a local stream. This must not consume the
  * simulation's random stream or change scorers, assists, or match outcomes.
  * Weights and xG coefficients are gameplay estimates, not a fitted data model. */
-export function generateGoalDetails(goal: GoalEvent, position: Position): GoalDetails {
+export function generateGoalDetails(goal: GoalEvent, position: Position, assistPosition?: Position): GoalDetails {
   let seed = 2166136261;
   const identity = `${goal.scorerId}|${goal.assistId ?? ""}|${goal.side}|${goal.minute}|${position}|${!!goal.penalty}`;
   for (let i = 0; i < identity.length; i++) seed = Math.imul(seed ^ identity.charCodeAt(i), 16777619);
@@ -64,6 +66,37 @@ export function generateGoalDetails(goal: GoalEvent, position: Position): GoalDe
     distance = draw() < 0.2 ? between(18, 30) : between(4, 18);
     offset = central(19);
   }
+  // Pick compatible variations only after the original local draws. Older
+  // matches without a variation keep their stored finish and coordinates.
+  let variant: GoalDetails["variant"];
+  const roll = draw();
+  if (situation === "corner") {
+    variant = roll < 0.2 ? "shortCorner" : roll < 0.5 ? "nearPost" : roll < 0.8 ? "farPost" : undefined;
+    if (variant === "nearPost" || variant === "farPost") {
+      distance = between(4, 9);
+      offset = Math.sign(offset || 1) * between(2, variant === "nearPost" ? 4 : 6);
+    }
+  } else if (buildup === "cross") {
+    const fullback = assistPosition === "LB" || assistPosition === "RB";
+    variant = fullback && roll < 0.7 ? "overlap" : roll < 0.28 ? "cutback" : roll < 0.5 ? "switchOfPlay" : undefined;
+    if (variant === "cutback") {
+      finish = "shot";
+      distance = between(9, 16);
+    }
+  } else if (buildup === "throughBall") {
+    variant = roll < 0.24 ? "oneTwo" : roll < 0.46 ? "longBall" : roll < 0.62 ? "chip" : undefined;
+  } else if (buildup === "individualPlay") {
+    variant = roll < 0.44 ? "soloRun" : roll < 0.68 ? "pressTurnover" : roll < 0.8 ? "chip" : undefined;
+  } else if (buildup === "slowBuildup") {
+    variant = roll < 0.16 ? "rebound" : roll < 0.31 ? "pressTurnover" : roll < 0.48 ? "deflection"
+      : roll < 0.61 ? "soloRun" : undefined;
+    if (variant === "soloRun") buildup = "individualPlay";
+    if (variant === "pressTurnover" || variant === "rebound") buildup = undefined;
+  }
+  if (variant === "rebound") { distance = between(5, 10); offset = central(7); }
+  if (variant === "pressTurnover") { distance = between(7, 14); offset = central(10); }
+  if (variant === "chip") { distance = between(12, 19); offset = central(9); }
+  if (variant === "deflection") { distance = between(15, 24); offset = central(12); }
   const shotLocation = { x: round(100 * (105 - distance) / 105), y: round(100 * (34 + offset) / 68) };
   // Calculate from the rounded, stored coordinates so the data is reproducible.
   const forward = (100 - shotLocation.x) * 1.05;
@@ -77,5 +110,5 @@ export function generateGoalDetails(goal: GoalEvent, position: Position): GoalDe
   if (buildup === "throughBall") logOdds += 0.35;
   if (buildup === "counterattack") logOdds += 0.2;
   const xG = Math.round(Math.max(0.01, Math.min(0.95, 1 / (1 + Math.exp(-logOdds)))) * 1000) / 1000;
-  return { situation, ...(buildup ? { buildup } : {}), finish, xG, shotLocation };
+  return { situation, ...(buildup ? { buildup } : {}), ...(variant ? { variant } : {}), finish, xG, shotLocation };
 }

@@ -86,7 +86,7 @@ export function kitImages(kits: MatchKits, onLoad: () => void) {
 function drawBall(ctx: Context, animation: GoalAnimation, t: number) {
   const { x, y, z } = sample(animation.ball, t);
   ctx.fillStyle = "#07182f55";
-  circle(ctx, x + z * 0.17, y + 0.18 + z * 0.25, 0.4);
+  circle(ctx, x + z * 0.28, y + 0.18 + z * 0.44, 0.4);
   ctx.fill();
   // A short fading trail makes fast passes and the shot easy to follow.
   for (let i = 6; i > 0; i--) {
@@ -133,11 +133,17 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   let left = 115 - width / scale;
   let top = 34 - viewHeight / 2 - (width < 350 ? 2.5 : width < 500 ? 1.4 : 0);
   if (!animation.fixedCamera) {
-    // Follow the ball in from either wing, with some lead for the pass.
-    const focus = sample(animation.ball, time + 0.12);
-    let focusY = 0;
-    for (let i = -4; i <= 4; i++) focusY += sample(animation.ball, time + 0.12 + i * 0.1).y / 9;
-    left = Math.min(111 - width / scale, focus.x - width / scale * 0.23);
+    // Lead the flight, then ease back to the scorer as the celebration starts.
+    let focusX = 0, focusY = 0;
+    const follow = Math.max(0, Math.min(1, (time - animation.goalTime - 0.3) / 1.4));
+    for (let i = -5; i <= 5; i++) {
+      const t = time + 0.12 + i * 0.1;
+      const ball = sample(animation.ball, t);
+      const scorer = sample(animation.players[0].path, t);
+      focusX += (ball.x + (scorer.x - ball.x) * follow) / 11;
+      focusY += (ball.y + (scorer.y - ball.y) * follow) / 11;
+    }
+    left = Math.min(111 - width / scale, focusX - width / scale * 0.28);
     top = Math.max(-7, Math.min(75 - viewHeight, 34 + (focusY - 34) * 0.68 - viewHeight / 2));
   }
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, -left * scale * ratio, -top * scale * ratio);
@@ -148,9 +154,27 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   for (let i = players.length - 1; i >= 0; i--) {
     const { x, y, side } = players[i];
     const kit = images[side];
-    circle(ctx, x + 0.08, y + 0.18, radius + 0.08);
+    const wall = animation.wall?.includes(animation.players[i].id);
+    const strike = time - animation.shotTime;
+    const jump = wall ? Math.max(0, 1 - ((strike - 0.32) / 0.28) ** 2)
+      : !i && animation.finish === "header" ? Math.max(0, 1 - (strike / 0.32) ** 2) : 0;
+    circle(ctx, x + 0.08 + jump * 0.25, y + 0.18 + jump * 0.55, radius + 0.08);
     ctx.fillStyle = "#06251d77";
     ctx.fill();
+    const keeper = animation.players[i].role === "GK" && side !== players[0].side;
+    if (!i && animation.finish === "volley" && Math.abs(strike) < 0.22) {
+      const extension = 1 - Math.abs(strike) / 0.22;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 1.32 * extension, y + 2.5 * strike);
+      ctx.lineWidth = 0.38;
+      ctx.strokeStyle = "#132134";
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1 + 0.24 * jump, 1 + 0.24 * jump);
+    ctx.translate(-x, -y);
     circle(ctx, x, y, radius);
     ctx.fillStyle = kits[side].primary;
     ctx.fill();
@@ -164,9 +188,10 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
     ctx.lineWidth = 0.12;
     ctx.stroke();
     circle(ctx, x, y, radius + 0.085);
-    ctx.strokeStyle = "#ffffffde";
-    ctx.lineWidth = 0.065;
+    ctx.strokeStyle = keeper ? "#ffdc65" : "#ffffffde";
+    ctx.lineWidth = keeper ? 0.14 : 0.065;
     ctx.stroke();
+    ctx.restore();
   }
 
   // Give the scorer and assister first choice of space above their markers.

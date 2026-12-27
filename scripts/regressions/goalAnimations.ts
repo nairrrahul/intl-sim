@@ -1,11 +1,80 @@
 import assert from "node:assert/strict";
 import { createGoalInfo, createMatch } from "../../src/engine/international/matchInfo";
+import { generateGoalDetails } from "../../src/engine/international/goalDetails";
+import type { Position } from "../../src/engine/players/types";
 import type { GoalEvent } from "../../src/engine/international/types";
 import { withRandomSource } from "../../src/engine/shared/random";
 import { getGoalAnimation, sample } from "../../src/ui/goalAnimations/animation";
 import { getShootout, KICK_SECONDS } from "../../src/ui/goalAnimations/shootout";
 
+function checkSequences() {
+  const positions: Position[] = ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"];
+  const seen = new Set<string>();
+  const failDraw = () => assert.fail("Replay or goal description used the simulation stream");
+  for (let i = 0; i < 3000; i++) {
+    const goal: GoalEvent = { minute: 55, side: "home", scorerId: String(i), assistId: i % 3 ? "h4" : null, penalty: i === 0 };
+    const details = goal.details = withRandomSource(failDraw, () => generateGoalDetails(goal, "ST", i % 2 ? "RB" : "RW"));
+    const type = details.variant ?? details.buildup ?? details.situation;
+    if (seen.has(type)) continue;
+    seen.add(type);
+    const match = createMatch("ESP", "ENG", "friendly");
+    const info = match.goalInfo = createGoalInfo(1, 0);
+    info.startingXI = { home: positions.map((_, j) => j === 10 ? goal.scorerId : "h" + j), away: positions.map((_, j) => "a" + j) };
+    info.startingPositions = { home: positions, away: positions };
+    info.goals.push(goal);
+    const saved = JSON.parse(JSON.stringify(match));
+    const clip = withRandomSource(failDraw, () => getGoalAnimation(match, goal));
+    assert.ok(clip?.contacts);
+    assert.deepEqual(clip, getGoalAnimation(saved, saved.goalInfo.goals[0]));
+    assert.equal(clip.players.length, 22);
+    assert.equal(new Set(clip.players.map(p => p.id)).size, 22);
+    assert.equal(clip.contacts.at(-1)?.id, goal.scorerId);
+    assert.equal(clip.contacts.at(-1)?.release, clip.shotTime);
+    if (goal.assistId) assert.equal(clip.contacts.at(-2)?.id, goal.assistId);
+    for (const path of [clip.ball, ...clip.players.map(p => p.path)]) {
+      assert.ok(path.every((p, j) => Number.isFinite(p.x + p.y + p.t) && (!j || path[j - 1].t < p.t)), type);
+    }
+    for (const contact of clip.contacts) {
+      const player = clip.players.find(p => p.id === contact.id)!;
+      for (const t of [contact.receive, contact.release]) {
+        if (t === undefined) continue;
+        const body = sample(player.path, t), ball = sample(clip.ball, t);
+        assert.ok(Math.abs(Math.hypot(body.x - ball.x, body.y - ball.y) - 0.95) < 1e-6, type);
+      }
+      if (contact.receive !== undefined) {
+        for (let t = contact.receive; t < contact.release; t += 0.05) {
+          const body = sample(player.path, t), ball = sample(clip.ball, t);
+          const lead = player.side === goal.side ? 0.95 : -0.95;
+          assert.ok(Math.abs(ball.x - body.x - lead) < 1e-6 && Math.abs(ball.y - body.y) < 1e-6 && ball.z === 0, type);
+        }
+      }
+    }
+    if (details.finish === "shot" && type !== "chip" && type !== "deflection") {
+      const shot = sample(clip.ball, clip.shotTime), net = sample(clip.ball, clip.goalTime);
+      const speed = Math.hypot(net.x - shot.x, net.y - shot.y) / (clip.goalTime - clip.shotTime);
+      const outside = shot.x < 88.5 || shot.y < 13.84 || shot.y > 54.16;
+      assert.ok(outside ? speed >= 28 && speed <= 34 : speed >= 21 && speed <= 27, type);
+    }
+    const passes = clip.contacts.slice(1).map((next, j) =>
+      sample(clip.ball, next.receive!).x - sample(clip.ball, clip.contacts![j].release).x);
+    if (details.buildup === "slowBuildup")
+      assert.ok(passes.length >= 3 && passes.length <= 6 && passes.some(x => x <= 0));
+    if (details.buildup === "counterattack")
+      assert.ok(passes.length >= 2 && passes.length <= 3 && passes.every(x => x > 0));
+    if (details.buildup === "throughBall") assert.ok(passes.length >= 2 && passes.length <= 3);
+    if (details.buildup === "cross") assert.ok(passes.length >= 2 && passes.length <= 4);
+    if (type === "oneTwo") assert.equal(clip.contacts[0].id, goal.scorerId);
+    if (type === "cutback") assert.ok(passes.at(-1)! < 0);
+    if (type === "directFreeKick") assert.equal(clip.wall?.length, 4);
+  }
+  for (const type of ["penalty", "corner", "directFreeKick", "indirectFreeKick", "slowBuildup", "individualPlay",
+    "cross", "counterattack", "throughBall", "cutback", "overlap", "switchOfPlay", "oneTwo", "longBall",
+    "pressTurnover", "soloRun", "rebound", "chip", "deflection", "shortCorner", "nearPost", "farPost"])
+    assert.ok(seen.has(type), type);
+}
+
 export function checkGoalAnimations() {
+  checkSequences();
   const match = createMatch("ESP", "ENG", "friendly");
   const info = match.goalInfo = createGoalInfo(0, 1);
   info.startingXI = { home: ["keeper", "defender", "fullback", "sentOff"], away: ["gk", "winger", "starter", "mid"] };

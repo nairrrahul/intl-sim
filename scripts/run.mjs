@@ -1,7 +1,7 @@
 import { build } from "vite";
 
 const [script, ...args] = process.argv.slice(2);
-const commands = ["simulate-season", "benchmark-season", "verify-save", "check-regressions"];
+const commands = ["simulate-season", "benchmark-season", "verify-save", "check-regressions", "measure-replays"];
 
 try {
   if (!commands.includes(script)) throw new Error(`Unknown simulation script: ${script ?? "(none)"}.`);
