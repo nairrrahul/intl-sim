@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SEASON_START_YEAR, createGame, simulateNextMatchday } from "../src/engine/game";
 import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calendar/windows";
+import { checkGoalDetails } from "./regressions/goalDetails";
 import { checkMatchKits } from "./regressions/matchKits";
 import { checkDiscipline } from "./regressions/discipline";
 import { checkArena, checkArenaExports } from "./regressions/arena";
@@ -104,6 +105,7 @@ export async function main(args: string[]) {
     }
     if (args.length) throw new Error("Usage: npm run check:regressions [-- --print-baseline]");
 
+    checkGoalDetails();
     checkMatchKits();
     checkDiscipline();
     checkOptimizedSquadSelection();

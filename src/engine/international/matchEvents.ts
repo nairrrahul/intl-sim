@@ -1,3 +1,4 @@
+import { generateGoalDetails } from "./goalDetails";
 import { POSITION_GROUP } from "../players/positions";
 import { shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
 import type { Shootout } from "../match/types";
@@ -363,14 +364,18 @@ export function generateMatchDetails<P extends MatchPlayer>(
       }
       if (taker) {
         if (random() < 0.4) bookPenalty(opponent, minute, appearances[opponent].onPitch(minute), cards);
-        goals.push({ minute, side, scorerId: taker.id, assistId: null, penalty: true });
+        const goal: GoalEvent = { minute, side, scorerId: taker.id, assistId: null, penalty: true };
+        goal.details = generateGoalDetails(goal, taker.position);
+        goals.push(goal);
         return;
       }
     }
     const scorer = pickInvolved(onPitch, SCORING_WEIGHT, squad) ?? onPitch.find(player => player.position !== "GK") ?? onPitch[0];
     if (!scorer) return;
     const assister = pickInvolved(onPitch.filter(player => player !== scorer), ASSIST_WEIGHT, squad);
-    goals.push({ minute, side, scorerId: scorer.id, assistId: assister?.id ?? null });
+    const goal: GoalEvent = { minute, side, scorerId: scorer.id, assistId: assister?.id ?? null };
+    goal.details = generateGoalDetails(goal, scorer.position);
+    goals.push(goal);
   });
   goals.sort((a, b) => a.minute - b.minute || (a.side === b.side ? 0 : a.side === "home" ? -1 : 1));
 

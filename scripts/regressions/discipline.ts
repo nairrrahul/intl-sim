@@ -109,6 +109,7 @@ export function checkDiscipline() {
     for (let i = 0; i < 2000; i++) {
       const plan = planMatch(home, away, false, false);
       const details = generateMatchDetails(2, 1, home, away, false, plan);
+      assert.ok(details.goals.every(goal => goal.details && (goal.details.situation === "penalty") === !!goal.penalty));
       assert.equal(details.substitutions.length, plan.sides.home.plan.length + plan.sides.away.plan.length);
       for (const card of details.cards) {
         const { side, minute, playerId } = card;

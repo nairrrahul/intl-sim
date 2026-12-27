@@ -76,6 +76,8 @@ export interface TeamDiscipline {
 }
 
 export interface GoalEvent {
+  /** Optional for older saves. Generated at match time and retained with the goal. */
+  details?: import("./goalDetails").GoalDetails;
   minute: number;
   /** Optional stoppage-time label retained from saves that include it. */
   displayMinute?: string;
