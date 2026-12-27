@@ -1,4 +1,5 @@
 import { getPhaseDetails } from "../../engine/international/matchInfo";
+import { recordedShootout } from "../../engine/match/shootout";
 import type { InternationalMatch, MatchSide } from "../../engine/international/types";
 import type { PenaltyTaker } from "../../engine/match/types";
 import { seededRandom, type RandomSource } from "../../engine/shared/random";
@@ -90,8 +91,11 @@ function awayKicksFirst(match: InternationalMatch, home: string[], away: string[
 export function getShootout(match: InternationalMatch): ShootoutKick[] {
   const cached = cache.get(match);
   if (cached) return cached;
-  const home = match.homePenalties, away = match.awayPenalties;
-  if (!home || !away) return [];
+  if (!match.homePenalties || !match.awayPenalties) return [];
+  // Unequal saved kick counts identify the first kicker even when an
+  // obsolete trailing kick is removed from a legacy match.
+  const awayFirst = awayKicksFirst(match, match.homePenalties, match.awayPenalties);
+  const { home, away } = recordedShootout(match.homePenalties, match.awayPenalties);
   const keeper = (side: MatchSide) => {
     const players = match.goalInfo?.startingXI ? lineup(match.goalInfo, side, Infinity) : [];
     return (players.find(p => p.role === "GK") ?? players[0])?.id ?? "";
@@ -101,7 +105,7 @@ export function getShootout(match: InternationalMatch): ShootoutKick[] {
     match.windowInfo?.windowId, home.join(""), away.join(""),
     match.penaltyTakers?.home[0]?.playerId, match.penaltyTakers?.away[0]?.playerId].join("|"));
   const draw = seededRandom(seed);
-  const order: MatchSide[] = awayKicksFirst(match, home, away) ? ["away", "home"] : ["home", "away"];
+  const order: MatchSide[] = awayFirst ? ["away", "home"] : ["home", "away"];
   const kicks: ShootoutKick[] = [];
   for (let i = 0; i < Math.max(home.length, away.length); i++) {
     for (const side of order) {

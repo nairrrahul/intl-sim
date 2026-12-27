@@ -1,6 +1,7 @@
 import type { InternationalMatch } from "../engine/international/types";
 import type { KnockoutRound, TwoLeggedTie, TwoLeggedTieWithPenalties } from "../engine/international/competitions/competitionFixtures";
 import type { Shootout } from "../engine/match/types";
+import { recordedShootout } from "../engine/match/shootout";
 import type { CupSnap, EuroTieSnap, ScoreSnap, TeamRef } from "./bracketTypes";
 
 interface KnockoutView {
@@ -37,15 +38,18 @@ export function knockoutSnapshot(edition: KnockoutView, firstMatchday: number): 
   };
 }
 
+export function penaltySnapshot(home?: string[], away?: string[]) {
+  if (!home || !away) return {};
+  const { homeGoals, awayGoals } = recordedShootout(home, away);
+  return { ph: homeGoals, pa: awayGoals };
+}
+
 export function scoreSnapshot(match: InternationalMatch): ScoreSnap | null {
   const score = match.goalInfo;
   if (!score) return null;
   return {
     h: score.homeGoals, a: score.awayGoals,
-    ...(match.homePenalties && match.awayPenalties ? {
-      ph: match.homePenalties.filter(kick => kick === "O").length,
-      pa: match.awayPenalties.filter(kick => kick === "O").length
-    } : {})
+    ...penaltySnapshot(match.homePenalties, match.awayPenalties)
   };
 }
 
@@ -59,11 +63,7 @@ export function twoLeggedTieSnapshot(
   // Some historical editions store the shootout on the tie, already in first-leg order.
   const tiebreak = penalties === undefined
     ? second?.ph !== undefined ? { h: 0, a: 0, ph: second.pa, pa: second.ph } : null
-    : penalties ? {
-      h: 0, a: 0,
-      ph: penalties.home.filter(kick => kick === "O").length,
-      pa: penalties.away.filter(kick => kick === "O").length
-    } : null;
+    : penalties ? { h: 0, a: 0, ...penaltySnapshot(penalties.home, penalties.away) } : null;
   return {
     id, home, away, bye: false, fixtures: [firstLeg, secondLeg],
     legs: [

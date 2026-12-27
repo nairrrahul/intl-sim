@@ -16,7 +16,7 @@ import { Empty, PageHeader, Panel, SeasonSelect, Tabs } from "../../../component
 import { InternationalGroupMatchdays } from "../../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../../components/tables";
 import { getPlayoff } from "../../../../engine/international/matchInfo";
-import { twoLeggedTieSnapshot } from "../../../competitionSnapshots";
+import { penaltySnapshot, twoLeggedTieSnapshot } from "../../../competitionSnapshots";
 import type { InternationalMatch } from "../../../../engine/international/types";
 
 type PhaseConfig = { id: string; label: string };
@@ -76,8 +76,6 @@ function bracketSnapshot(phase: WorldCupPhase, pathIndex: number, fixtures: Inte
             playoff.pathRound === roundIndex + 1 &&
             playoff.pathMatch === matchIndex;
         });
-        const homePenalties = result?.homePenalties;
-        const awayPenalties = result?.awayPenalties;
         return {
           id: match.id,
           fixture,
@@ -86,10 +84,7 @@ function bracketSnapshot(phase: WorldCupPhase, pathIndex: number, fixtures: Inte
           score: result ? {
             h: result.homeGoals,
             a: result.awayGoals,
-            ...(homePenalties && awayPenalties ? {
-              ph: homePenalties.filter(kick => kick === "O").length,
-              pa: awayPenalties.filter(kick => kick === "O").length
-            } : {})
+            ...penaltySnapshot(result.homePenalties, result.awayPenalties)
           } : null,
           winner: match.winner ? teamRef(match.winner, path.teams) : null,
           bye: !match.player1?.team || !match.player2?.team

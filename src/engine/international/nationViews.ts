@@ -1,4 +1,5 @@
 import { getActiveWindow } from "./calendar/windows";
+import { recordedShootout } from "../match/shootout";
 import { isYouthMatch } from "./matchResolution";
 import { compareNationMatchDates, getUpcomingNationFixtures } from "./nationFixtureProjections";
 import type { NationMatchLocation, NationMatchOptions, UpcomingNationFixture } from "./nationFixtureProjections";
@@ -16,8 +17,6 @@ interface PlayedNationMatch extends NationMatchLocation {
 
 export type NationMatchRow = PlayedNationMatch | UpcomingNationFixture;
 
-const countScored = (kicks: string[]): number => kicks.filter(kick => kick === "O").length;
-
 function playedRows(state: InternationalState, code: string, youth: boolean): PlayedNationMatch[] {
   const rows: PlayedNationMatch[] = [];
   for (const window of state.windows) {
@@ -32,10 +31,11 @@ function playedRows(state: InternationalState, code: string, youth: boolean): Pl
         const goalsAgainst = isHome ? match.goalInfo.awayGoals : match.goalInfo.homeGoals;
         const shootoutFor = isHome ? match.homePenalties : match.awayPenalties;
         const shootoutAgainst = isHome ? match.awayPenalties : match.homePenalties;
+        const pens = shootoutFor && shootoutAgainst && recordedShootout(shootoutFor, shootoutAgainst);
 
         let outcome: MatchOutcome;
-        if (goalsFor === goalsAgainst && shootoutFor && shootoutAgainst) {
-          outcome = countScored(shootoutFor) > countScored(shootoutAgainst) ? "win" : "loss";
+        if (goalsFor === goalsAgainst && pens) {
+          outcome = pens.homeGoals > pens.awayGoals ? "win" : "loss";
         }
         else outcome = goalsFor > goalsAgainst ? "win" : goalsFor < goalsAgainst ? "loss" : "draw";
 
@@ -50,9 +50,7 @@ function playedRows(state: InternationalState, code: string, youth: boolean): Pl
           // Youth matches do not move the world rankings.
           pointsChange: youth ? null : (isHome ? match.goalInfo.homeChange : match.goalInfo.awayChange),
           scheduled: false,
-          penaltyShootout: shootoutFor && shootoutAgainst
-            ? { goalsFor: countScored(shootoutFor), goalsAgainst: countScored(shootoutAgainst) }
-            : undefined,
+          penaltyShootout: pens && { goalsFor: pens.homeGoals, goalsAgainst: pens.awayGoals },
           match
         });
       }

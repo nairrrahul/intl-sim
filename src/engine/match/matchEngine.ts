@@ -2,6 +2,7 @@ import { randInt, uniform, random } from "../shared/random";
 import scoreProbsRaw from "./data/scoreline_info.json";
 import zscoresRaw from "./data/team_z_score.json";
 import { getMatchSkew } from "./matchSkew";
+import { shootoutDecided } from "./shootout";
 import type { MatchResult, MatchTeam } from "./types";
 
 const score_probs = scoreProbsRaw as Record<string, number[]>;
@@ -169,6 +170,7 @@ function penaltyShootout(): { team1Results: string[]; team2Results: string[] } {
   let homePensScored = 0;
   const awayPenalties: string[] = [];
   let awayPensScored = 0;
+  const decided = () => shootoutDecided(homePensScored, awayPensScored, homePenalties.length, awayPenalties.length);
 
   for (let i = 0; i < 5; i++) {
     const homeShot = penaltyResult(Math.floor(random() * 14));
@@ -177,14 +179,18 @@ function penaltyShootout(): { team1Results: string[]; team2Results: string[] } {
     homePenalties.push(homeShot);
     if (homeShot == "O") homePensScored += 1;
 
-    if (homePensScored + (4 - i) < awayPensScored || awayPensScored + (5 - i) < homePensScored) {
-      break;
-    }
+    if (decided()) break;
 
     awayPenalties.push(awayShot);
     if (awayShot == "O") awayPensScored += 1;
 
-    if (awayPensScored + (4 - i) < homePensScored || homePensScored + (5 - i) < awayPensScored) {
+    if (decided()) {
+      // Earlier versions sampled another pair when the second kicker won
+      // early. Preserve subsequent seeded matches without awarding a kick.
+      if (awayPensScored > homePensScored && awayPenalties.length < 5) {
+        random();
+        random();
+      }
       break;
     }
   }

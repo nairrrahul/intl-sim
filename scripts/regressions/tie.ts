@@ -5,10 +5,51 @@ import { clearMatchRig, createMatch, getMatchWinner, playoffCompetition, setMatc
 import { playMatch } from "../../src/engine/international/matchResolution";
 import { createInternationalState } from "../../src/engine/international/state";
 import { getMatchInteractionTargets } from "../../src/ui/components/matchInteractions";
-import { internationalTieSnapshot } from "../../src/ui/competitionSnapshots";
-import { seededRandom } from "../../src/engine/shared/random";
+import { internationalTieSnapshot, penaltySnapshot } from "../../src/ui/competitionSnapshots";
+import { parseKOMatchWinner, simulatePenaltyShootoutOnly } from "../../src/engine/match/matchEngine";
+import { seededRandom, withRandomSource } from "../../src/engine/shared/random";
+
+function checkShootoutEnd() {
+  const chile = { code: "CHI", overall: 80 }, haiti = { code: "HAI", overall: 80 };
+  function play(first: string, second: string) {
+    const draws = [...first].flatMap((kick, i) => [kick, second[i]]);
+    return withRandomSource(() => {
+      const kick = draws.shift();
+      assert.ok(kick, "Unexpected extra shootout round");
+      return kick === "O" ? 0 : 0.99;
+    }, () => simulatePenaltyShootoutOnly(chile, haiti));
+  }
+  const result = play("OXXOO", "OOOOO");
+  assert.deepEqual(result.homeGoalInfo.penalties, [..."OXXO"]);
+  assert.deepEqual(result.awayGoalInfo.penalties, [..."OOOO"]);
+  assert.equal(parseKOMatchWinner(result), haiti);
+  assert.deepEqual(penaltySnapshot([..."OXXOO"], [..."OOOO"]), { ph: 2, pa: 4 });
+  assert.deepEqual(penaltySnapshot([..."OOO"], [..."XXXO"]), { ph: 3, pa: 0 });
+  assert.deepEqual(penaltySnapshot([..."OOOOO"], [..."OOOX"]), { ph: 5, pa: 3 });
+
+  // Every possible set of regulation kicks, followed by one tied sudden
+  // death pair and a decisive pair if regulation ended level.
+  for (let mask = 0; mask < 1024; mask++) {
+    const kicks = Array.from({ length: 10 }, (_, i) => mask & (1 << i) ? "O" : "X");
+    const side = (parity: number) => kicks.filter((_, i) => i % 2 === parity).join("");
+    const match = play(side(0) + "OO", side(1) + "OX");
+    const home = match.homeGoalInfo.penalties!, away = match.awayGoalInfo.penalties!;
+    const taken = home.length + away.length;
+    let lead = 0;
+    for (let i = 0; i < Math.min(taken, 10); i++) {
+      if (kicks[i] === "O") lead += i % 2 ? -1 : 1;
+      const remaining = 5 - (lead > 0 ? Math.floor((i + 1) / 2) : Math.ceil((i + 1) / 2));
+      assert.equal(Math.abs(lead) > remaining, i + 1 === taken, kicks.join(""));
+    }
+    if (lead === 0) {
+      assert.deepEqual(home.slice(5), ["O", "O"]);
+      assert.deepEqual(away.slice(5), ["O", "X"]);
+    }
+  }
+}
 
 export function checkTie() {
+  checkShootoutEnd();
   const state = createInternationalState();
   const team1 = "USA", team2 = "MEX";
   function leg(number: 1 | 2, home: string, away: string, homeGoals: number) {

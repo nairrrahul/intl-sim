@@ -154,6 +154,19 @@ export function checkGoalAnimations() {
   assert.deepEqual(getShootout(old).map(k => k.side), ["away", "home", "away", "home", "away", "home", "away"]);
   assert.equal(getShootout(old)[0].taker, undefined);
 
+  // A legacy shootout can contain a fifth kick despite a 4–2 lead after four.
+  for (const reversed of [false, true]) {
+    const legacy = createMatch(reversed ? "HAI" : "CHI", reversed ? "CHI" : "HAI", "friendly");
+    legacy.homePenalties = [...(reversed ? "OOOO" : "OXXOO")];
+    legacy.awayPenalties = [...(reversed ? "OXXOO" : "OOOO")];
+    const saved = structuredClone(legacy);
+    const replay = getShootout(legacy);
+    assert.equal(replay.length, 8);
+    assert.equal(legacy[replay.at(-1)!.side], "HAI");
+    assert.equal(replay.at(-1)!.round, 4);
+    assert.deepEqual(legacy, saved);
+  }
+
   const outcomes = new Set<string>();
   for (let i = 0; i < 40; i++) {
     for (const kick of getShootout({ ...old, home: String(i) })) {

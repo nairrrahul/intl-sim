@@ -8,6 +8,7 @@ import { getNationName } from "../../../engine/nations/nations";
 import { getEuroQualifierStandings } from "../../../engine/international/competitions/euroQualifiers";
 import type { EuroQualifyingEdition } from "../../../engine/international/competitions/euroQualifiers";
 import type { CupSnap, TeamRef } from "../../bracketTypes";
+import { scoreSnapshot } from "../../competitionSnapshots";
 import { useGame } from "../../../store/gameStore";
 import { Empty, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { SeededPlayoffPath } from "../../components/brackets";
@@ -90,18 +91,7 @@ function Playoffs(props: {
             fixture,
             home: toTeamRef(home),
             away: toTeamRef(away),
-            score: fixture && fixture.goalInfo !== null
-              ? {
-                  h: fixture.goalInfo.homeGoals,
-                  a: fixture.goalInfo.awayGoals,
-                  ...(fixture.homePenalties && fixture.awayPenalties
-                    ? {
-                        ph: fixture.homePenalties.filter(kick => kick === "O").length,
-                        pa: fixture.awayPenalties.filter(kick => kick === "O").length
-                      }
-                    : {})
-                }
-              : null,
+            score: fixture ? scoreSnapshot(fixture) : null,
             winner: toTeamRef(bracketMatch.winner),
             bye: false
           };

@@ -8,6 +8,7 @@ import { getPlayerName } from "../../engine/players/display";
 import { getCompetitionNameForKind } from "../competitions";
 import { JERSEY_PRESETS } from "../../engine/nations/jerseys";
 import type { PenaltyTaker } from "../../engine/match/types";
+import { recordedShootout } from "../../engine/match/shootout";
 import type { MatchModalOptions } from "../../engine/world/world";
 import type { JerseyConfig } from "../../engine/nations/jerseys";
 import { DisciplineCard } from "./DisciplineCard";
@@ -42,7 +43,6 @@ type MatchTimeline = {
   totalEvents: number;
 };
 
-const countScored = (kicks: string[] | undefined): number => (kicks ?? []).filter(kick => kick === "O").length;
 const KICKS_PER_ROW = 8;
 
 function PenaltyKicks({ kicks, side, takers }: { kicks: string[]; side: MatchSide; takers?: PenaltyTaker[] }) {
@@ -115,9 +115,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
   const {firstHalf, secondHalf, firstExtraTime, secondExtraTime, hasExtraTime, totalEvents} = buildTimeline(match, options);
   // Matches from saves that predate goal recording have a score but no goal events.
   const hasDetails = match.goalInfo !== null && (match.goalInfo.goals.length > 0 || match.goalInfo.homeGoals + match.goalInfo.awayGoals === 0);
-  const homePens = countScored(match.homePenalties);
-  const awayPens = countScored(match.awayPenalties);
-  const shootout = match.homePenalties && match.awayPenalties;
+  const shootout = match.homePenalties && match.awayPenalties && recordedShootout(match.homePenalties, match.awayPenalties);
   const stage = getMatchStage(match);
   const totals = (side: MatchSide) => {
     const cards = match.goalInfo?.cards?.filter(card => card.side === side) ?? [];
@@ -177,7 +175,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
         </div>
         <div className="text-center">
           <div className="text-3xl font-bold tabular-nums">{match.goalInfo?.homeGoals} – {match.goalInfo?.awayGoals}</div>
-          {shootout && <div className="text-xs text-navy-300">{homePens} – {awayPens} on penalties</div>}
+          {shootout && <div className="text-xs text-navy-300">{shootout.homeGoals} – {shootout.awayGoals} on penalties</div>}
         </div>
         <div className="flex items-center gap-2 text-left text-lg font-semibold">
           <NationLink code={match.away} />
@@ -287,9 +285,9 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
           }
         </div>
       )}
-      {match.homePenalties && match.awayPenalties && (
+      {shootout && (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
-          <PenaltyKicks kicks={match.homePenalties} side="home" takers={match.penaltyTakers?.home} />
+          <PenaltyKicks kicks={shootout.home} side="home" takers={match.penaltyTakers?.home} />
           <div className="flex flex-col items-center gap-1">
             <div className="text-xs font-bold uppercase leading-7 tracking-widest text-navy-400">Penalties</div>
             {events.includes(null) && (
@@ -302,7 +300,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
               </button>
             )}
           </div>
-          <PenaltyKicks kicks={match.awayPenalties} side="away" takers={match.penaltyTakers?.away} />
+          <PenaltyKicks kicks={shootout.away} side="away" takers={match.penaltyTakers?.away} />
         </div>
       )}
     </section>
