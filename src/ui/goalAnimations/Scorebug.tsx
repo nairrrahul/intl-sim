@@ -30,7 +30,7 @@ export const Scorebug = memo(function Scorebug({ match, goal, kits, scored }: Sc
       <div title={getNationName(code)}
         className={`flex items-center gap-2 bg-navy-700 ${side === "away" ? "flex-row-reverse pl-3" : "pr-3"}`}>
         <span className="w-1.5 self-stretch" style={{ background }} />
-        <FlagIcon code={code} size={1.1} />
+        <FlagIcon code={code} size={1.1} className="max-[420px]:hidden" />
         <span className="min-w-[3ch] text-center text-sm font-bold tracking-wide">{code}</span>
       </div>
     );
