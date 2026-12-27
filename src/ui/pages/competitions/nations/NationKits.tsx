@@ -3,6 +3,7 @@ import { getNationKits, JERSEY_PRESETS } from "../../../../engine/nations/jersey
 import type { JerseyConfig, NationKitsConfig } from "../../../../engine/nations/jerseys";
 import { getNationName } from "../../../../engine/nations/nations";
 import { useGame, useGameStore } from "../../../../store/gameStore";
+import { jerseyImage } from "../../../jerseyImage";
 import { ColorPicker } from "../../../components/ColorPicker";
 import { Modal, Tabs } from "../../../components/common";
 
@@ -20,34 +21,8 @@ const kitColors = [
   { key: "text", label: "Text Color" }
 ] as const;
 
-const jerseyPatterns = import.meta.glob(
-  "../../../../images/jersey_patterns/*.svg",
-  {
-    eager: true,
-    query: "?raw",
-    import: "default"
-  }
-) as Record<string, string>;
-
-function getJerseySvg(config: JerseyConfig): string | null {
-  const path = `../../../../images/jersey_patterns/${config.style}.svg`;
-  const source = jerseyPatterns[path];
-
-  if (!source) return null;
-
-  return source.replace(/#1c9551|#ff7f2a/gi, color =>
-    color.toLowerCase() === "#1c9551" ? config.primary : config.secondary
-  );
-}
-
 function JerseyPreview({ config }: { config: JerseyConfig }) {
-  const imageUrl = useMemo(() => {
-    const svg = getJerseySvg(config);
-
-    return svg
-      ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-      : null;
-  }, [config]);
+  const imageUrl = useMemo(() => jerseyImage(config), [config]);
 
   if (!imageUrl) return null;
 

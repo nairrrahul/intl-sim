@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
-import type { ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { formatWindowLabel } from "../../engine/international/calendar/windows";
 import { getMatchStage } from "../matchStageLabels";
 import { getPlayersById } from "../../engine/players/lookup";
@@ -13,6 +13,8 @@ import type { JerseyConfig } from "../../engine/nations/jerseys";
 import { DisciplineCard } from "./DisciplineCard";
 import type { CardEvent, GoalEvent, InternationalMatch, MatchSide, SubstitutionEvent } from "../../engine/international/types";
 import { Modal, NationLink, PosBadge } from "./common";
+
+const GoalReplay = lazy(() => import("../goalAnimations/GoalReplay"));
 
 function KitBar({ kit }: { kit?: Readonly<JerseyConfig> }) {
   if (!kit) return null;
@@ -103,7 +105,7 @@ function renderMinute(event: TimelineEvent): string {
 }
 
 /** One match's report: team names either side, events running down the page by minute. */
-function MatchReport(props: { match: InternationalMatch; options: MatchModalOptions; heading?: string; renderPlayer: (id: string) => ReactNode }) {
+function MatchReport(props: { match: InternationalMatch; options: MatchModalOptions; heading?: string; onReplay: (goal: GoalEvent) => void; renderPlayer: (id: string) => ReactNode }) {
   const { match, options } = props;
   const playerLink = props.renderPlayer;
 
@@ -136,7 +138,10 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
       return (
         <div className={align}>
           <div className="font-semibold">
-            ⚽ {playerLink(event.goal.scorerId)}
+            {event.goal.details && match.goalInfo?.startingXI ? <button type="button" aria-label={`Watch goal replay at ${renderMinute(event)} minutes`}
+              title="Watch goal replay" onClick={() => props.onReplay(event.goal)}
+              className="inline-block rounded-full transition-transform hover:scale-125 focus-visible:ring-2 focus-visible:ring-accent-yellow">⚽</button> : "⚽"}{" "}
+            {playerLink(event.goal.scorerId)}
             {event.goal.penalty && <span className="ml-1 text-xs font-normal text-navy-300">(P)</span>}
           </div>
           {event.goal.assistId && (
@@ -286,10 +291,17 @@ const LEG_HEADINGS = ["First leg", "Second leg"];
 
 /** The report for a match, or for each leg of a two-legged tie. */
 export function MatchModal(props: { matches: InternationalMatch[]; options: MatchModalOptions; renderPlayer?: (id: string) => ReactNode; onClose: () => void }) {
+  const [replay, setReplay] = useState<{ match: InternationalMatch; goal: GoalEvent } | null>(null);
   const [first] = props.matches;
   const multiple = props.matches.length > 1;
   const players = useGameStore(state => props.renderPlayer ? undefined : state.game?.world.players);
   const playersById = players && getPlayersById(players);
+  const playerName = (id: string) => {
+    const player = playersById?.get(id);
+    if (player) return getPlayerName(player);
+    const name = props.renderPlayer?.(id);
+    return typeof name === "string" ? name : "?";
+  };
   const renderPlayer = props.renderPlayer ?? (id => {
     const player = playersById?.get(id);
     return player
@@ -300,9 +312,13 @@ export function MatchModal(props: { matches: InternationalMatch[]; options: Matc
     <Modal title={getCompetitionNameForKind(first.kind)} onClose={props.onClose} wide>
       <div className="space-y-8">
         {props.matches.map((match, index) => (
-          <MatchReport key={index} options={props.options} match={match} heading={multiple ? LEG_HEADINGS[index] ?? `Leg ${index + 1}` : undefined} renderPlayer={renderPlayer} />
+          <MatchReport key={index} options={props.options} match={match} onReplay={goal => setReplay({ match, goal })}
+            heading={multiple ? LEG_HEADINGS[index] ?? `Leg ${index + 1}` : undefined} renderPlayer={renderPlayer} />
         ))}
       </div>
+      {replay && <Suspense fallback={<div role="status" className="text-center text-sm">Loading replay…</div>}>
+        <GoalReplay {...replay} playerName={playerName} onClose={() => setReplay(null)} />
+      </Suspense>}
     </Modal>
   );
 }

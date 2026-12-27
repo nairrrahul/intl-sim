@@ -1,0 +1,14 @@
+.scorebug-goal {
+  animation: scorebug-highlight 1.5s ease-out;
+}
+
+@keyframes scorebug-highlight {
+  0%, 66.67% {
+    background-color: theme("colors.accent.yellow");
+    color: theme("colors.navy.950");
+  }
+  100% {
+    background-color: transparent;
+    color: white;
+  }
+}
