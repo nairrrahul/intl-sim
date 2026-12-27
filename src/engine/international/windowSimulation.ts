@@ -69,8 +69,10 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
   const details = generateMatchDetails(
     goalInfo.homeGoals,
     goalInfo.awayGoals,
-    prepared.sides.home.squad, prepared.sides.away.squad, isKnockoutMatch(match), prepared
+    prepared.sides.home.squad, prepared.sides.away.squad, isKnockoutMatch(match), prepared,
+    !!match.homePenalties?.length
   );
+  goalInfo.duration = details.duration;
   goalInfo.cards = details.cards;
   goalInfo.startingXI = {
     home: prepared.sides.home.squad.starters.map(p => p.id),

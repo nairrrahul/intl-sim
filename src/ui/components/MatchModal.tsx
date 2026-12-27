@@ -90,7 +90,8 @@ function buildTimeline(match: InternationalMatch, options: MatchModalOptions): M
     secondHalf,
     firstExtraTime,
     secondExtraTime,
-    hasExtraTime: firstExtraTime.length > 0 || secondExtraTime.length > 0,
+    hasExtraTime: match.goalInfo?.duration === 120 || !!match.homePenalties?.length ||
+      firstExtraTime.length > 0 || secondExtraTime.length > 0,
     totalEvents: events.length
   };
 }

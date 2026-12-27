@@ -124,6 +124,8 @@ export interface StatLeaders {
 
 /** Everything that is known about a match once it has been played. */
 export interface MatchGoalInfo {
+  /** Includes goalless extra time before a shootout. Absent in older saves. */
+  duration?: 90 | 120;
   homeGoals: number;
   awayGoals: number;
   /** Ranking-point change of each side (0 for U20 matches, which do not move the senior rankings). */

@@ -14,6 +14,7 @@ export interface MatchSquad<P extends MatchPlayer = Player> {
 }
 
 export interface MatchDetails<P extends MatchPlayer = Player> {
+  duration: 90 | 120;
   goals: GoalEvent[];
   cards: CardEvent[];
   /** All substitutions, including those hidden in the short report. */
@@ -312,7 +313,8 @@ export function generateMatchDetails<P extends MatchPlayer>(
   home: MatchSquad<P>,
   away: MatchSquad<P>,
   isKnockout: boolean,
-  prepared = planMatch(home, away, false, isKnockout)
+  prepared = planMatch(home, away, false, isKnockout),
+  shootout = false
 ): MatchDetails<P> {
   const { sides, cards } = prepared;
 
@@ -342,7 +344,7 @@ export function generateMatchDetails<P extends MatchPlayer>(
       if (!goalMinutes.includes(later)) goalMinutes[i] = later;
     }
   }
-  const duration = extraTimeGoals > 0 ? EXTRA_TIME_MATCH_MINUTES : MATCH_MINUTES;
+  const duration = shootout || extraTimeGoals > 0 ? EXTRA_TIME_MATCH_MINUTES : MATCH_MINUTES;
   const appearances = {
     home: participation(sides.home, duration),
     away: participation(sides.away, duration)
@@ -387,6 +389,7 @@ export function generateMatchDetails<P extends MatchPlayer>(
     player.position === "GK" && !sides[side].sentOff.some(card => card.playerId === player.id)) ?? null;
 
   return {
+    duration,
     goals,
     cards,
     substitutions,

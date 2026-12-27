@@ -81,6 +81,29 @@ export function checkDiscipline() {
   const reversed = secondLegShootout(shootout)!;
   assert.deepEqual(reversed.takers, { home: takers.away, away: takers.home });
 
+  // Extra time still counts when every event occurred in regulation.
+  withRandomSource(seededRandom(42), () => {
+    const prepared = {
+      sides: {
+        home: { squad: home, plan: [{ minute: 60, off: home.starters[1], on: home.bench[1] }],
+          sentOff: [{ minute: 80, side: "home" as const, playerId: home.starters[2].id, type: "red" as const }], penalty: 0 },
+        away: { squad: away, plan: [], sentOff: [], penalty: 0 }
+      },
+      cards: []
+    };
+    const details = generateMatchDetails(0, 0, home, away, true, prepared, true);
+    assert.equal(details.duration, 120);
+    assert.deepEqual(details.goals, []);
+    assert.equal(details.minutesPlayed.home[0], 120);
+    assert.equal(details.minutesPlayed.home[1], 60);
+    assert.equal(details.minutesPlayed.home[2], 80);
+    assert.equal(details.minutesPlayed.home.at(-1), 60);
+    assert.ok(details.minutesPlayed.away.every(minutes => minutes === 120));
+    const regulation = generateMatchDetails(0, 0, home, away, false, prepared);
+    assert.equal(regulation.duration, 90);
+    assert.equal(regulation.minutesPlayed.home[0], 90);
+  });
+
   withRandomSource(seededRandom(123), () => {
     let penaltyBookings = 0, dismissals = 0, secondYellows = 0;
     for (let i = 0; i < 2000; i++) {

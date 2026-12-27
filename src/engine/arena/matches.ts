@@ -34,7 +34,8 @@ export function playSquadMatch(
       if (penalties) assignPenaltyTakers(penalties, prepared.sides, player => player.name);
       goalInfo.startingPositions = { home: hosts.positions, away: visitors.positions };
       const details = generateMatchDetails(homeGoals, awayGoals,
-        prepared.sides.home.squad, prepared.sides.away.squad, knockout, prepared);
+        prepared.sides.home.squad, prepared.sides.away.squad, knockout, prepared, !!penalties);
+      goalInfo.duration = details.duration;
       goalInfo.cards = details.cards;
       goalInfo.startingXI = {
         home: prepared.sides.home.squad.starters.map(p => p.id),
