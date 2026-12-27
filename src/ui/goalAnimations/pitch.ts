@@ -1,7 +1,7 @@
 import type { MatchKits } from "../../engine/nations/matchKits";
 import type { MatchSide } from "../../engine/international/types";
 import { jerseyImage } from "../jerseyImage";
-import { sample, type GoalAnimation } from "./animation";
+import { sampleOnPitch, type GoalAnimation } from "./animation";
 
 type Context = CanvasRenderingContext2D;
 
@@ -20,18 +20,29 @@ function drawPitch(ctx: Context) {
   ctx.strokeStyle = ctx.fillStyle = "rgba(255,255,244,0.84)";
   ctx.lineWidth = 0.14;
   ctx.strokeRect(0, 0, 105, 68);
-  ctx.strokeRect(88.5, 13.84, 16.5, 40.32);
-  ctx.strokeRect(99.5, 24.84, 5.5, 18.32);
   ctx.beginPath();
   ctx.moveTo(52.5, 0);
   ctx.lineTo(52.5, 68);
   ctx.stroke();
   circle(ctx, 52.5, 34, 9.15);
   ctx.stroke();
-  for (const x of [52.5, 94]) {
-    circle(ctx, x, 34, 0.2);
-    ctx.fill();
-  }
+  circle(ctx, 52.5, 34, 0.2);
+  ctx.fill();
+  ctx.save();
+  drawEnd(ctx);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(105, 68);
+  ctx.scale(-1, -1);
+  drawEnd(ctx);
+  ctx.restore();
+}
+
+function drawEnd(ctx: Context) {
+  ctx.strokeRect(88.5, 13.84, 16.5, 40.32);
+  ctx.strokeRect(99.5, 24.84, 5.5, 18.32);
+  circle(ctx, 94, 34, 0.2);
+  ctx.fill();
   const angle = Math.acos(5.5 / 9.15);
   ctx.beginPath();
   ctx.arc(94, 34, 9.15, Math.PI - angle, Math.PI + angle);
@@ -84,13 +95,13 @@ export function kitImages(kits: MatchKits, onLoad: () => void) {
 }
 
 function drawBall(ctx: Context, animation: GoalAnimation, t: number) {
-  const { x, y, z } = sample(animation.ball, t);
+  const { x, y, z } = sampleOnPitch(animation, animation.ball, t);
   ctx.fillStyle = "#07182f55";
   circle(ctx, x + z * 0.28, y + 0.18 + z * 0.44, 0.4);
   ctx.fill();
   // A short fading trail makes fast passes and the shot easy to follow.
   for (let i = 6; i > 0; i--) {
-    const p = sample(animation.ball, t - i * 0.022);
+    const p = sampleOnPitch(animation, animation.ball, t - i * 0.022);
     ctx.fillStyle = "rgba(255,255,255," + (7 - i) * 0.075 + ")";
     circle(ctx, p.x, p.y, 0.26 + p.z * 0.04);
     ctx.fill();
@@ -138,18 +149,21 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
     const follow = Math.max(0, Math.min(1, (time - animation.goalTime - 0.3) / 1.4));
     for (let i = -5; i <= 5; i++) {
       const t = time + 0.12 + i * 0.1;
-      const ball = sample(animation.ball, t);
-      const scorer = sample(animation.players[0].path, t);
+      const ball = sampleOnPitch(animation, animation.ball, t);
+      const scorer = sampleOnPitch(animation, animation.players[0].path, t);
       focusX += (ball.x + (scorer.x - ball.x) * follow) / 11;
       focusY += (ball.y + (scorer.y - ball.y) * follow) / 11;
     }
-    left = Math.min(111 - width / scale, focusX - width / scale * 0.28);
-    top = Math.max(-7, Math.min(75 - viewHeight, 34 + (focusY - 34) * 0.68 - viewHeight / 2));
+    const viewWidth = width / scale;
+    left = animation.attacksLeft ? Math.max(-6, focusX - viewWidth * 0.72)
+      : Math.min(111 - viewWidth, focusX - viewWidth * 0.28);
+    const centerY = 34 + (focusY - 34) * (animation.lateralFollow ?? 0.68);
+    top = Math.max(-7, Math.min(75 - viewHeight, centerY - viewHeight / 2));
   }
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, -left * scale * ratio, -top * scale * ratio);
   drawPitch(ctx);
 
-  const players = animation.players.map((p, i) => ({ ...sample(p.path, time), side: p.side, name: names[i] }));
+  const players = animation.players.map((p, i) => ({ ...sampleOnPitch(animation, p.path, time), side: p.side, name: names[i] }));
   const radius = Math.max(0.79, 5.6 / scale);
   for (let i = players.length - 1; i >= 0; i--) {
     const { x, y, side } = players[i];
@@ -166,7 +180,8 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
       const extension = 1 - Math.abs(strike) / 0.22;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + 1.32 * extension, y + 2.5 * strike);
+      const direction = animation.attacksLeft ? -1 : 1;
+      ctx.lineTo(x + direction * 1.32 * extension, y + direction * 2.5 * strike);
       ctx.lineWidth = 0.38;
       ctx.strokeStyle = "#132134";
       ctx.stroke();
@@ -194,7 +209,10 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
     ctx.restore();
   }
 
-  // Give the scorer and assister first choice of space above their markers.
+  // Reserve space for the carrier before the scorer and assister. At a
+  // turnover the new carrier receives the ball as the previous one releases it.
+  const contact = animation.contacts?.findLast(c => (c.receive ?? 0) <= time && time <= c.release);
+  const carrier = contact ? animation.players.findIndex(p => p.id === contact.id) : -1;
   const font = Math.max(10, scale * (animation.fixedCamera ? 0.68 : 0.85));
   const labels: { x: number; y: number; half: number }[] = [];
   ctx.save();
@@ -206,19 +224,32 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   ctx.lineWidth = animation.fixedCamera ? 2 : 3;
   ctx.strokeStyle = "#0c2c28dd";
   ctx.fillStyle = "#fff";
-  for (const [i, p] of players.entries()) {
-    const cx = (p.x - left) * scale, y = (p.y - top - radius) * scale - font * 0.88;
-    if (cx < 0 || cx > width || y < font / 2 || y > height) continue;
+  const drawLabel = (i: number) => {
+    const p = players[i];
+    const cx = (p.x - left) * scale, cy = (p.y - top) * scale;
+    const gap = radius * scale + font * 0.88;
+    let y = cy - gap;
+    if (cx < 0 || cx > width || y > height) return;
     const name = p.name;
     const half = ctx.measureText(name).width / 2 + 2;
     const x = Math.max(half, Math.min(width - half, cx));
-    if (labels.some(l => Math.abs(x - l.x) < half + l.half && Math.abs(y - l.y) < font * 1.3)) continue;
-    if (i > 0 && players.some(other => other !== p && Math.abs((other.x - left) * scale - x) < half + radius * scale &&
-      Math.abs((other.y - top) * scale - y) < font * 0.5 + radius * scale)) continue;
+    const blocked = (at: number) => players.some(other => other !== p &&
+      Math.abs((other.x - left) * scale - x) < half + radius * scale &&
+      Math.abs((other.y - top) * scale - at) < font * 0.5 + radius * scale);
+    if (i === carrier) {
+      // Try below a crowded marker, but keep the name even if both sides are busy.
+      const below = cy + gap;
+      if (y < font / 2 || (blocked(y) && below + font / 2 <= height && !blocked(below))) y = below;
+    } else {
+      if (y < font / 2 || (i > 0 && blocked(y))) return;
+      if (labels.some(l => Math.abs(x - l.x) < half + l.half && Math.abs(y - l.y) < font * 1.3)) return;
+    }
     labels.push({ x, y, half });
     ctx.strokeText(name, x, y);
     ctx.fillText(name, x, y);
-  }
+  };
+  if (carrier >= 0) drawLabel(carrier);
+  for (let i = 0; i < players.length; i++) if (i !== carrier) drawLabel(i);
   ctx.restore();
   drawBall(ctx, animation, time);
 }

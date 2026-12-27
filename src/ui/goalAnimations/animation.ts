@@ -13,14 +13,23 @@ export interface GoalAnimation {
   players: Runner[];
   ball: Frame[];
   viewHeight: number;
+  lateralFollow?: number;
   shotTime: number;
   /** When the ball crosses the line or a shootout kick is saved. */
   goalTime: number;
+  attacksLeft?: boolean;
   fixedCamera?: boolean;
   finish?: GoalDetails["finish"];
   wall?: string[];
   contacts?: { id: string; receive?: number; release: number }[];
   duration: number;
+}
+
+/** Tracks and stored shot locations use an attack to the right. Rotate the
+ * play through 180 degrees when switching ends so the flanks switch too. */
+export function sampleOnPitch(animation: GoalAnimation, path: Frame[], time: number) {
+  const p = sample(path, time);
+  return animation.attacksLeft ? { x: 105 - p.x, y: 68 - p.y, z: p.z } : p;
 }
 
 const cache = new WeakMap<GoalEvent, GoalAnimation>();
@@ -116,8 +125,12 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     id: runner.id, receive: i || situation === "openPlay" ? receive : undefined, release
   }));
   const wall = direct ? players.filter(p => p.side !== goal.side && p.id !== keeper?.id).slice(0, 4).map(p => p.id) : undefined;
-  return { players, ball, contacts, shotTime, goalTime, finish, wall, duration,
-    viewHeight: penalty ? 32 : situation === "corner" ? 48 : 40 };
+  const firstHalf = goal.minute <= 45 || (goal.minute > 90 && goal.minute <= 105);
+  const attacksLeft = firstHalf ? goal.side === "away" : goal.side === "home";
+  return { players, ball, contacts, shotTime, goalTime, finish, wall, duration, attacksLeft,
+    viewHeight: penalty ? 32 : situation === "corner" ? 42 : 40,
+    // Frame corners halfway between the flag and goal to keep both posts visible.
+    lateralFollow: situation === "corner" ? 0.5 : 0.68 };
 }
 
 export function replaySeed(identity: string) {

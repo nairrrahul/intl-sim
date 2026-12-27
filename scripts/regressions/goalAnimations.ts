@@ -4,9 +4,32 @@ import { generateGoalDetails } from "../../src/engine/international/goalDetails"
 import type { Position } from "../../src/engine/players/types";
 import type { GoalEvent } from "../../src/engine/international/types";
 import { withRandomSource } from "../../src/engine/shared/random";
-import { getGoalAnimation, sample } from "../../src/ui/goalAnimations/animation";
+import { getGoalAnimation, sample, sampleOnPitch } from "../../src/ui/goalAnimations/animation";
 import { replayEvents } from "../../src/ui/goalAnimations/replayEvents";
 import { getShootout, KICK_SECONDS } from "../../src/ui/goalAnimations/shootout";
+
+function checkPitchEnds() {
+  const match = createMatch("ESP", "ENG", "friendly");
+  const info = match.goalInfo = createGoalInfo(8, 8);
+  info.startingXI = { home: ["homeKeeper", "home"], away: ["awayKeeper", "away"] };
+  info.startingPositions = { home: ["GK", "ST"], away: ["GK", "ST"] };
+  for (const [minute, homeEnd] of [[1, 105], [45, 105], [46, 0], [90, 0],
+    [91, 105], [105, 105], [106, 0], [120, 0]] as const) {
+    for (const side of ["home", "away"] as const) {
+      const goal: GoalEvent = { minute, side, scorerId: side, assistId: null,
+        details: { situation: "openPlay", buildup: "individualPlay", finish: "shot", xG: 0.2, shotLocation: { x: 90, y: 40 } } };
+      info.goals.push(goal);
+      const clip = getGoalAnimation(match, goal)!;
+      const end = side === "home" ? homeEnd : 105 - homeEnd;
+      const shot = sampleOnPitch(clip, clip.ball, clip.shotTime);
+      const scorer = sampleOnPitch(clip, clip.players[0].path, clip.shotTime);
+      const net = sampleOnPitch(clip, clip.ball, clip.goalTime);
+      assert.equal(net.x, end, `${side} goal at ${minute} minutes`);
+      assert.ok(end === 0 ? scorer.x > shot.x && shot.x > net.x : scorer.x < shot.x && shot.x < net.x);
+      assert.ok(end === 0 ? shot.y > 34 : shot.y < 34);
+    }
+  }
+}
 
 function checkSequences() {
   const positions: Position[] = ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"];
@@ -75,6 +98,7 @@ function checkSequences() {
 }
 
 export function checkGoalAnimations() {
+  checkPitchEnds();
   checkSequences();
   const match = createMatch("ESP", "ENG", "friendly");
   const info = match.goalInfo = createGoalInfo(0, 1);
@@ -141,6 +165,7 @@ export function checkGoalAnimations() {
     assert.equal(kick.animation.players[0].id, kick.taker?.playerId);
     assert.equal(kick.result === "Scored", (side === "home" ? match.homePenalties : match.awayPenalties)[round] === "O");
     assert.equal(kick.animation.duration, KICK_SECONDS);
+    assert.deepEqual(sampleOnPitch(kick.animation, kick.animation.ball, kick.animation.shotTime), { x: 94, y: 34, z: 0 });
   }
 
   const reversed = { ...match, tie: "arena tie" };
