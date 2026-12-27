@@ -8,7 +8,7 @@ import { drawFrame, kitImages } from "./pitch";
 interface ReplayProps {
   match: InternationalMatch;
   goal: GoalEvent;
-  playerName: (id: string) => string;
+  playerName: (id: string, compact?: boolean) => string;
   onClose: () => void;
 }
 
@@ -27,7 +27,8 @@ function ReplayDialog({ match, goal: initialGoal, playerName, onClose, animation
   const goals = useMemo(() => match.goalInfo?.goals.filter(event => event.details) ?? [], [match]);
   const index = goals.indexOf(goal);
   const dialog = useRef<HTMLDialogElement>(null);
-  const names = useMemo(() => animation.players.map(p => playerName(p.id)), [animation, playerName]);
+  const names = useMemo(() => animation.players.map(p => playerName(p.id, p.id !== goal.scorerId)),
+    [animation, goal.scorerId, playerName]);
   const kits = useMemo(() => match.goalInfo?.kits ?? matchKits(match.home, match.away) ?? fallbackKits, [match]);
   useLayoutEffect(() => {
     const element = dialog.current;

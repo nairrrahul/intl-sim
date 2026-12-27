@@ -296,9 +296,14 @@ export function MatchModal(props: { matches: InternationalMatch[]; options: Matc
   const multiple = props.matches.length > 1;
   const players = useGameStore(state => props.renderPlayer ? undefined : state.game?.world.players);
   const playersById = players && getPlayersById(players);
-  const playerName = (id: string) => {
+  const playerName = (id: string, compact = false) => {
     const player = playersById?.get(id);
-    if (player) return getPlayerName(player);
+    if (player) {
+      const name = getPlayerName(player);
+      if (!compact || name.length <= 11 || player.commonName) return name;
+      const surname = player.lastName.trim();
+      return surname ? surname.charAt(0).toUpperCase() + surname.slice(1) : name;
+    }
     const name = props.renderPlayer?.(id);
     return typeof name === "string" ? name : "?";
   };

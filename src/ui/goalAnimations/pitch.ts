@@ -180,7 +180,7 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   for (const [i, p] of players.entries()) {
     const cx = (p.x - left) * scale, y = (p.y - top - radius) * scale - font * 0.88;
     if (cx < 0 || cx > width || y < font / 2 || y > height) continue;
-    const name = p.name.length > 11 && i > 0 ? p.name.split(" ").at(-1)! : p.name;
+    const name = p.name;
     const half = ctx.measureText(name).width / 2 + 2;
     const x = Math.max(half, Math.min(width - half, cx));
     if (labels.some(l => Math.abs(x - l.x) < half + l.half && Math.abs(y - l.y) < font * 1.3)) continue;
