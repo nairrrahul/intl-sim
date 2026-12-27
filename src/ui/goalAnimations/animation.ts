@@ -1,11 +1,12 @@
-﻿import type { GoalEvent, InternationalMatch, MatchGoalInfo, MatchSide } from "../../engine/international/types";
+import type { GoalEvent, InternationalMatch, MatchGoalInfo } from "../../engine/international/types";
 import type { GoalDetails } from "../../engine/international/goalDetails";
-import type { Position } from "../../engine/players/types";
+import { lineup } from "./replayEvents";
 import { seededRandom } from "../../engine/shared/random";
 import { add, clamp, closeDown, delta, distance, frame, lanes, offset, point, rest, sample, steer,
-  type Frame, type Player, type Runner } from "./motion";
+  type Frame, type Runner } from "./motion";
 import { planPlay, shotPace } from "./play";
 import { moveTeams } from "./movement";
+export { lineup };
 export { sample, type Point } from "./motion";
 
 export interface GoalAnimation {
@@ -23,22 +24,6 @@ export interface GoalAnimation {
 }
 
 const cache = new WeakMap<GoalEvent, GoalAnimation>();
-
-export function lineup(info: MatchGoalInfo, side: MatchSide, minute: number): Player[] {
-  const active = new Map<string, Position>();
-  info.startingXI?.[side].forEach((id, i) => active.set(id, info.startingPositions?.[side][i] ?? (i ? "CM" : "GK")));
-  for (const sub of info.substitutions ?? []) {
-    if (sub.side !== side || sub.minute > minute) continue;
-    const role = active.get(sub.offId);
-    active.delete(sub.offId);
-    // Match the participation intervals in matchEvents.onPitch.
-    if (sub.minute < minute) active.set(sub.onId, sub.keeperReplacement ? "GK" : role ?? "CM");
-  }
-  for (const card of info.cards ?? []) {
-    if (card.side === side && card.minute <= minute && card.type !== "yellow") active.delete(card.playerId);
-  }
-  return Array.from(active, ([id, role]) => ({ id, side, role }));
-}
 
 function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalInfo, seed: number): GoalAnimation | null {
   const draw = seededRandom(seed);

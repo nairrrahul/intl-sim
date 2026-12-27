@@ -5,6 +5,7 @@ import type { Position } from "../../src/engine/players/types";
 import type { GoalEvent } from "../../src/engine/international/types";
 import { withRandomSource } from "../../src/engine/shared/random";
 import { getGoalAnimation, sample } from "../../src/ui/goalAnimations/animation";
+import { replayEvents } from "../../src/ui/goalAnimations/replayEvents";
 import { getShootout, KICK_SECONDS } from "../../src/ui/goalAnimations/shootout";
 
 function checkSequences() {
@@ -91,6 +92,7 @@ export function checkGoalAnimations() {
   ];
   const goal: GoalEvent = { side: "away", minute: 78, scorerId: "sub", assistId: "winger" };
   info.goals.push(goal);
+  assert.deepEqual(replayEvents(match), []);
   assert.equal(getGoalAnimation(match, goal), null);
   goal.details = { situation: "corner", finish: "header", xG: 0.2, shotLocation: { x: 92, y: 48 } };
   const saved = structuredClone(match);
@@ -114,6 +116,10 @@ export function checkGoalAnimations() {
 
   match.homePenalties = ["O", "X", "O", "O", "X", "O"];
   match.awayPenalties = ["X", "O", "O", "O", "X", "X"];
+  const earlier = { ...goal, minute: 70 };
+  const missingPlayer = { ...goal, scorerId: "starter" };
+  const mixed = { ...match, goalInfo: { ...info, goals: [earlier, missingPlayer, { ...goal, details: undefined }, goal] } };
+  assert.deepEqual(replayEvents(mixed), [earlier, goal, null]);
   match.penaltyTakers = {
     home: match.homePenalties.map((_, i) => ({ playerId: "home" + i, name: "H" + i })),
     away: match.awayPenalties.map((_, i) => ({ playerId: "away" + i, name: "A" + i }))
@@ -141,8 +147,10 @@ export function checkGoalAnimations() {
   assert.equal(getShootout(reversed)[0].side, "away");
   const old = createMatch("ESP", "ENG", "friendly");
   old.goalInfo = createGoalInfo(0, 0);
+  assert.deepEqual(replayEvents(old), []);
   old.homePenalties = ["O", "O", "O"];
   old.awayPenalties = ["X", "X", "O", "X"];
+  assert.deepEqual(replayEvents(old), [null]);
   assert.deepEqual(getShootout(old).map(k => k.side), ["away", "home", "away", "home", "away", "home", "away"]);
   assert.equal(getShootout(old)[0].taker, undefined);
 

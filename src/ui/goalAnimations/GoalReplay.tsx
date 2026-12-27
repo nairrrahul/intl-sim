@@ -6,10 +6,11 @@ import { ShootoutStatus } from "./ShootoutStatus";
 import { matchKits, type MatchKits } from "../../engine/nations/matchKits";
 import { getGoalAnimation, type GoalAnimation } from "./animation";
 import { drawFrame, kitImages } from "./pitch";
+import type { ReplayRequest } from "./replayEvents";
 
-interface ReplayProps {
-  match: InternationalMatch;
-  goal: GoalEvent | null;
+const AUTO_PLAY_DELAY_MS = 250;
+
+interface ReplayProps extends ReplayRequest {
   playerName: (id: string, compact?: boolean) => string;
   onClose: () => void;
 }
@@ -35,15 +36,15 @@ function loadReplay(match: InternationalMatch, goal: GoalEvent | null): Replay |
 }
 
 export default function GoalReplay(props: ReplayProps) {
-  const initial = loadReplay(props.match, props.goal);
+  const initial = loadReplay(props.match, props.start === "all" ? props.events[0] : props.start);
   return initial && <ReplayDialog {...props} initial={initial} />;
 }
 
-function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { initial: Replay }) {
+function ReplayDialog({ match, events, start, playerName, onClose, initial }: ReplayProps & { initial: Replay }) {
   const [{ goal, animations, kicks }, setReplay] = useState(initial);
-  const goals = useMemo(() => match.goalInfo?.goals.filter(event => event.details) ?? [], [match]);
-  const hasShootout = !!(match.homePenalties?.length && match.awayPenalties?.length);
-  const goalIndex = goal ? goals.indexOf(goal) : goals.length;
+  const playAll = start === "all";
+  const eventIndex = events.indexOf(goal);
+  const goalCount = events.length - Number(events.at(-1) === null);
   const dialog = useRef<HTMLDialogElement>(null);
   const names = useMemo(() => animations.map((animation, i) => animation.players.map((p, j) => {
     if (kicks && j === 0) return kicks[i].taker?.name || "?";
@@ -61,11 +62,14 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
   const { time, index } = position;
   const positionRef = useRef(position);
   const [playing, setPlaying] = useState(true);
+  const [autoPlay, setAutoPlay] = useState(playAll);
   const [speed, setSpeed] = useState(1);
   const [pauseAfterKick, setPauseAfterKick] = useState(false);
   // The shootout uses equal-length kick clips on one continuous timeline.
   const clipSeconds = animations[0].duration;
   const duration = animations.length * clipSeconds;
+  const finished = time >= duration;
+  const advance = autoPlay && !kicks && eventIndex + 1 < events.length;
   const revealed = time - index * clipSeconds >= animations[index].goalTime;
   const repaint = useRef<() => void>(() => {});
   // At a shared boundary we can show either the finished kick or the next run-up.
@@ -92,8 +96,30 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
     };
   }, [animations, clipSeconds, kits, names]);
 
+  // Each goal has its own timeline. Load only the selected event, leaving
+  // the shootout's equal-length clips together on their existing timeline.
+  const playEvent = useCallback((target: number) => {
+    if (target < 0 || target >= events.length) return false;
+    const next = loadReplay(match, events[target]);
+    if (!next) return false;
+    setReplay(next);
+    seek(0);
+    setPlaying(true);
+    return true;
+  }, [match, events, seek]);
+
   useEffect(() => {
     if (!playing) return;
+    // Hold the last frame briefly, independent of replay speed. Leaving this
+    // frame, pausing, or disabling auto-play cancels the pending transition.
+    if (finished) {
+      if (!advance) {
+        setPlaying(false);
+        return;
+      }
+      const timer = window.setTimeout(() => playEvent(eventIndex + 1), AUTO_PLAY_DELAY_MS);
+      return () => window.clearTimeout(timer);
+    }
     let request = 0;
     let last = performance.now();
     function tick(now: number) {
@@ -104,7 +130,7 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
       const end = kicks && pauseAfterKick ? (clip + 1) * clipSeconds : duration;
       if (next >= end) {
         seek(end, end === duration ? animations.length - 1 : clip);
-        setPlaying(false);
+        if (!advance) setPlaying(false);
       } else {
         seek(next);
         request = requestAnimationFrame(tick);
@@ -112,9 +138,10 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
     }
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [playing, duration, animations, speed, clipSeconds, kicks, pauseAfterKick, seek]);
+  }, [playing, finished, duration, animations, speed, clipSeconds, kicks, pauseAfterKick, seek, advance, playEvent, eventIndex]);
 
   const restart = () => {
+    if (playAll && eventIndex > 0) return playEvent(0);
     seek(0);
     setPlaying(true);
   };
@@ -124,26 +151,14 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
     setPlaying(true);
   };
 
-  const eventCount = goals.length + Number(hasShootout);
-  const navigate = (step: -1 | 1) => {
-    // Only create the shootout when entering it from the report or last goal.
-    for (let i = goalIndex + step; i >= 0 && i < eventCount; i += step) {
-      const next = loadReplay(match, goals[i] ?? null);
-      if (!next) continue;
-      setReplay(next);
-      restart();
-      return;
-    }
-  };
-
   const goalButton = (step: -1 | 1) => {
-    if (eventCount < 2) return null;
-    const target = goalIndex + step;
-    const disabled = target < 0 || target >= eventCount;
-    const label = step === -1 ? "Previous goal" : hasShootout && target === goals.length ? "Watch penalty shootout" : "Next goal";
+    if (events.length < 2) return null;
+    const target = eventIndex + step;
+    const disabled = target < 0 || target >= events.length;
+    const label = step === -1 ? "Previous goal" : events[target] === null ? "Watch penalty shootout" : "Next goal";
     return (
       <button type="button" title={label} aria-label={label} disabled={disabled}
-        onClick={() => navigate(step)}
+        onClick={() => playEvent(target)}
         className="grid h-9 w-8 shrink-0 place-items-center rounded-md text-navy-100 enabled:hover:bg-navy-700 enabled:hover:text-accent-yellow disabled:opacity-30">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -162,7 +177,7 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
       <header className="grid grid-cols-[1fr_auto] items-center gap-2 px-2 py-3 sm:grid-cols-[1fr_auto_1fr] sm:px-4">
         <div className="min-w-0">
           <div className="text-xs font-semibold uppercase tracking-wider text-navy-200">
-            {goal ? "Goal replay" : "Penalty shootout"}
+            {kicks ? "Penalty shootout" : playAll ? `Goal ${eventIndex + 1} of ${goalCount}` : "Goal replay"}
           </div>
           <h2 className="truncate font-semibold">
             <span className="mr-2 text-accent-yellow">
@@ -211,7 +226,8 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1 px-2 py-3 sm:gap-2 sm:px-4">
-        <button type="button" className="btn-yellow w-20 max-sm:px-2 sm:w-24" onClick={() => time >= duration ? restart() : setPlaying(!playing)}>
+        <button type="button" className="btn-yellow w-20 max-sm:px-2 sm:w-24"
+          onClick={() => !playing && finished && !advance ? restart() : setPlaying(!playing)}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
             <path d={playing ? "M3 2h4v12H3zm6 0h4v12H9z" : "M3 1l12 7L3 15z"} />
           </svg>
@@ -232,6 +248,13 @@ function ReplayDialog({ match, playerName, onClose, initial }: ReplayProps & { i
             </button>
           ))}
         </div>
+        {!kicks && (
+          <label className="flex cursor-pointer items-center gap-1.5 px-1 text-xs text-navy-100">
+            <input type="checkbox" className="h-4 w-4 cursor-pointer accent-accent-yellow focus-visible:ring-2"
+              checked={autoPlay} onChange={event => setAutoPlay(event.currentTarget.checked)} />
+            Auto-play
+          </label>
+        )}
         <div className="flex min-w-[11rem] flex-1 items-center gap-2">
           <input type="range" aria-label="Replay time" min="0" max={duration} step="any" value={time}
             onChange={event => { setPlaying(false); seek(event.currentTarget.valueAsNumber); }}
