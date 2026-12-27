@@ -127,15 +127,19 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
   }
-  // Follow the ball in from either wing, with some lead for the pass.
-  const focus = sample(animation.ball, time + 0.12);
   const { viewHeight } = animation;
-  // Ease the pan across quick changes of direction, including the net rebound.
-  let focusY = 0;
-  for (let i = -4; i <= 4; i++) focusY += sample(animation.ball, time + 0.12 + i * 0.1).y / 9;
   const scale = height / viewHeight;
-  const left = Math.min(111 - width / scale, focus.x - width / scale * 0.23);
-  const top = Math.max(-7, Math.min(75 - viewHeight, 34 + (focusY - 34) * 0.68 - viewHeight / 2));
+  // Keep the penalty spot and posts stationary, with room for the tally on small screens.
+  let left = 115 - width / scale;
+  let top = 34 - viewHeight / 2 - (width < 350 ? 2.5 : width < 500 ? 1.4 : 0);
+  if (!animation.fixedCamera) {
+    // Follow the ball in from either wing, with some lead for the pass.
+    const focus = sample(animation.ball, time + 0.12);
+    let focusY = 0;
+    for (let i = -4; i <= 4; i++) focusY += sample(animation.ball, time + 0.12 + i * 0.1).y / 9;
+    left = Math.min(111 - width / scale, focus.x - width / scale * 0.23);
+    top = Math.max(-7, Math.min(75 - viewHeight, 34 + (focusY - 34) * 0.68 - viewHeight / 2));
+  }
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, -left * scale * ratio, -top * scale * ratio);
   drawPitch(ctx);
 
@@ -166,15 +170,15 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   }
 
   // Give the scorer and assister first choice of space above their markers.
-  const font = Math.max(10, scale * 0.85);
+  const font = Math.max(10, scale * (animation.fixedCamera ? 0.68 : 0.85));
   const labels: { x: number; y: number; half: number }[] = [];
   ctx.save();
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.font = "600 " + font + "px system-ui, sans-serif";
+  ctx.font = `${animation.fixedCamera ? 500 : 600} ${font}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = animation.fixedCamera ? 2 : 3;
   ctx.strokeStyle = "#0c2c28dd";
   ctx.fillStyle = "#fff";
   for (const [i, p] of players.entries()) {

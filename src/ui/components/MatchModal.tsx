@@ -105,7 +105,7 @@ function renderMinute(event: TimelineEvent): string {
 }
 
 /** One match's report: team names either side, events running down the page by minute. */
-function MatchReport(props: { match: InternationalMatch; options: MatchModalOptions; heading?: string; onReplay: (goal: GoalEvent) => void; renderPlayer: (id: string) => ReactNode }) {
+function MatchReport(props: { match: InternationalMatch; options: MatchModalOptions; heading?: string; onReplay: (goal: GoalEvent | null) => void; renderPlayer: (id: string) => ReactNode }) {
   const { match, options } = props;
   const playerLink = props.renderPlayer;
 
@@ -279,7 +279,18 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
       {match.homePenalties && match.awayPenalties && (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 py-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
           <PenaltyKicks kicks={match.homePenalties} side="home" takers={match.penaltyTakers?.home} />
-          <div className="text-center text-[12px] font-bold uppercase leading-7 tracking-widest text-navy-400">Penalties</div>
+          <div className="flex flex-col items-center gap-1">
+            <div className="text-xs font-bold uppercase leading-7 tracking-widest text-navy-400">Penalties</div>
+            {!!(match.homePenalties.length + match.awayPenalties.length) && (
+              <button type="button" className="btn-ghost btn-sm" title="Watch penalty shootout"
+                aria-label="Watch penalty shootout" onClick={() => props.onReplay(null)}>
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+                  <path d="M3 1l12 7L3 15z" />
+                </svg>
+                Play
+              </button>
+            )}
+          </div>
           <PenaltyKicks kicks={match.awayPenalties} side="away" takers={match.penaltyTakers?.away} />
         </div>
       )}
@@ -291,7 +302,7 @@ const LEG_HEADINGS = ["First leg", "Second leg"];
 
 /** The report for a match, or for each leg of a two-legged tie. */
 export function MatchModal(props: { matches: InternationalMatch[]; options: MatchModalOptions; renderPlayer?: (id: string) => ReactNode; onClose: () => void }) {
-  const [replay, setReplay] = useState<{ match: InternationalMatch; goal: GoalEvent } | null>(null);
+  const [replay, setReplay] = useState<{ match: InternationalMatch; goal: GoalEvent | null } | null>(null);
   const [first] = props.matches;
   const multiple = props.matches.length > 1;
   const players = useGameStore(state => props.renderPlayer ? undefined : state.game?.world.players);

@@ -3,6 +3,7 @@ import { createGoalInfo, createMatch } from "../../src/engine/international/matc
 import type { GoalEvent } from "../../src/engine/international/types";
 import { withRandomSource } from "../../src/engine/shared/random";
 import { getGoalAnimation, sample } from "../../src/ui/goalAnimations/animation";
+import { getShootout, KICK_SECONDS } from "../../src/ui/goalAnimations/shootout";
 
 export function checkGoalAnimations() {
   const match = createMatch("ESP", "ENG", "friendly");
@@ -41,4 +42,56 @@ export function checkGoalAnimations() {
   for (const path of [animation.ball, ...animation.players.map(p => p.path)]) {
     assert.ok(path.every((p, i) => Number.isFinite(p.x + p.y) && (!i || path[i - 1].t < p.t)));
   }
+
+  match.homePenalties = ["O", "X", "O", "O", "X", "O"];
+  match.awayPenalties = ["X", "O", "O", "O", "X", "X"];
+  match.penaltyTakers = {
+    home: match.homePenalties.map((_, i) => ({ playerId: "home" + i, name: "H" + i })),
+    away: match.awayPenalties.map((_, i) => ({ playerId: "away" + i, name: "A" + i }))
+  };
+  const snapshot = structuredClone(match);
+  const kicks = withRandomSource(() => assert.fail("Shootout replay consumed simulation randomness"),
+    () => getShootout(match));
+  assert.equal(kicks, getShootout(match));
+  assert.deepEqual(match, snapshot);
+  assert.deepEqual(kicks, getShootout(snapshot));
+  assert.equal(kicks.length, 12);
+  assert.equal(kicks[1].animation.players[1].id, "newKeeper");
+  for (const [i, kick] of kicks.entries()) {
+    const side = i % 2 ? "away" : "home";
+    const round = Math.floor(i / 2);
+    assert.equal(kick.side, side);
+    assert.equal(kick.round, round + 1);
+    assert.equal(kick.taker, match.penaltyTakers[side][round]);
+    assert.equal(kick.animation.players[0].id, kick.taker?.playerId);
+    assert.equal(kick.result === "Scored", (side === "home" ? match.homePenalties : match.awayPenalties)[round] === "O");
+    assert.equal(kick.animation.duration, KICK_SECONDS);
+  }
+
+  const reversed = { ...match, tie: "arena tie" };
+  assert.equal(getShootout(reversed)[0].side, "away");
+  const old = createMatch("ESP", "ENG", "friendly");
+  old.goalInfo = createGoalInfo(0, 0);
+  old.homePenalties = ["O", "O", "O"];
+  old.awayPenalties = ["X", "X", "O", "X"];
+  assert.deepEqual(getShootout(old).map(k => k.side), ["away", "home", "away", "home", "away", "home", "away"]);
+  assert.equal(getShootout(old)[0].taker, undefined);
+
+  const outcomes = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    for (const kick of getShootout({ ...old, home: String(i) })) {
+      const { ball, goalTime, players } = kick.animation;
+      const atLine = sample(ball, goalTime);
+      outcomes.add(kick.result);
+      if (kick.result === "Saved") {
+        assert.ok(ball.every(p => p.x < 105));
+        assert.equal(atLine.y, sample(players[1].path, goalTime).y);
+      } else {
+        assert.equal(atLine.x, 105);
+        assert.equal(Math.abs(atLine.y - 34) > 3.66, kick.result === "Wide");
+        assert.equal(atLine.z > 2.44, kick.result === "Over the bar");
+      }
+    }
+  }
+  assert.equal(outcomes.size, 4);
 }

@@ -19,7 +19,9 @@ export interface GoalAnimation {
   ball: Frame[];
   viewHeight: number;
   shotTime: number;
+  /** When the ball crosses the line or a shootout kick is saved. */
   goalTime: number;
+  fixedCamera?: boolean;
   duration: number;
 }
 
@@ -43,10 +45,10 @@ export function sample(path: Frame[], t: number) {
   };
 }
 
-function lineup(info: MatchGoalInfo, side: MatchSide, minute: number): Player[] {
+export function lineup(info: MatchGoalInfo, side: MatchSide, minute: number): Player[] {
   const active = new Map<string, Position>();
   info.startingXI?.[side].forEach((id, i) => active.set(id, info.startingPositions?.[side][i] ?? (i ? "CM" : "GK")));
-  for (const sub of info.substitutions) {
+  for (const sub of info.substitutions ?? []) {
     if (sub.side !== side || sub.minute > minute) continue;
     const role = active.get(sub.offId);
     active.delete(sub.offId);
@@ -254,6 +256,12 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
   return { players, ball, shotTime, goalTime, duration, viewHeight: penalty ? 32 : 40 };
 }
 
+export function replaySeed(identity: string) {
+  let seed = 2166136261;
+  for (let i = 0; i < identity.length; i++) seed = Math.imul(seed ^ identity.charCodeAt(i), 16777619);
+  return seed;
+}
+
 /** Only invoked from the lazy replay dialog. Reopening reuses the tracks.
  * Reloading a save reconstructs them from immutable match data, independently
  * of the simulation RNG, current squads and current team colours. */
@@ -264,9 +272,7 @@ export function getGoalAnimation(match: InternationalMatch, goal: GoalEvent): Go
   if (cached) return cached;
   const identity = [match.home, match.away, match.kind, match.windowInfo?.windowYear, match.windowInfo?.windowId,
     info.goals.indexOf(goal), goal.side, goal.minute, goal.scorerId, goal.assistId].join("|");
-  let seed = 2166136261;
-  for (let i = 0; i < identity.length; i++) seed = Math.imul(seed ^ identity.charCodeAt(i), 16777619);
-  const animation = buildAnimation(goal, goal.details, info, seed);
+  const animation = buildAnimation(goal, goal.details, info, replaySeed(identity));
   if (animation) cache.set(goal, animation);
   return animation;
 }

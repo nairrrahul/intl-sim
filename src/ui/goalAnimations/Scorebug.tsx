@@ -7,29 +7,38 @@ import "./Scorebug.css";
 
 interface ScorebugProps {
   match: InternationalMatch;
-  goal: GoalEvent;
+  goal: GoalEvent | null;
   kits: MatchKits;
   scored: boolean;
 }
 
+export function KitStripe({ kit, className }: { kit: MatchKits[MatchSide]; className: string }) {
+  const background = kit.style === "plain" ? kit.primary :
+    `linear-gradient(to bottom, ${kit.primary} 50%, ${kit.secondary} 50%)`;
+  return <span className={className} style={{ background }} />;
+}
+
 export const Scorebug = memo(function Scorebug({ match, goal, kits, scored }: ScorebugProps) {
-  // Event order distinguishes goals recorded in the same minute.
+  // Keep the final match score visible while penalties are tallied separately.
   const score = { home: 0, away: 0 };
-  for (const event of match.goalInfo?.goals ?? []) {
-    if (event === goal) break;
-    score[event.side]++;
+  if (goal) {
+    // Event order distinguishes goals recorded in the same minute.
+    for (const event of match.goalInfo?.goals ?? []) {
+      if (event === goal) break;
+      score[event.side]++;
+    }
+    if (scored) score[goal.side]++;
+  } else {
+    score.home = match.goalInfo?.homeGoals ?? 0;
+    score.away = match.goalInfo?.awayGoals ?? 0;
   }
-  if (scored) score[goal.side]++;
 
   const team = (side: MatchSide) => {
     const code = match[side];
-    const kit = kits[side];
-    const background = kit.style === "plain" ? kit.primary :
-      `linear-gradient(to bottom, ${kit.primary} 50%, ${kit.secondary} 50%)`;
     return (
       <div title={getNationName(code)}
         className={`flex items-center gap-2 bg-navy-700 ${side === "away" ? "flex-row-reverse pl-3" : "pr-3"}`}>
-        <span className="w-1.5 self-stretch" style={{ background }} />
+        <KitStripe kit={kits[side]} className="w-1.5 self-stretch" />
         <FlagIcon code={code} size={1.1} className="max-[420px]:hidden" />
         <span className="min-w-[3ch] text-center text-sm font-bold tracking-wide">{code}</span>
       </div>
@@ -37,7 +46,7 @@ export const Scorebug = memo(function Scorebug({ match, goal, kits, scored }: Sc
   };
   const tally = (side: MatchSide) => (
     <span className={`grid min-w-9 place-items-center px-1 text-white ${
-      scored && goal.side === side ? "scorebug-goal" : ""
+      scored && goal?.side === side ? "scorebug-goal" : ""
     }`}>{score[side]}</span>
   );
 
