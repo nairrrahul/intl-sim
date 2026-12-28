@@ -4,6 +4,7 @@ import { playSquadMatch } from "../../src/engine/arena/matches";
 import { createGame, simulateRestOfWindow } from "../../src/engine/game";
 import { WINDOW_DEFS } from "../../src/engine/international/calendar/windows";
 import { createMatch } from "../../src/engine/international/matchInfo";
+import { simulateMatch } from "../../src/engine/match/matchEngine";
 import { generateNameForNationalities } from "../../src/engine/players/names/nameGenerator";
 import { compareGraphs } from "../../src/engine/save/graphSerializer";
 import { gameFromSave, gameToSave } from "../../src/engine/save/saveFile";
@@ -36,7 +37,20 @@ function checkNameDrawOrder(world: World) {
   }
 }
 
+function checkExtremeMatchSkew() {
+  const favorite = { code: "ESP", overall: 85 };
+  const underdog = { code: "GIB", overall: 50 };
+  // A high skew draw used to round every goal-difference weight to zero for the home favorite.
+  withRandomSource(() => 0.99, () => {
+    const home = simulateMatch(favorite, underdog, false, "euroQualifier");
+    const away = simulateMatch(underdog, favorite, false, "euroQualifier");
+    assert.ok(home.homeGoalInfo.homeGoals > home.awayGoalInfo.awayGoals);
+    assert.ok(away.awayGoalInfo.awayGoals > away.homeGoalInfo.homeGoals);
+  });
+}
+
 export function checkRandomness(world: World) {
+  checkExtremeMatchSkew();
   checkNameDrawOrder(world);
   const originalRandom = Math.random;
   const ambient = seededRandom(101);

@@ -19,8 +19,9 @@ const thresholds = scoreThresholds.map(([delta, zscore]) => ({
   offset: Math.sign(zscore) * Math.pow(Math.abs(zscore), 2),
   weightIndex: deltas.indexOf(delta)
 }));
-// Beyond this skew the approximate CDF can round every supported score difference down to zero.
-const MAX_SCORELINE_SKEW = 12;
+// Keep at least 1% in the +5 bucket at maximum home advantage. Above ~11.535,
+// flooring the probabilities to whole percentages leaves every weight at zero.
+const MAX_SCORELINE_SKEW = 11.5;
 
 function normSDist(z: number): number {
   // Standard normal CDF
