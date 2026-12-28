@@ -1,10 +1,13 @@
 import jerseyColors from "./data/jersey_colors.json";
+import { isCustomKitSvg } from "./customKit";
 
 export interface JerseyConfig {
   primary: string;
   secondary: string;
   text: string;
   style: string;
+  /** Fixed artwork. The chosen colors describe it for scoreboards and kit selection. */
+  customSvg?: string;
 }
 
 export interface NationKitsConfig {
@@ -42,13 +45,14 @@ export function getNationKits(overrides: NationKitOverrides, code: string): Nati
   return overrides[code] ?? defaultKits[code];
 }
 
-function sameJersey(a: JerseyConfig | undefined, b: JerseyConfig | undefined): boolean {
+export function sameJersey(a: JerseyConfig | undefined, b: JerseyConfig | undefined): boolean {
   if (!a || !b) return a === b;
-  return a.style === b.style && a.primary === b.primary && a.secondary === b.secondary && a.text === b.text;
+  return a.style === b.style && a.customSvg === b.customSvg &&
+    a.primary === b.primary && a.secondary === b.secondary && a.text === b.text;
 }
 
-function copyJersey({ style, primary, secondary, text }: JerseyConfig): JerseyConfig {
-  return { style, primary, secondary, text };
+export function copyJersey({ style, primary, secondary, text, customSvg }: JerseyConfig): JerseyConfig {
+  return { style, primary, secondary, text, ...(style === "custom" && { customSvg }) };
 }
 
 function sameKits(a: NationKitsConfig | undefined, b: NationKitsConfig): boolean {
@@ -74,7 +78,9 @@ export function storeNationKits(overrides: NationKitOverrides, code: string, kit
 function isValidJersey(value: unknown): value is JerseyConfig {
   if (!value || typeof value !== "object") return false;
   const config = value as Partial<JerseyConfig>;
-  return typeof config.style === "string" && Object.hasOwn(JERSEY_PRESETS, config.style)
+  return typeof config.style === "string" && (config.style === "custom"
+    ? isCustomKitSvg(config.customSvg)
+    : Object.hasOwn(JERSEY_PRESETS, config.style) && config.customSvg === undefined)
     && [config.primary, config.secondary, config.text].every(color =>
       typeof color === "string" && /^#[\da-f]{6}$/i.test(color)
     );

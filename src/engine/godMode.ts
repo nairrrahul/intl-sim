@@ -96,7 +96,7 @@ export function setNationKits(game: Game, code: string, kits: NationKitsConfig):
     return fail("No kits available for this nation.");
   }
   if (!isValidNationKits(kits)) {
-    return fail("Choose a valid preset and colors for every kit.");
+    return fail("Choose a valid design and colors for every kit.");
   }
   const changed = storeNationKits(nationKitOverrides, code, kits);
   return { ok: true, changed, message: `Updated kits for ${getNationName(code)}.` };

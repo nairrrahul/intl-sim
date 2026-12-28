@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { getNationKits, JERSEY_PRESETS } from "../../../../engine/nations/jerseys";
 import type { JerseyConfig, NationKitsConfig } from "../../../../engine/nations/jerseys";
 import { getNationName } from "../../../../engine/nations/nations";
 import { useGame, useGameStore } from "../../../../store/gameStore";
 import { jerseyImage } from "../../../jerseyImage";
+import { importKit } from "../../../importKit";
 import { ColorPicker } from "../../../components/ColorPicker";
 import { Modal, Tabs } from "../../../components/common";
 
@@ -21,9 +22,7 @@ const kitColors = [
   { key: "text", label: "Text Color" }
 ] as const;
 
-function JerseyPreview({ config }: { config: JerseyConfig }) {
-  const imageUrl = useMemo(() => jerseyImage(config), [config]);
-
+function JerseyPreview({ config, imageUrl = jerseyImage(config) }: { config: JerseyConfig; imageUrl?: string | null }) {
   if (!imageUrl) return null;
 
   return (
@@ -67,43 +66,87 @@ function KitEditor({ code, kits, initialTab, onClose }: {
 }) {
   const [tab, setTab] = useState(initialTab);
   const [draft, setDraft] = useState(kits);
+  const [uploads, setUploads] = useState<Partial<Record<KitSlot, string>>>({});
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [openColor, setOpenColor] = useState<(typeof kitColors)[number]["key"] | null>(null);
   const saveKits = useGameStore(state => state.godSetNationKits);
   const config = draft[tab]!;
+  const artwork = uploads[tab] ?? kits[tab]?.customSvg;
+  const imageUrl = useMemo(() => jerseyImage(config), [config]);
 
-  function updateKit(field: keyof JerseyConfig, value: string) {
-    setDraft(current => ({ ...current, [tab]: { ...config, [field]: value } }));
+  function updateKit(changes: Partial<JerseyConfig>) {
+    setDraft(current => ({ ...current, [tab]: { ...current[tab]!, ...changes } }));
+  }
+
+  async function loadDesign(file: File) {
+    setImporting(true);
+    setError("");
+    setOpenColor(null);
+    try {
+      const design = await importKit(file);
+      setUploads(current => ({ ...current, [tab]: design.customSvg }));
+      updateKit(design);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not import this SVG.");
+    } finally {
+      setImporting(false);
+    }
   }
 
   return (
     <Modal title={`Edit ${getNationName(code)} Kits`} onClose={onClose}>
-      <Tabs tabs={kitTabs.filter(kit => draft[kit.id])} value={tab} onChange={next => {
-        setTab(next);
-        setOpenColor(null);
-      }} />
+      <fieldset disabled={importing}>
+        <Tabs tabs={kitTabs.filter(kit => draft[kit.id])} value={tab} onChange={next => {
+          setTab(next);
+          setError("");
+          setOpenColor(null);
+        }} />
+      </fieldset>
       <div className="grid items-center justify-items-center gap-5 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <JerseyPreview config={config} />
-        <div className="w-full space-y-3">
+        <JerseyPreview config={config} imageUrl={imageUrl} />
+        <fieldset disabled={importing} className="min-w-0 w-full space-y-3">
           <label className="block text-sm">
-            <span className="mb-1 block text-navy-200">Preset</span>
-            <select className="input block w-full" value={config.style}
-              onChange={event => updateKit("style", event.target.value)}>
+            <span className="mb-1 block text-navy-200">Design</span>
+            <select className="input block w-full" value={config.style} onChange={event => {
+              const style = event.target.value;
+              setError("");
+              updateKit({ style, customSvg: style === "custom" ? artwork : undefined });
+            }}>
+              {artwork && <option value="custom">Custom kit</option>}
               {Object.entries(JERSEY_PRESETS).map(([value, label]) =>
                 <option key={value} value={value}>{label}</option>
               )}
             </select>
           </label>
+          <div className="space-y-1.5">
+            <button type="button" className="btn-ghost w-full" onClick={() => fileInput.current?.click()}>
+              {importing ? "Importing…" : "Import Custom Kit"}
+            </button>
+            <input ref={fileInput} type="file" hidden accept=".svg,image/svg+xml" onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void loadDesign(file);
+            }} />
+            <p className="text-xs text-navy-200">4:5 SVG without lettering · Up to 2 MB</p>
+            {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+            {config.style === "custom" && <p className="text-xs text-navy-200">
+              The SVG keeps its colors. Set the team colors for match displays and kit selection below.
+            </p>}
+          </div>
           {kitColors.map(({ key, label }) => (
             <ColorPicker key={key} label={label} value={config[key]} open={openColor === key}
+              sampleImage={imageUrl}
               primaryColor={key === "secondary" ? config.primary : undefined}
               onToggle={() => setOpenColor(current => current === key ? null : key)}
-              onChange={value => updateKit(key, value)} />
+              onChange={value => updateKit({ [key]: value })} />
           ))}
-        </div>
+        </fieldset>
       </div>
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn-yellow" onClick={() => {
+        <button type="button" className="btn-yellow" disabled={importing} onClick={() => {
           if (saveKits(code, draft).ok) onClose();
         }}>Save Kits</button>
       </div>

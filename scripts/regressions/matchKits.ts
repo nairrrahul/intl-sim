@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chooseMatchKits, matchKits } from "../../src/engine/nations/matchKits";
-import { getNationKits, storeNationKits } from "../../src/engine/nations/jerseys";
+import { KIT_FRAME, kitViewBox } from "../../src/engine/nations/customKit";
+import { getNationKits, isValidNationKits, storeNationKits } from "../../src/engine/nations/jerseys";
 import type { NationKitOverrides, NationKitsConfig } from "../../src/engine/nations/jerseys";
 
 export function checkMatchKits() {
@@ -49,4 +50,25 @@ export function checkMatchKits() {
   assert.deepEqual(played.home, white);
   assert.deepEqual(matchKits("ESP", "ENG", overrides)?.home, spain.home);
   assert.equal(matchKits("UNKNOWN", "ENG"), undefined);
+
+  assert.equal(kitViewBox("10,20,800,1000", null, null), "10 20 800 1000");
+  assert.equal(kitViewBox(null, "128px", "160"), "0 0 128 160");
+  assert.throws(() => kitViewBox(null, null, null));
+  assert.throws(() => kitViewBox("0 0 0 0", "80", "100"));
+  assert.throws(() => kitViewBox("0 0 100 80", null, null), /4:5/);
+  const customSvg = KIT_FRAME + '<svg viewBox="0 0 4 5"><rect width="4" height="5" fill="white"/></svg></svg>';
+  const custom = { ...two, home: { ...white, style: "custom", customSvg } };
+  assert.ok(isValidNationKits(custom));
+  for (const invalid of [undefined, "not an SVG", customSvg.replace("<rect", '<rect onload="bad()"')]) {
+    assert.ok(!isValidNationKits({ ...custom, home: { ...custom.home, customSvg: invalid } }));
+  }
+  assert.ok(storeNationKits(overrides, "ESP", custom));
+  const snapshot = matchKits("ESP", "ENG", overrides)!;
+  assert.deepEqual(snapshot.home, custom.home);
+  custom.home.customSvg = customSvg.replace("white", "ivory");
+  assert.ok(storeNationKits(overrides, "ESP", custom), "A change to artwork alone must be saved");
+  assert.equal(snapshot.home.customSvg, customSvg, "Past replays keep the original artwork");
+  assert.deepEqual(matchKits("ESP", "ENG", overrides)?.home, custom.home);
+  assert.ok(storeNationKits(overrides, "ESP", spain));
+  assert.equal(overrides.ESP, undefined);
 }

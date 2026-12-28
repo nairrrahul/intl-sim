@@ -5,6 +5,7 @@ import type { WorldCupPhase } from "../international/competitions/worldcup/types
 import { COMPETITIONS } from "../international/editionInsights";
 import type { InternationalMatch, ScheduledRound, WindowRecord } from "../international/types";
 import type { World } from "../world/world";
+import { isValidNationKits } from "../nations/jerseys";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -139,6 +140,8 @@ function validateOpenWindow(world: World, open: WindowRecord): void {
 /** Checks the normalized data needed to install a game and advance its open window. */
 export function validateResumableWorld(world: World): void {
   const state = world.international;
+  requireSaveData(isRecord(world.nationKitOverrides) &&
+    Object.values(world.nationKitOverrides).every(isValidNationKits), "national team kits");
   const options = world.matchModalOptions;
   requireSaveData(isRecord(options) && typeof options.viewYellowCards === "boolean" &&
     typeof options.viewAllSubstitutions === "boolean", "match modal options");

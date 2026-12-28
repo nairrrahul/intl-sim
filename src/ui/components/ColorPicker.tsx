@@ -33,14 +33,68 @@ function toHex({ hue, saturation, value }: HSV): string {
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-function ColorControls({ color, primaryColor, onChange, onClose }: {
+// The kit sampler also works on touch devices and browsers without screen color capture.
+function KitSampler({ image, onPick }: { image: string; onPick: (hex: string) => void }) {
+  const [error, setError] = useState("");
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const EyeDropper = (window as Window & {
+    EyeDropper?: new () => { open(): Promise<{ sRGBHex: string }> };
+  }).EyeDropper;
+
+  async function pickScreen() {
+    if (!EyeDropper) return;
+    try {
+      const result = await new EyeDropper().open();
+      onPick(result.sRGBHex);
+    } catch (cause) {
+      if (!(cause instanceof DOMException && cause.name === "AbortError")) {
+        setError("Screen sampling is unavailable. Pick a color from the kit.");
+      }
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 text-xs text-navy-200">
+      <button type="button" className="relative w-32 shrink-0 cursor-crosshair overflow-hidden rounded-md"
+        aria-label="Pick a color from the kit" onClick={event => {
+          const surface = canvas.current!;
+          const bounds = surface.getBoundingClientRect();
+          const x = event.detail ? (event.clientX - bounds.left) / bounds.width : 0.5;
+          const y = event.detail ? (event.clientY - bounds.top) / bounds.height : 0.5;
+          const [r, g, b, a] = surface.getContext("2d")!.getImageData(
+            Math.min(surface.width - 1, Math.floor(clamp(x) * surface.width)),
+            Math.min(surface.height - 1, Math.floor(clamp(y) * surface.height)), 1, 1
+          ).data;
+          if (!a) return setError("Choose a colored area of the kit.");
+          onPick("#" + [r, g, b].map(value => value.toString(16).padStart(2, "0")).join(""));
+        }}>
+        <canvas ref={canvas} width={256} height={320} className="block w-full" />
+        <img hidden alt="" src={image} onLoad={event => {
+          const surface = canvas.current!;
+          const ctx = surface.getContext("2d")!;
+          ctx.clearRect(0, 0, surface.width, surface.height);
+          ctx.drawImage(event.currentTarget, 0, 0, surface.width, surface.height);
+        }} />
+      </button>
+      <div className="space-y-2">
+        <p>Pick a color from the kit.</p>
+        {EyeDropper && <button type="button" className="btn-ghost btn-sm" onClick={pickScreen}>Pick from screen</button>}
+        {error && <p role="alert" className="text-red-300">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
+function ColorControls({ color, primaryColor, sampleImage, onChange, onClose }: {
   color: string;
   primaryColor?: string;
+  sampleImage: string | null;
   onChange: (color: string) => void;
   onClose: () => void;
 }) {
   const [hsv, setHsv] = useState(() => fromHex(color));
   const [hexDraft, setHexDraft] = useState<string | null>(null);
+  const [sampling, setSampling] = useState(false);
   const hexId = useId();
 
   function selectColor(next: HSV) {
@@ -91,7 +145,11 @@ function ColorControls({ color, primaryColor, onChange, onClose }: {
           <span className="ml-auto font-mono uppercase text-navy-200">{primaryColor}</span>
         </button>
       )}
-      <div role="group" tabIndex={0}
+      {sampling && sampleImage && <KitSampler image={sampleImage} onPick={hex => {
+        selectColor(fromHex(hex, hsv.hue));
+        setSampling(false);
+      }} />}
+      <div hidden={sampling} role="group" tabIndex={0}
         aria-label="Color spectrum. Use left and right to adjust saturation, up and down to adjust brightness."
         className="relative h-28 touch-none cursor-crosshair rounded-md border border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-purple"
         style={{
@@ -116,21 +174,31 @@ function ColorControls({ color, primaryColor, onChange, onClose }: {
           className="color-picker-hue min-w-0 flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-purple"
           onChange={event => selectColor({ ...hsv, hue: event.target.valueAsNumber })} />
       </label>
-      <div className="flex items-center gap-2 text-xs text-navy-200">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-navy-200">
         <label htmlFor={hexId}>Hex</label>
         <input id={hexId} className="input w-24 font-mono uppercase" spellCheck={false} maxLength={7}
           value={hexDraft ?? color} onChange={event => editHex(event.target.value)} onBlur={() => setHexDraft(null)}
           onKeyDown={event => { if (event.key === "Enter") onClose(); }} />
+        {sampleImage && <button type="button" aria-pressed={sampling}
+          className={`btn-sm ${sampling ? "btn-primary" : "btn-ghost"}`}
+          onClick={() => setSampling(!sampling)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m14 5 3-3a3 3 0 0 1 4 4l-3 3m-7-4 8 8m-6-6-10 10-1 5 5-1 10-10" />
+          </svg>
+          Eyedropper
+        </button>}
         <button type="button" className="btn-ghost btn-sm ml-auto" onClick={onClose}>Done</button>
       </div>
     </div>
   );
 }
 
-export function ColorPicker({ label, value, primaryColor, open, onToggle, onChange }: {
+export function ColorPicker({ label, value, primaryColor, sampleImage, open, onToggle, onChange }: {
   label: string;
   value: string;
   primaryColor?: string;
+  sampleImage: string | null;
   open: boolean;
   onToggle: () => void;
   onChange: (value: string) => void;
@@ -159,7 +227,7 @@ export function ColorPicker({ label, value, primaryColor, open, onToggle, onChan
       </button>
       {open && (
         <div id={panelId}>
-          <ColorControls color={value} primaryColor={primaryColor} onChange={onChange} onClose={close} />
+          <ColorControls color={value} primaryColor={primaryColor} sampleImage={sampleImage} onChange={onChange} onClose={close} />
         </div>
       )}
     </div>

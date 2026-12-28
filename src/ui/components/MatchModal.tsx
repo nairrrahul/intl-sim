@@ -22,7 +22,7 @@ function KitBar({ kit }: { kit?: Readonly<JerseyConfig> }) {
   if (!kit) return null;
   const { style, primary, secondary } = kit;
   const solid = style === "plain" || primary === secondary;
-  const preset = JERSEY_PRESETS[style as keyof typeof JERSEY_PRESETS] ?? style;
+  const preset = style === "custom" ? "Custom" : JERSEY_PRESETS[style as keyof typeof JERSEY_PRESETS] ?? style;
   const label = `${preset} kit · ${primary}${solid ? "" : " / " + secondary}`;
   return <span role="img" aria-label={label} title={label}
     className="inline-block h-7 w-2.5 shrink-0 ring-1 ring-white/20"

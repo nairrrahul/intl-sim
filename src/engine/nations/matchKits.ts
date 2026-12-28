@@ -1,4 +1,4 @@
-import { getNationKits } from "./jerseys";
+import { copyJersey, getNationKits, sameJersey } from "./jerseys";
 import type { JerseyConfig, NationKitOverrides, NationKitsConfig, JERSEY_PRESETS } from "./jerseys";
 
 // Approximate the visible fraction of the secondary fabric in each preset.
@@ -29,10 +29,12 @@ function lab(hex: string) {
   };
 }
 
-function profile({ style, primary, secondary, text }: JerseyConfig) {
+function profile(source: JerseyConfig) {
+  const { style, primary, secondary } = source;
   const main = lab(primary);
   const trim = lab(secondary);
-  const share = secondaryShare[style as keyof typeof secondaryShare] ?? 0;
+  // Treat custom kits as primarily the first color, with contrasting trim.
+  const share = style === "custom" ? 0.25 : secondaryShare[style as keyof typeof secondaryShare] ?? 0;
   const a = main.a + share * (trim.a - main.a);
   const b = main.b + share * (trim.b - main.b);
   // Near-neutral shirts have no reliable hue. Compare them by distance alone.
@@ -40,7 +42,7 @@ function profile({ style, primary, secondary, text }: JerseyConfig) {
   return {
     // The save graph can share this immutable snapshot across matches, even
     // when a later kit edit replaces the source preset.
-    kit: Object.freeze({ style, primary, secondary, text }),
+    kit: Object.freeze(copyJersey(source)),
     lightness: main.lightness + share * (trim.lightness - main.lightness),
     a, b, chroma
   };
@@ -51,8 +53,7 @@ const profiles = new WeakMap<JerseyConfig, Profile>();
 
 function getProfile(source: JerseyConfig): Profile {
   const cached = profiles.get(source);
-  if (cached && cached.kit.style === source.style && cached.kit.primary === source.primary &&
-    cached.kit.secondary === source.secondary && cached.kit.text === source.text) return cached;
+  if (cached && sameJersey(cached.kit, source)) return cached;
   const result = profile(source);
   profiles.set(source, result);
   return result;

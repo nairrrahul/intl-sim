@@ -28,7 +28,7 @@ export function importNationKits(world: World, parsed: unknown): { count: number
   for (const [code, config] of entries) {
     if (!Object.hasOwn(world.international.nations, code)) throw new Error(`Unknown nation in kits file: ${code}.`);
     if (!isValidNationKits(config)) {
-      throw new Error(`Invalid kits for ${code}. Include home and away kits with valid presets and six-digit hex colors.`);
+      throw new Error(`Invalid kits for ${code}. Include home and away kits with valid designs and six-digit hex colors.`);
     }
     if (storeNationKits(overrides, code, config)) changed = true;
   }
