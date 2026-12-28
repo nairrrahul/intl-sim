@@ -1,11 +1,11 @@
 import { generateGoalDetails } from "./goalDetails";
-import { POSITION_GROUP } from "../players/positions";
-import { shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
+import { canPlayPosition } from "../players/formations";
+import { shuffleInPlace, shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
 import type { Shootout } from "../match/types";
 import type { Player, Position } from "../players/types";
 import type { CardEvent, GoalEvent, MatchSide, SubstitutionEvent } from "./types";
 
-type MatchPlayer = Pick<Player, "id" | "position" | "overall">;
+type MatchPlayer = Pick<Player, "id" | "position" | "overall"> & Partial<Pick<Player, "secondPositions">>;
 
 /** The players a nation brought to a match: the starting XI and the substitutes' bench. */
 export interface MatchSquad<P extends MatchPlayer = Player> {
@@ -68,41 +68,39 @@ interface PlannedSubstitution<P extends MatchPlayer> {
   on: P;
 }
 
-/**
- * Plans a side's substitutions. Goalkeepers are never substituted; a player comes off at most once
- * and a substitute goes on at most once. Replacements prefer the same position group.
- */
+/** Pair substitutes with the roles they will inherit, including in extra windows. */
 function planSubstitutions<P extends MatchPlayer>(squad: MatchSquad<P>): PlannedSubstitution<P>[] {
   const count = weightedPick(SUBSTITUTION_COUNTS) ?? 3;
-  const availableOff = squad.starters.filter(player => player.position !== "GK");
-  const availableOn = squad.bench.filter(player => player.position !== "GK");
+  const availableOff = squad.starters.map((off, i) => ({ off, role: squad.positions?.[i] ?? off.position }))
+    .filter(({ off, role }) => off.position !== "GK" && role !== "GK");
+  const availableOn = squad.bench.filter(on => on.position !== "GK");
   const minutes = Array.from({ length: Math.min(count, availableOff.length, availableOn.length) }, () =>
-    FIRST_SUBSTITUTION_MINUTE + Math.floor(random() * (LAST_SUBSTITUTION_MINUTE - FIRST_SUBSTITUTION_MINUTE + 1))
-  ).sort((a, b) => a - b);
-
-  const plan: PlannedSubstitution<P>[] = [];
-  for (const minute of minutes) {
-    const onIndex = randInt(0, availableOn.length - 1);
-    const on = availableOn[onIndex];
-    availableOn.splice(onIndex, 1);
-    const group = POSITION_GROUP[on.position];
-    const off = weightedPickBy(availableOff, player => POSITION_GROUP[player.position] === group ? 3 : 1) ?? availableOff[0];
-    availableOff.splice(availableOff.indexOf(off), 1);
-    plan.push({ minute, off, on });
-  }
-  // Extra windows draw from the same remaining players in their original order.
+    randInt(FIRST_SUBSTITUTION_MINUTE, LAST_SUBSTITUTION_MINUTE)
+  );
   const extra = randInt(0, MAX_EXTRA_SUBSTITUTIONS);
   if (extra) {
     const windows = Array.from({ length: randInt(1, MAX_EXTRA_WINDOWS) },
       () => randInt(EXTRA_WINDOW_FIRST_MINUTE, EXTRA_WINDOW_LAST_MINUTE));
-    for (let i = 0; i < extra && availableOff.length && availableOn.length; i++) {
-      plan.push({ minute: windows[i % windows.length],
-        off: availableOff.splice(randInt(0, availableOff.length - 1), 1)[0],
-        on: availableOn.splice(randInt(0, availableOn.length - 1), 1)[0] });
-    }
-    plan.sort((a, b) => a.minute - b.minute);
+    for (let i = 0; i < extra; i++) minutes.push(windows[i % windows.length]);
   }
-  return plan;
+
+  // Reserve like-for-like changes first, then use the same eligibility rules as the XI.
+  // If no one can cover a remaining role, leave that change unused.
+  shuffleInPlace(availableOff);
+  shuffleInPlace(availableOn);
+  const plan: PlannedSubstitution<P>[] = [];
+  for (const exact of [true, false]) {
+    for (let i = availableOff.length - 1; i >= 0 && plan.length < minutes.length; i--) {
+      const { off, role } = availableOff[i];
+      const index = availableOn.findIndex(on => exact ? on.position === role :
+        canPlayPosition(on.position, role) || on.secondPositions?.some(other => canPlayPosition(other.position, role)));
+      if (index < 0) continue;
+      const [on] = availableOn.splice(index, 1);
+      availableOff.splice(i, 1);
+      plan.push({ minute: minutes[plan.length], off, on });
+    }
+  }
+  return plan.sort((a, b) => a.minute - b.minute);
 }
 
 // Helper to get a random number from an exponential distribution

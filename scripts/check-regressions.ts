@@ -9,6 +9,7 @@ import { checkGoalAnimations } from "./regressions/goalAnimations";
 import { checkGoalDetails } from "./regressions/goalDetails";
 import { checkMatchKits } from "./regressions/matchKits";
 import { checkDiscipline } from "./regressions/discipline";
+import { checkSubstitutions } from "./regressions/substitutions";
 import { checkArena, checkArenaExports } from "./regressions/arena";
 import { checkCompetitionProgression } from "./regressions/competitionProgression";
 import { checkLifecycle } from "./regressions/lifecycle";
@@ -110,6 +111,7 @@ export async function main(args: string[]) {
     checkGoalAnimations();
     checkMatchKits();
     checkDiscipline();
+    checkSubstitutions();
     checkOptimizedSquadSelection();
 
     const directory = await mkdtemp(join(tmpdir(), "intl-sim-regressions-"));

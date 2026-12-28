@@ -12,7 +12,8 @@ import { recordedShootout } from "../../engine/match/shootout";
 import type { MatchModalOptions } from "../../engine/world/world";
 import type { JerseyConfig } from "../../engine/nations/jerseys";
 import { DisciplineCard } from "./DisciplineCard";
-import type { CardEvent, GoalEvent, InternationalMatch, MatchSide, SubstitutionEvent } from "../../engine/international/types";
+import type { InternationalMatch, MatchSide } from "../../engine/international/types";
+import { buildTimeline, type TimelineEvent } from "../matchTimeline";
 import { Modal, NationLink, PosBadge } from "./common";
 import { replayEvents, type ReplayRequest } from "../goalAnimations/replayEvents";
 
@@ -28,20 +29,6 @@ function KitBar({ kit }: { kit?: Readonly<JerseyConfig> }) {
     className="inline-block h-7 w-2.5 shrink-0 ring-1 ring-white/20"
     style={{ background: solid ? primary : `linear-gradient(to bottom, ${primary} 50%, ${secondary} 50%)` }} />;
 }
-
-type TimelineEvent =
-  | { type: "card"; minute: number; side: MatchSide; card: CardEvent }
-  | { type: "substitution"; minute: number; side: MatchSide; substitution: SubstitutionEvent }
-  | { type: "goal"; minute: number; side: MatchSide; goal: GoalEvent };
-
-type MatchTimeline = {
-  firstHalf: TimelineEvent[];
-  secondHalf: TimelineEvent[];
-  firstExtraTime: TimelineEvent[];
-  secondExtraTime: TimelineEvent[];
-  hasExtraTime: boolean;
-  totalEvents: number;
-};
 
 const KICKS_PER_ROW = 8;
 
@@ -67,36 +54,6 @@ function PenaltyKicks({ kicks, side, takers }: { kicks: string[]; side: MatchSid
       ))}
     </div>
   );
-}
-
-/** Filter only at display time. Stable sorting keeps bookings before penalty goals. */
-function buildTimeline(match: InternationalMatch, options: MatchModalOptions): MatchTimeline {
-  const goals = match.goalInfo?.goals ?? [];
-  const cards = (match.goalInfo?.cards ?? []).filter(card => options.viewYellowCards || card.type !== "yellow");
-  const substitutions = (match.goalInfo?.substitutions ?? []).filter(sub =>
-    options.viewAllSubstitutions || sub.keeperReplacement ||
-    goals.some(goal => goal.side === sub.side && (goal.scorerId === sub.onId || goal.assistId === sub.onId)) ||
-    cards.some(card => card.side === sub.side && card.playerId === sub.onId)
-  );
-  const events: TimelineEvent[] = [
-    ...substitutions.map(substitution => ({ type: "substitution" as const, minute: substitution.minute, side: substitution.side, substitution })),
-    ...cards.map(card => ({ type: "card" as const, minute: card.minute, side: card.side, card })),
-    ...goals.map(goal => ({ type: "goal" as const, minute: goal.minute, side: goal.side, goal }))
-  ].sort((a, b) => a.minute - b.minute);
-  const firstHalf = events.filter(e => e.minute >= 1 && e.minute <= 45);
-  const secondHalf = events.filter(e => e.minute >= 46 && e.minute <= 90);
-  const firstExtraTime = events.filter(e => e.minute >= 91 && e.minute <= 105);
-  const secondExtraTime = events.filter(e => e.minute >= 106);
-
-  return {
-    firstHalf,
-    secondHalf,
-    firstExtraTime,
-    secondExtraTime,
-    hasExtraTime: match.goalInfo?.duration === 120 || !!match.homePenalties?.length ||
-      firstExtraTime.length > 0 || secondExtraTime.length > 0,
-    totalEvents: events.length
-  };
 }
 
 function renderMinute(event: TimelineEvent): string {
@@ -125,11 +82,20 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
     </span>;
   };
 
-  const renderEvent = (event: TimelineEvent) => {
-    const align = event.side === "home" ? "text-right" : "text-left";
+  const renderSide = (event: TimelineEvent, side: MatchSide) => {
+    if (event.type === "substitution") {
+      return event[side].map(sub => (
+        <div key={sub.onId} className="text-xs leading-5 text-navy-300">
+          <span className="text-green-400">▲</span> {playerLink(sub.onId)}
+          <span className="mx-1">for</span>
+          <span className="text-red-400">▼</span> {playerLink(sub.offId)}
+        </div>
+      ));
+    }
+    if (event.side !== side) return null;
     if (event.type === "card") {
       const { card } = event;
-      return <div className={align}>
+      return <div>
         <DisciplineCard type={card.type} />{playerLink(card.playerId)}
         {card.penalty && <div className="text-xs text-navy-300">Conceded penalty</div>}
         {card.ban && <div className="text-xs text-red-400">{card.ban}-match suspension</div>}
@@ -137,7 +103,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
     }
     if (event.type === "goal") {
       return (
-        <div className={align}>
+        <div>
           <div className="font-semibold">
             {events.includes(event.goal) ? <button type="button" aria-label={`Watch goal replay at ${renderMinute(event)} minutes`}
               title="Watch goal replay" onClick={() => play(event.goal)}
@@ -151,14 +117,17 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
         </div>
       );
     }
-    return (
-      <div className={`${align} text-xs text-navy-300`}>
-        <span className="text-green-400">▲</span> {playerLink(event.substitution.onId)}
-        <span className="mx-1">for</span>
-        <span className="text-red-400">▼</span> {playerLink(event.substitution.offId)}
-      </div>
-    );
   };
+
+  const renderEvent = (event: TimelineEvent, index: number) => (
+    <div key={index} className="grid grid-cols-[1fr_3.5rem_1fr] items-start gap-3 py-1.5">
+      <div className="text-right">{renderSide(event, "home")}</div>
+      <div className="text-center">
+        <span className="inline-block rounded bg-navy-700 px-2 py-0.5 text-xs font-bold tabular-nums">{renderMinute(event)}'</span>
+      </div>
+      <div className="text-left">{renderSide(event, "away")}</div>
+    </div>
+  );
 
   return (
     <section>
@@ -220,15 +189,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
       ) : (
         <div className="border-t border-navy-700 pt-3">
           {totalEvents === 0 && <p className="text-center text-sm text-navy-300 py-4">No goals.</p>}
-          {firstHalf.map((event, index) => (
-            <div key={index} className="grid grid-cols-[1fr_3.5rem_1fr] items-start gap-3 py-1.5">
-              <div>{event.side === "home" && renderEvent(event)}</div>
-              <div className="text-center">
-                <span className="inline-block rounded bg-navy-700 px-2 py-0.5 text-xs font-bold tabular-nums">{renderMinute(event)}'</span>
-              </div>
-              <div>{event.side === "away" && renderEvent(event)}</div>
-            </div>
-          ))}
+          {firstHalf.map(renderEvent)}
           {totalEvents !== 0 && 
           <div className="grid grid-cols-[1fr_4.5rem_1fr] gap-3 pt-2">
             <div />
@@ -236,15 +197,7 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
             <div />
           </div>
           }
-          {secondHalf.map((event, index) => (
-            <div key={index} className="grid grid-cols-[1fr_3.5rem_1fr] items-start gap-3 py-1.5">
-              <div>{event.side === "home" && renderEvent(event)}</div>
-              <div className="text-center">
-                <span className="inline-block rounded bg-navy-700 px-2 py-0.5 text-xs font-bold tabular-nums">{renderMinute(event)}'</span>
-              </div>
-              <div>{event.side === "away" && renderEvent(event)}</div>
-            </div>
-          ))}
+          {secondHalf.map(renderEvent)}
           <div className="grid grid-cols-[1fr_9.5rem_1fr] gap-3 pt-2">
             <div />
             <div className="text-center text-[12px] uppercase tracking-widest text-navy-400">{hasExtraTime ? "End Regulation Time" : "Full time"}</div>
@@ -253,29 +206,13 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
 
           {hasExtraTime && 
           <>
-            {firstExtraTime.map((event, index) => (
-              <div key={index} className="grid grid-cols-[1fr_3.5rem_1fr] items-start gap-3 py-1.5">
-                <div>{event.side === "home" && renderEvent(event)}</div>
-                <div className="text-center">
-                  <span className="inline-block rounded bg-navy-700 px-2 py-0.5 text-xs font-bold tabular-nums">{renderMinute(event)}'</span>
-                </div>
-                <div>{event.side === "away" && renderEvent(event)}</div>
-              </div>
-            ))}
+            {firstExtraTime.map(renderEvent)}
             <div className="grid grid-cols-[1fr_8.5rem_1fr] gap-3 pt-2">
               <div />
               <div className="text-center text-[10px] uppercase tracking-widest text-navy-400">E.T. Half Time</div>
               <div />
             </div>
-            {secondExtraTime.map((event, index) => (
-              <div key={index} className="grid grid-cols-[1fr_3.5rem_1fr] items-start gap-3 py-1.5">
-                <div>{event.side === "home" && renderEvent(event)}</div>
-                <div className="text-center">
-                  <span className="inline-block rounded bg-navy-700 px-2 py-0.5 text-xs font-bold tabular-nums">{renderMinute(event)}'</span>
-                </div>
-                <div>{event.side === "away" && renderEvent(event)}</div>
-              </div>
-            ))}
+            {secondExtraTime.map(renderEvent)}
             <div className="grid grid-cols-[1fr_7.5rem_1fr] gap-3 pt-2">
               <div />
               <div className="text-center text-[12px] uppercase tracking-widest text-navy-400">Full Time</div>
