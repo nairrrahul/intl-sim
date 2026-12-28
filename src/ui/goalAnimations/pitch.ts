@@ -196,7 +196,9 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
     if (kit?.naturalWidth) {
       ctx.save();
       ctx.clip();
-      ctx.drawImage(kit, x - radius, y - radius, radius * 2, radius * 2);
+      // Center the 4:5 jersey inside the circular clip without stretching it.
+      const kitHeight = radius * 2 * 5 / 4;
+      ctx.drawImage(kit, x - radius, y - kitHeight / 2, radius * 2, kitHeight);
       ctx.restore();
     }
     ctx.strokeStyle = "#0b1e32";

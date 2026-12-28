@@ -27,7 +27,7 @@ function JerseyPreview({ config }: { config: JerseyConfig }) {
   if (!imageUrl) return null;
 
   return (
-    <div className="relative w-[125px] aspect-[55.4532/69.7485] rounded-lg overflow-hidden border border-navy-700 ring-2 ring-white/10">
+    <div className="relative w-32 aspect-[4/5] rounded-lg overflow-hidden outline outline-1 -outline-offset-1 outline-navy-700 ring-2 ring-white/10">
       <img
         src={imageUrl}
         alt="Jersey"
@@ -35,12 +35,12 @@ function JerseyPreview({ config }: { config: JerseyConfig }) {
       />
 
       <svg
-        viewBox="0 0 55.4532 69.7485"
+        viewBox="0 0 56 70"
         className="absolute inset-0 w-full h-full"
         aria-hidden="true"
       >
         <text
-          x="27.73"
+          x="50%"
           y="50"
           textAnchor="middle"
           fontFamily="VarsityBold, sans-serif"
