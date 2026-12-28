@@ -33,8 +33,9 @@ function toHex({ hue, saturation, value }: HSV): string {
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-function ColorControls({ color, onChange, onClose }: {
+function ColorControls({ color, primaryColor, onChange, onClose }: {
   color: string;
+  primaryColor?: string;
   onChange: (color: string) => void;
   onClose: () => void;
 }) {
@@ -80,6 +81,16 @@ function ColorControls({ color, onChange, onClose }: {
 
   return (
     <div className="mt-2 space-y-3 rounded-md border border-navy-600 bg-navy-950 p-3">
+      {primaryColor && (
+        <button type="button" className="btn-ghost w-full text-xs"
+          disabled={color.toLowerCase() === primaryColor.toLowerCase()}
+          onClick={() => selectColor(fromHex(primaryColor, hsv.hue))}>
+          <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded border border-white/25"
+            style={{ backgroundColor: primaryColor }} />
+          Use primary color
+          <span className="ml-auto font-mono uppercase text-navy-200">{primaryColor}</span>
+        </button>
+      )}
       <div role="group" tabIndex={0}
         aria-label="Color spectrum. Use left and right to adjust saturation, up and down to adjust brightness."
         className="relative h-28 touch-none cursor-crosshair rounded-md border border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-purple"
@@ -116,9 +127,10 @@ function ColorControls({ color, onChange, onClose }: {
   );
 }
 
-export function ColorPicker({ label, value, open, onToggle, onChange }: {
+export function ColorPicker({ label, value, primaryColor, open, onToggle, onChange }: {
   label: string;
   value: string;
+  primaryColor?: string;
   open: boolean;
   onToggle: () => void;
   onChange: (value: string) => void;
@@ -145,7 +157,11 @@ export function ColorPicker({ label, value, open, onToggle, onChange }: {
         <span>{label}</span>
         <span className="ml-auto font-mono text-xs uppercase text-navy-200">{value}</span>
       </button>
-      {open && <div id={panelId}><ColorControls color={value} onChange={onChange} onClose={close} /></div>}
+      {open && (
+        <div id={panelId}>
+          <ColorControls color={value} primaryColor={primaryColor} onChange={onChange} onClose={close} />
+        </div>
+      )}
     </div>
   );
 }

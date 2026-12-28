@@ -95,6 +95,7 @@ function KitEditor({ code, kits, initialTab, onClose }: {
           </label>
           {kitColors.map(({ key, label }) => (
             <ColorPicker key={key} label={label} value={config[key]} open={openColor === key}
+              primaryColor={key === "secondary" ? config.primary : undefined}
               onToggle={() => setOpenColor(current => current === key ? null : key)}
               onChange={value => updateKit(key, value)} />
           ))}
