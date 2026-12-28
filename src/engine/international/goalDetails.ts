@@ -88,8 +88,9 @@ export function generateGoalDetails(goal: GoalEvent, position: Position, assistP
   } else if (buildup === "individualPlay") {
     variant = roll < 0.44 ? "soloRun" : roll < 0.68 ? "pressTurnover" : roll < 0.8 ? "chip" : undefined;
   } else if (buildup === "slowBuildup") {
-    variant = roll < 0.16 ? "rebound" : roll < 0.31 ? "pressTurnover" : roll < 0.48 ? "deflection"
-      : roll < 0.61 ? "soloRun" : undefined;
+    // Deflect 3% of slow buildups (about 0.6% of all goals). Keep the existing solo-run range.
+    variant = roll < 0.16 ? "rebound" : roll < 0.31 ? "pressTurnover" : roll < 0.34 ? "deflection"
+      : roll >= 0.48 && roll < 0.61 ? "soloRun" : undefined;
     if (variant === "soloRun") buildup = "individualPlay";
     if (variant === "pressTurnover" || variant === "rebound") buildup = undefined;
   }
