@@ -12,7 +12,7 @@ export function createConcacafQualifying(edition: WorldCupEdition, year: number,
     edition.year
   )
     .filter(code => !edition.hosts.includes(code));
-  const preliminaryCount = (teams.length - 30) * 2;
+  const preliminaryCount = (teams.length - 6 * edition.concacafRound2GroupSize) * 2;
   const ranked = rankedTeams(teams, edition.seedRanks);
   const preliminaryTeams = ranked.slice(-preliminaryCount);
   const ties = makeTies(preliminaryTeams, `CCWCQ1-${edition.year}`, year, windowId);
@@ -30,11 +30,12 @@ export function completeConcacafPreliminary(edition: WorldCupEdition): void {
   if (!preliminary) throw new Error("CONCACAF first qualifying round was not initialized.");
   const winners = preliminary.ties.map(tie => tie.winner).filter((team): team is string => team !== null);
   if (winners.length !== preliminary.ties.length) throw new Error("CONCACAF first qualifying round is incomplete.");
-  const entrants = rankedTeams(region.teams.filter(team => !preliminary.playoffTeams.includes(team)), edition.seedRanks)
-    .slice(0, 30 - winners.length);
-  const groups = createBalancedGroups([...entrants, ...winners], 6, edition.seedRanks);
-  // Five-team groups play each other once: five rounds, each team sitting out one and playing four matches.
-  groups.forEach(group => { group.matches = group.matches.slice(0, 5); });
+  const byes = region.teams.filter(team => !preliminary.playoffTeams.includes(team));
+  const entrants = [...byes, ...winners];
+  if (entrants.length !== 6 * edition.concacafRound2GroupSize) {
+    throw new Error(`Unexpected CONCACAF second-round field of ${entrants.length} teams.`);
+  }
+  const groups = createBalancedGroups(entrants, 6, edition.seedRanks, 0, edition.concacafRound2GroupSize === 4);
   region.phases.CCWCQ2 = createWorldCupPhase({ groups }, edition.seedRanks);
   preliminary.completed = true;
   preliminary.qualifiers = winners;

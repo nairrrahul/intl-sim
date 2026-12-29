@@ -262,8 +262,9 @@ export function exportEuroQualifiers(edition: EuroQualifyingEdition, state: Inte
 
 type WorldCupStageConfig = { id: string; label: string };
 
-function worldCupRules(id: string, region: WorldCupConfederation, hostCount: number, mainByes: string[], modernAfc: boolean): StageRules {
+function worldCupRules(id: string, region: WorldCupConfederation, hostCount: number, mainByes: string[], edition: WorldCupEdition): StageRules {
   const qualify = region === "ICPO" ? 2 : getWorldCupAllocation(region) - hostCount;
+  const modernAfc = region === "AFC" && edition.afcFormat === "fiveRounds";
   if (modernAfc && (id === "AFCWCQ3" || id === "AFCWCQ4" || id === "AFCWCQ5")) {
     if (id === "AFCWCQ4" && hostCount === 3) {
       return { entrantsFrom: ["AFCWCQ3"], pairings: "outerByStanding", winnersToIntercontinental: true };
@@ -298,7 +299,7 @@ function worldCupRules(id: string, region: WorldCupConfederation, hostCount: num
       fillRemainingEntrants: { ranking: "nationsLeague", exclude: ["hosts", "groupWinners", "runnersUp"], bottomSeeds: true } };
     case "AFCWCQ2": return { groupCount: modernAfc ? 9 : 10, teamsPerGroup: 4, fixedEntrants: mainByes,
       entrantsFrom: [{ stage: "AFCWCQ1", take: "tieWinners" }], advance: { perGroup: 2, to: "AFCWCQ3" } };
-    case "CCWCQ2": return { groupCount: 6, teamsPerGroup: 5, fixedEntrants: mainByes,
+    case "CCWCQ2": return { groupCount: 6, teamsPerGroup: edition.concacafRound2GroupSize, fixedEntrants: mainByes,
       entrantsFrom: [{ stage: "CCWCQ1", take: "tieWinners" }], advance: { perGroup: 2, to: "CCWCQ3" } };
     case "AFCWCQ3": case "CCWCQ3": return {
       groupCount: id === "AFCWCQ3" ? 4 : 3, teamsPerGroup: id === "AFCWCQ3" ? 5 : 4,
@@ -337,7 +338,7 @@ export function exportWorldCupQualifiers(
           draw: "Nations League aggregate ranks, drawn within each qualifying league" }
       : swissPlayoff
         ? { from: "UEFAWCQM", take: "uefaPlayoffTeams", pathCount: 4, entrants: 16, winnerPerPath: true }
-        : worldCupRules(id, confederation, hostCount, mainByes, modernAfc);
+        : worldCupRules(id, confederation, hostCount, mainByes, edition);
     const ranks = phase?.seedRanks ?? (swissPlayoff ? currentExportSeedRanks(state) : edition.seedRanks);
     const nationsLeagueRanks = phase?.nationsLeagueRanks ??
       (id === "UEFAWCQP" && !swissPlayoff && first && !phase?.paths.length ? latestUefaNationsLeagueRanks(state) : undefined);
@@ -366,7 +367,8 @@ export function exportWorldCupQualifiers(
     const entrants = groups?.length ? groups.flatMap(group => group.teams) :
       ["AFCWCQ2", "CCWCQ2", "OFCWCQ2", "CAFWCQ"].includes(id) ? mainByes : [];
     const groupCount = groups?.length || Number(rules.groupCount ?? 0);
-    return [grouped(id, label, swissMain ? "SWISS" : id === "CCWCQ2" || id === "AFCWCQ4" ? "GROUP" : "GROUPHA", groups, {
+    const singleRoundRobin = id === "AFCWCQ4" || (id === "CCWCQ2" && edition.concacafRound2GroupSize === 5);
+    return [grouped(id, label, swissMain ? "SWISS" : singleRoundRobin ? "GROUP" : "GROUPHA", groups, {
       teams: entrants, seeding: { ranks, nationsLeagueRanks, source, standingsRanks: modernAfc ? ranks : edition.seedRanks,
         pots: swissMain ? [...uefaLeagues.A.pots, ...uefaLeagues.B.pots] : groups?.length ? groupPots(groups) : undefined,
         potRankRanges: groupCount > 0 && Number(rules.teamsPerGroup) > 0

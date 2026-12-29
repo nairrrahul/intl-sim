@@ -21,8 +21,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v16: saves store extra regen settings and the selected nations.
  * v17: AFCON qualifying stores the format separately for each edition and for future draws.
  * v18: World Cup editions retain the AFC qualifying format and calendar they started with.
+ * v19: World Cup editions retain their CONCACAF second-round group size and calendar.
  */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {

@@ -217,6 +217,12 @@ export function checkArenaExports(world: World, replay: boolean) {
         playArenaCompetition(arena);
         assert.equal(arena.progress.kind, "completed",
           arena.progress.kind === "preparation-failed" ? arena.progress.error : undefined);
+        if (competition.code === "WCQCONCACAF" && !stage) {
+          const second = arena.stages.find(item => item.definition.id === "CCWCQ2")!;
+          assert.equal(second.days.length, 6);
+          assert.equal(second.teams.length, 24);
+          assert.equal(second.qualified.length, 12);
+        }
       } catch (error) {
         throw new Error(`Arena export failed for ${description}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }

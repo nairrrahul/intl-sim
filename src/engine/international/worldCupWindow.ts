@@ -7,7 +7,7 @@ import { createIntercontinentalPlayoff, getIntercontinentalPlayoffRounds } from 
 import { createOceaniaQualifying } from "./competitions/worldcup/oceania";
 import { createSouthAmericaQualifying } from "./competitions/worldcup/southAmerica";
 import { createWorldCupTournament, getWorldCupGroupRounds } from "./competitions/worldcup/tournament";
-import { ensureWorldCupEdition, getWorldCupSeasonForWindow, getWorldCupWindowType } from "./competitions/worldcup/worldCup";
+import { ensureWorldCupEdition, getWorldCupSeasonForWindow, getWorldCupWindowType, usesLegacyQualifyingCalendar } from "./competitions/worldcup/worldCup";
 import {
   createWorldCupGroupRounds, getWorldCupPathRound, getWorldCupTieRounds
 } from "./competitions/worldcup/utils";
@@ -88,7 +88,8 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
     const phase = requirePhase(phaseName, regionName);
     if (phase.format !== "groups") throw new Error(`${phaseName} has no World Cup qualifying groups.`);
     const totalRounds = Math.max(...phase.groups.map(group => group.matches.length));
-    const schedule = getDistributedInternationalRoundSchedule(regionName, phaseName, year, windowId, totalRounds, edition.afcFormat === "threeRounds");
+    const schedule = getDistributedInternationalRoundSchedule(regionName, phaseName, year, windowId, totalRounds,
+      usesLegacyQualifyingCalendar(edition, regionName));
     build.rounds.push(...createWorldCupGroupRounds(
       phase, edition.id, phaseName, year, windowId, schedule.count, totalRounds, schedule.start
     ));

@@ -19,9 +19,14 @@ export function createWorldCupState(): WorldCupState {
   return { editions: [] };
 }
 
+export function usesLegacyQualifyingCalendar(edition: WorldCupEdition, confederation: string): boolean {
+  return (confederation === "AFC" && edition.afcFormat === "threeRounds") ||
+    (confederation === "CONCACAF" && edition.concacafRound2GroupSize === 5);
+}
+
 export function getWorldCupWindowType(confederation: string, year: number, windowId: string, state?: WorldCupState): WorldCupWindowType | null {
-  const legacy = confederation === "AFC" && state?.editions.some(edition =>
-    edition.afcFormat === "threeRounds" && year >= edition.year - 3 && year <= edition.year);
+  const legacy = (confederation === "AFC" || confederation === "CONCACAF") && state?.editions.some(edition =>
+    year >= edition.year - 3 && year <= edition.year && usesLegacyQualifyingCalendar(edition, confederation));
   const type = getInternationalWindowTypeAt(confederation, getInternationalWindowIndex(year, windowId), legacy);
   return isWorldCupWindowType(type) ? type : null;
 }
@@ -61,6 +66,7 @@ export function ensureWorldCupEdition(
   };
   const edition: WorldCupEdition = {
     afcFormat: "fiveRounds",
+    concacafRound2GroupSize: 4,
     id: `WCQ-${year}`,
     year,
     hosts: hostSelection.hosts,

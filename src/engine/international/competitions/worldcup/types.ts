@@ -65,6 +65,8 @@ export interface WorldCupTournament extends KnockoutProgress {
 
 export interface WorldCupEdition {
   afcFormat: "threeRounds" | "fiveRounds";
+  /** Round 2 uses four-team home-and-away groups, or five-team groups in older editions. */
+  concacafRound2GroupSize: 4 | 5;
   id: string;
   year: number;
   hosts: string[];

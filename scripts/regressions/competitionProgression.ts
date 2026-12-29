@@ -4,6 +4,8 @@ import { getKnockoutLosers, THIRD_PLACE_MATCH_ID } from "../../src/engine/intern
 import type { KnockoutRound } from "../../src/engine/international/competitions/competitionFixtures";
 import { advanceRegionalCupQualifier } from "../../src/engine/international/competitions/regionalCupQualifying";
 import { getThirdRoundQualification } from "../../src/engine/international/competitions/worldcup/utils";
+import { createConcacafQualifying, completeConcacafPreliminary, completeConcacafSecondRound } from "../../src/engine/international/competitions/worldcup/concacaf";
+import { getWorldCupWindowType } from "../../src/engine/international/competitions/worldcup/worldCup";
 import { checkAsiaQualifying } from "./asiaQualifying";
 import type { WorldCupEdition } from "../../src/engine/international/competitions/worldcup/types";
 import { COMPETITIONS, createTeamStrength, freezeCompletedEditions, predictRanking } from "../../src/engine/international/editionInsights";
@@ -28,6 +30,55 @@ const expectedKnockouts: Record<CompetitionKey, {
   confedCup: { firstRound: "Semi-Finals", firstId: "SF1", thirdPlace: true },
   u20WorldCup: { firstRound: "Round of 16", firstId: "R16-1", thirdPlace: true }
 };
+
+function checkConcacafQualifying(original: WorldCupEdition): void {
+  const played = original.regions.CONCACAF.phases;
+  assert.equal(played.CCWCQ2.roundsPlayed, 6);
+  assert.deepEqual(played.CCWCQ2.groups[0].matches.map(day => day[0].windowInfo?.windowId),
+    ["IW3", "IW3", "IW5", "IW5", "IW1", "IW1"]);
+  for (const count of [0, 1, 2, 3]) {
+    const hosts = ["USA", "CAN", "MEX"].slice(0, count);
+    const edition = { ...original, hosts, regions: { ...original.regions } };
+    createConcacafQualifying(edition, 2027, "IW2");
+    const { teams, phases } = edition.regions.CONCACAF;
+    assert.ok(hosts.every(code => !teams.includes(code)));
+    const first = phases.CCWCQ1;
+    assert.equal(first.ties.length, teams.length - 24);
+    const ranked = [...teams].sort((a, b) => edition.seedRanks[a] - edition.seedRanks[b]);
+    assert.deepEqual(first.playoffTeams, ranked.slice(-2 * first.ties.length));
+    for (const tie of first.ties) tie.winner = tie.team2;
+    completeConcacafPreliminary(edition);
+    const second = phases.CCWCQ2;
+    assert.equal(second.groups.length, 6);
+    const field = new Set(second.groups.flatMap(group => group.teams));
+    assert.equal(field.size, 24);
+    assert.ok(first.ties.every(tie => field.has(tie.team2) && !field.has(tie.team1)));
+    for (const group of second.groups) {
+      assert.equal(group.teams.length, 4);
+      assert.equal(group.matches.length, 6);
+      const fixtures = group.matches.flat();
+      assert.equal(fixtures.length, 12);
+      for (const home of group.teams) {
+        assert.deepEqual(new Set(fixtures.filter(match => match.home === home).map(match => match.away)),
+          new Set(group.teams.filter(code => code !== home)));
+      }
+    }
+    completeConcacafSecondRound(edition);
+    assert.equal(second.qualifiers.length, 12);
+    assert.deepEqual(phases.CCWCQ3.groups.map(group => group.teams.length), [4, 4, 4]);
+  }
+
+  const legacy: WorldCupEdition = { ...original, concacafRound2GroupSize: 5, regions: { ...original.regions } };
+  const state = { editions: [legacy] };
+  assert.equal(getWorldCupWindowType("CONCACAF", 2027, "IW2", state), null);
+  assert.equal(getWorldCupWindowType("CONCACAF", 2027, "IW3", state), "CCWCQ1");
+  assert.equal(getWorldCupWindowType("CONCACAF", 2031, "IW2", state), "CCWCQ1");
+  createConcacafQualifying(legacy, 2027, "IW3");
+  const { phases } = legacy.regions.CONCACAF;
+  for (const tie of phases.CCWCQ1.ties) tie.winner = tie.team1;
+  completeConcacafPreliminary(legacy);
+  assert.ok(phases.CCWCQ2.groups.every(group => group.teams.length === 5 && group.matches.flat().length === 10));
+}
 
 function checkThirdRoundQualification(edition: WorldCupEdition): void {
   for (const { confederation, phaseName, hosts, groupCount, runnersUpDirect, thirdPlacePlayoff } of [
@@ -67,6 +118,7 @@ export function checkCompetitionProgression(game: Game): void {
   const qualifyingEdition = international.worldCup.editions.find(edition => edition.regions.AFC.phases.AFCWCQ3?.completed);
   assert.ok(qualifyingEdition);
   checkThirdRoundQualification(qualifyingEdition);
+  checkConcacafQualifying(qualifyingEdition);
   checkAsiaQualifying(game.world, qualifyingEdition);
   const effects = () => ({
     ranks: international.rankingHistory.length,

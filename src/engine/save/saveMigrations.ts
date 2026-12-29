@@ -66,6 +66,7 @@ function restoreCompetitionHosts(state: InternationalState): void {
   };
   for (const edition of state.worldCup.editions) {
     edition.afcFormat ??= "threeRounds";
+    edition.concacafRound2GroupSize ??= 5;
     recordHosts("WC", edition.year + 1, edition.hosts);
   }
   for (const edition of state.afcon.qualifyingEditions) {

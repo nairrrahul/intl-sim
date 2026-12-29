@@ -22,7 +22,7 @@ export function getDistributedInternationalRoundSchedule(
   year: number,
   windowId: string,
   totalRounds: number,
-  legacyAfc = false
+  legacyCalendar = false
 ): { start: number; count: number } {
   if (!Number.isInteger(totalRounds) || totalRounds < 0) {
     throw new Error(`Invalid matchday count for ${confederation} ${competitionType}: ${totalRounds}.`);
@@ -30,7 +30,7 @@ export function getDistributedInternationalRoundSchedule(
   const cycleIndex = ((getInternationalWindowIndex(year, windowId) % INTERNATIONAL_CYCLE_WINDOW_COUNT) +
     INTERNATIONAL_CYCLE_WINDOW_COUNT) % INTERNATIONAL_CYCLE_WINDOW_COUNT;
   const slots = Array.from({ length: INTERNATIONAL_CYCLE_WINDOW_COUNT }, (_, index) => index)
-    .filter(index => getInternationalWindowTypeAt(confederation, index, legacyAfc) === competitionType);
+    .filter(index => getInternationalWindowTypeAt(confederation, index, legacyCalendar) === competitionType);
   const slotIndex = slots.indexOf(cycleIndex);
   if (slotIndex < 0) {
     throw new Error(`${confederation} ${competitionType} is not scheduled in ${year} ${windowId}.`);
@@ -144,10 +144,16 @@ export function getInternationalWindowLocation(index: number): { year: number; w
   return { year: SEASON_START_YEAR + yearOffset, windowId: `IW${window + 1}` };
 }
 
-export function getInternationalWindowTypeAt(confederation: string, index: number, legacyAfc = false): InternationalWindowType {
-  const types = legacyAfc && confederation === "AFC" ? legacyAfcWindows : teamWindows.get(confederation);
+export function getInternationalWindowTypeAt(confederation: string, index: number, legacyCalendar = false): InternationalWindowType {
+  const types = teamWindows.get(confederation);
   if (!types) throw new Error(`No team-window schedule is configured for ${confederation}.`);
   const cycleIndex = ((index % CYCLE_WINDOW_COUNT) + CYCLE_WINDOW_COUNT) % CYCLE_WINDOW_COUNT;
+  if (legacyCalendar && confederation === "AFC") return legacyAfcWindows[cycleIndex];
+  // Pre-v19 CONCACAF editions had October friendlies and started Round 1 in November.
+  if (legacyCalendar && confederation === "CONCACAF") {
+    if (cycleIndex === 7) return "FR";
+    if (cycleIndex === 8) return "CCWCQ1";
+  }
   return types[cycleIndex];
 }
 

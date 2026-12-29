@@ -6,7 +6,7 @@ import {
 import type { WorldCupPhaseName } from "./competitions/worldcup/phases";
 import type { WorldCupEdition } from "./competitions/worldcup/types";
 import { worldCupQualifyingCompetition } from "./competitions/worldcup/utils";
-import { getWorldCupWindowType } from "./competitions/worldcup/worldCup";
+import { getWorldCupWindowType, usesLegacyQualifyingCalendar } from "./competitions/worldcup/worldCup";
 import { getFinals, getPhaseDetails, getQualifying, windowOptions } from "./matchInfo";
 import { isYouthMatch } from "./matchResolution";
 import type { InternationalMatch, InternationalState, WindowRecord } from "./types";
@@ -171,7 +171,7 @@ function projectWorldCupFixtures(state: InternationalState, code: string, curren
         const location = getInternationalWindowLocation(index);
         if (getWorldCupWindowType(confederation, location.year, location.windowId, state.worldCup) !== phaseName) continue;
         const { start, count } = getDistributedInternationalRoundSchedule(confederation, phaseName, location.year, location.windowId,
-          totalRounds, edition.afcFormat === "threeRounds");
+          totalRounds, usesLegacyQualifyingCalendar(edition, confederation));
         for (let roundIndex = start; roundIndex < start + count; roundIndex++) {
           for (const group of phase.groups) {
             for (const [matchIndex, fixture] of (group.matches[roundIndex] ?? []).entries()) {
