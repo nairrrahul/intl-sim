@@ -1,6 +1,6 @@
 import { getDistributedInternationalRoundSchedule } from "./calendar/windowCalendar";
 import { createAfricaPreliminary } from "./competitions/worldcup/africa";
-import { createAsiaQualifying } from "./competitions/worldcup/asia";
+import { afcLastRound, createAsiaQualifying } from "./competitions/worldcup/asia";
 import { createConcacafQualifying } from "./competitions/worldcup/concacaf";
 import { createEuropeQualifying } from "./competitions/worldcup/europe";
 import { createIntercontinentalPlayoff, getIntercontinentalPlayoffRounds } from "./competitions/worldcup/intercontinental";
@@ -56,7 +56,7 @@ export function drawWorldCupFinals(
 export function addWorldCupRounds(build: WindowBuild): Set<string> {
   const { state, year, windowId } = build;
   const types = Object.fromEntries(CONFEDERATIONS.map(confederation => [
-    confederation, getWorldCupWindowType(confederation, year, windowId)
+    confederation, getWorldCupWindowType(confederation, year, windowId, state.worldCup)
   ])) as Record<Confederation, WorldCupWindowType | null>;
   if (!Object.values(types).some(type => type !== null)) return new Set();
 
@@ -88,7 +88,7 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
     const phase = requirePhase(phaseName, regionName);
     if (phase.format !== "groups") throw new Error(`${phaseName} has no World Cup qualifying groups.`);
     const totalRounds = Math.max(...phase.groups.map(group => group.matches.length));
-    const schedule = getDistributedInternationalRoundSchedule(regionName, phaseName, year, windowId, totalRounds);
+    const schedule = getDistributedInternationalRoundSchedule(regionName, phaseName, year, windowId, totalRounds, edition.afcFormat === "threeRounds");
     build.rounds.push(...createWorldCupGroupRounds(
       phase, edition.id, phaseName, year, windowId, schedule.count, totalRounds, schedule.start
     ));
@@ -143,6 +143,11 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
   }
   if (types.AFC === "AFCWCQ2") addGroups("AFCWCQ2", "AFC");
   if (types.AFC === "AFCWCQ3") addGroups("AFCWCQ3", "AFC");
+  if (types.AFC === "AFCWCQ4") {
+    if (edition.regions.AFC.phases.AFCWCQ4?.format === "ties") addTies("AFCWCQ4", "AFC");
+    else addGroups("AFCWCQ4", "AFC");
+  }
+  if (types.AFC === "AFCWCQ5" && afcLastRound(edition) === 5) addTies("AFCWCQ5", "AFC");
   if (types.OFC === "OFCWCQ1") {
     initialize("OFC", "OFCWCQ1", () => createOceaniaQualifying(edition));
     addPaths("OFCWCQ1", "OFC");

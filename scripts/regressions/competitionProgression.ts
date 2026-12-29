@@ -4,6 +4,7 @@ import { getKnockoutLosers, THIRD_PLACE_MATCH_ID } from "../../src/engine/intern
 import type { KnockoutRound } from "../../src/engine/international/competitions/competitionFixtures";
 import { advanceRegionalCupQualifier } from "../../src/engine/international/competitions/regionalCupQualifying";
 import { getThirdRoundQualification } from "../../src/engine/international/competitions/worldcup/utils";
+import { checkAsiaQualifying } from "./asiaQualifying";
 import type { WorldCupEdition } from "../../src/engine/international/competitions/worldcup/types";
 import { COMPETITIONS, createTeamStrength, freezeCompletedEditions, predictRanking } from "../../src/engine/international/editionInsights";
 import type { CompetitionKey } from "../../src/engine/international/editionInsights";
@@ -54,6 +55,7 @@ function checkThirdRoundQualification(edition: WorldCupEdition): void {
     }
     const phase = edition.regions[confederation].phases[phaseName];
     assert.ok(phase?.completed);
+    if (confederation === "AFC" && edition.afcFormat === "fiveRounds") continue;
     assert.deepEqual(getThirdRoundQualification(edition, confederation, phase.groups), {
       direct: phase.qualifiers, intercontinental: phase.playoffTeams
     });
@@ -65,6 +67,7 @@ export function checkCompetitionProgression(game: Game): void {
   const qualifyingEdition = international.worldCup.editions.find(edition => edition.regions.AFC.phases.AFCWCQ3?.completed);
   assert.ok(qualifyingEdition);
   checkThirdRoundQualification(qualifyingEdition);
+  checkAsiaQualifying(game.world, qualifyingEdition);
   const effects = () => ({
     ranks: international.rankingHistory.length,
     ratings: Object.values(international.nations).map(nation => nation.youthRating),

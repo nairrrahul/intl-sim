@@ -1,4 +1,4 @@
-import { getInternationalWindowIndex, getInternationalWindowLocation, getInternationalWindowType } from "../../calendar/windowCalendar";
+import { getInternationalWindowIndex, getInternationalWindowLocation, getInternationalWindowTypeAt } from "../../calendar/windowCalendar";
 import { chooseWorldCupHosts } from "./hosts";
 import { recordInternationalCompetitionHosts } from "../fixedHosts";
 import { assertWorldCupAllocations } from "./allocations";
@@ -19,8 +19,10 @@ export function createWorldCupState(): WorldCupState {
   return { editions: [] };
 }
 
-export function getWorldCupWindowType(confederation: string, year: number, windowId: string): WorldCupWindowType | null {
-  const type = getInternationalWindowType(confederation, year, windowId);
+export function getWorldCupWindowType(confederation: string, year: number, windowId: string, state?: WorldCupState): WorldCupWindowType | null {
+  const legacy = confederation === "AFC" && state?.editions.some(edition =>
+    edition.afcFormat === "threeRounds" && year >= edition.year - 3 && year <= edition.year);
+  const type = getInternationalWindowTypeAt(confederation, getInternationalWindowIndex(year, windowId), legacy);
   return isWorldCupWindowType(type) ? type : null;
 }
 
@@ -58,6 +60,7 @@ export function ensureWorldCupEdition(
     CAF: createAfricaRegion()
   };
   const edition: WorldCupEdition = {
+    afcFormat: "fiveRounds",
     id: `WCQ-${year}`,
     year,
     hosts: hostSelection.hosts,

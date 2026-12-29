@@ -77,7 +77,7 @@ export function pairSeededOpponents(teams: readonly string[]): KnockoutPair[] {
 }
 
 /** Pairs adjacent winners to create the next single-elimination round. */
-export function pairKnockoutWinners(winners: string[]): KnockoutPair[] {
+export function pairKnockoutWinners(winners: readonly string[]): KnockoutPair[] {
   if (winners.length < 2 || winners.length % 2 !== 0) {
     throw new Error("A knockout round must have an even number of at least two winners.");
   }

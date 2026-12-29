@@ -64,6 +64,7 @@ export interface WorldCupTournament extends KnockoutProgress {
 }
 
 export interface WorldCupEdition {
+  afcFormat: "threeRounds" | "fiveRounds";
   id: string;
   year: number;
   hosts: string[];

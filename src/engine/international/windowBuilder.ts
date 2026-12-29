@@ -224,7 +224,7 @@ function isFriendlyCandidate(
 ): boolean {
   const { year, windowId } = build;
   const confederation = getNationConfederation(code);
-  const worldCupType = getWorldCupWindowType(confederation, year, windowId);
+  const worldCupType = getWorldCupWindowType(confederation, year, windowId, build.state.worldCup);
   const hasOwnCompetition =
     (getAfconWindowType(year, windowId) !== null && confederation === "CAF") ||
     (getAfcCupWindowType(year, windowId) !== null && confederation === "AFC") ||

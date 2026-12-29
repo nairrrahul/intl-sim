@@ -36,6 +36,7 @@ export interface QualificationRules {
   autoQualified?: string[];
   top?: number;
   nextToIntercontinental?: number;
+  nextToRound?: number;
   tieWinners?: boolean;
   direct?: number;
   intercontinental?: number;
@@ -91,7 +92,7 @@ export interface StageRules {
   crossGroupOrder?: ("groupPlace" | StandingCriterion)[];
   divisionOrder?: ("groupPlace" | StandingCriterion)[];
   confederationSeparation?: "when possible";
-  pairings?: "highestAgainstLowest";
+  pairings?: "highestAgainstLowest" | "outerByStanding" | "adjacentByStanding";
 }
 
 export interface StageSeeding {

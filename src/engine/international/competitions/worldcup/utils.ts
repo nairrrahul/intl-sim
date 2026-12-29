@@ -229,15 +229,19 @@ export function getStandings(group: InternationalCompetitionGroup, ranks: Record
       (ranks[b.code] ?? Number.MAX_SAFE_INTEGER));
 }
 
-/** Final-round places for AFC and CONCACAF, ordered by group finish first. */
-export function getThirdRoundQualification(
-  edition: WorldCupEdition, confederation: "AFC" | "CONCACAF", groups: InternationalCompetitionGroup[]
-) {
-  const ranks = edition.seedRanks;
-  const ranked = groups.flatMap(group => getStandings(group, ranks).map((row, index) => ({ ...row, index })))
+/** Compare teams by group finish first, then by their record across groups. */
+export function rankWorldCupGroups(groups: InternationalCompetitionGroup[], ranks: Record<string, number>) {
+  return groups.flatMap(group => getStandings(group, ranks).map((row, index) => ({ ...row, index })))
     .sort((a, b) => a.index - b.index || b.points - a.points || b.goalDifference - a.goalDifference ||
       b.goalsFor - a.goalsFor || (ranks[a.code] ?? Number.MAX_SAFE_INTEGER) - (ranks[b.code] ?? Number.MAX_SAFE_INTEGER))
     .map(row => row.code);
+}
+
+/** Final-round places for legacy AFC and CONCACAF editions. */
+export function getThirdRoundQualification(
+  edition: WorldCupEdition, confederation: "AFC" | "CONCACAF", groups: InternationalCompetitionGroup[]
+) {
+  const ranked = rankWorldCupGroups(groups, edition.seedRanks);
   const hostCount = edition.hosts.filter(host => getConfederation(host) === confederation).length;
   const directCount = getWorldCupAllocation(confederation) - hostCount;
   return {
@@ -278,11 +282,12 @@ export function rankGroupPlaces(
   });
 }
 
-export function makeTies(teams: string[], idPrefix: string, year: number, windowId: string): WorldCupTie[] {
+export function makeTies(teams: string[], idPrefix: string, year: number, windowId: string,
+  pairTeams = pairSeededOpponents): WorldCupTie[] {
   if (teams.length % 2 !== 0) throw new Error(`${idPrefix} needs an even number of teams to form ties.`);
   const [stage, tournamentYear] = idPrefix.split("-");
   if (!isWorldCupPhaseName(stage)) throw new Error(`Unknown World Cup phase in tie prefix "${idPrefix}".`);
-  return pairSeededOpponents(teams).map(({ home: team1, away: team2 }, index) => {
+  return pairTeams(teams).map(({ home: team1, away: team2 }, index) => {
     const tieId = `${idPrefix}-${index + 1}`;
     const leg = (home: string, away: string, legNumber: 1 | 2): InternationalMatch => createMatch(home, away, "worldCupQualifier", {
       windowInfo: windowOptions(year, windowId),

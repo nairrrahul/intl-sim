@@ -7,7 +7,7 @@ import { createU20WorldCupEdition, findU20WorldCupEdition, getU20WorldCupWindowT
 import { createOfcCupQualifierEdition, findOfcCupQualifier, getOfcCupWindowType } from "./competitions/ofcCup";
 import { getInternationalWindowType } from "./calendar/windowCalendar";
 import { createAfricaPreliminary } from "./competitions/worldcup/africa";
-import { createAsiaQualifying } from "./competitions/worldcup/asia";
+import { afcLastRound, createAsiaQualifying } from "./competitions/worldcup/asia";
 import { createConcacafQualifying } from "./competitions/worldcup/concacaf";
 import { createEuropeQualifying } from "./competitions/worldcup/europe";
 import { createIntercontinentalPlayoff } from "./competitions/worldcup/intercontinental";
@@ -94,7 +94,7 @@ function worldCupQualifyingComplete(edition: WorldCupEdition): boolean {
   const requiredPhases = [
     CONMEBOL.phases.SAWCQ, CAF.phases.CAFWCQ1, CAF.phases.CAFWCQ, CAF.phases.CAFWCQP,
     CONCACAF.phases.CCWCQ1, CONCACAF.phases.CCWCQ2, CONCACAF.phases.CCWCQ3,
-    AFC.phases.AFCWCQ1, AFC.phases.AFCWCQ2, AFC.phases.AFCWCQ3,
+    ...Array.from({ length: afcLastRound(edition) }, (_, index) => AFC.phases[`AFCWCQ${index + 1}`]),
     OFC.phases.OFCWCQ1, OFC.phases.OFCWCQ2, OFC.phases.OFCWCQ3,
     UEFA.phases.UEFAWCQM, UEFA.phases.UEFAWCQP
   ];
@@ -107,10 +107,10 @@ function worldCupQualifyingComplete(edition: WorldCupEdition): boolean {
 function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecord): void {
   for (const confederation of CONFEDERATIONS) {
     const upcoming = findUpcomingWindow(window.year, window.windowId, (year, def) =>
-      getWorldCupWindowType(confederation, year, def.id) !== null
+      getWorldCupWindowType(confederation, year, def.id, state.worldCup) !== null
     );
     if (!upcoming || upcoming.offset !== 1) continue;
-    const type = getWorldCupWindowType(confederation, upcoming.year, upcoming.def.id);
+    const type = getWorldCupWindowType(confederation, upcoming.year, upcoming.def.id, state.worldCup);
     if (!type) continue;
 
     const edition = ensureWorldCupEdition(

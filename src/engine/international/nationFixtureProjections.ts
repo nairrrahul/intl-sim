@@ -151,7 +151,7 @@ function projectEuroQualifyingFixtures(
 const WORLD_CUP_GROUP_PHASES: [WorldCupPhaseName, keyof WorldCupEdition["regions"]][] = [
   ["SAWCQ", "CONMEBOL"], ["CAFWCQ", "CAF"],
   ["CCWCQ1", "CONCACAF"], ["CCWCQ2", "CONCACAF"], ["CCWCQ3", "CONCACAF"],
-  ["AFCWCQ1", "AFC"], ["AFCWCQ2", "AFC"], ["AFCWCQ3", "AFC"],
+  ["AFCWCQ1", "AFC"], ["AFCWCQ2", "AFC"], ["AFCWCQ3", "AFC"], ["AFCWCQ4", "AFC"],
   ["OFCWCQ1", "OFC"], ["OFCWCQ2", "OFC"], ["OFCWCQ3", "OFC"],
   ["UEFAWCQM", "UEFA"]
 ];
@@ -169,8 +169,9 @@ function projectWorldCupFixtures(state: InternationalState, code: string, curren
       const totalRounds = Math.max(...phase.groups.map(group => group.matches.length));
       for (let index = campaignStart; index <= campaignEnd; index++) {
         const location = getInternationalWindowLocation(index);
-        if (getWorldCupWindowType(confederation, location.year, location.windowId) !== phaseName) continue;
-        const { start, count } = getDistributedInternationalRoundSchedule(confederation, phaseName, location.year, location.windowId, totalRounds);
+        if (getWorldCupWindowType(confederation, location.year, location.windowId, state.worldCup) !== phaseName) continue;
+        const { start, count } = getDistributedInternationalRoundSchedule(confederation, phaseName, location.year, location.windowId,
+          totalRounds, edition.afcFormat === "threeRounds");
         for (let roundIndex = start; roundIndex < start + count; roundIndex++) {
           for (const group of phase.groups) {
             for (const [matchIndex, fixture] of (group.matches[roundIndex] ?? []).entries()) {

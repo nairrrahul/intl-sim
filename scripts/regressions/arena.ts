@@ -184,7 +184,7 @@ export function checkArena(world: World) {
 
 const worldCupStageIds: Record<WorldCupConfederation, string[]> = {
   UEFA: ["UEFAWCQM", "UEFAWCQP"], CONCACAF: ["CCWCQ1", "CCWCQ2", "CCWCQ3"], CONMEBOL: ["SAWCQ"],
-  OFC: ["OFCWCQ1", "OFCWCQ2", "OFCWCQ3"], AFC: ["AFCWCQ1", "AFCWCQ2", "AFCWCQ3"],
+  OFC: ["OFCWCQ1", "OFCWCQ2", "OFCWCQ3"], AFC: ["AFCWCQ1", "AFCWCQ2", "AFCWCQ3", "AFCWCQ4", "AFCWCQ5"],
   CAF: ["CAFWCQ1", "CAFWCQ", "CAFWCQP"], ICPO: ["ICPO"]
 };
 

@@ -99,7 +99,7 @@ function path(value: unknown): value is PathDraw {
 const qualificationFields = {
   perGroup: count, groupWinners: boolean, runnersUp: count, bestRunnersUp: count, bestThirds: count,
   bestFourthPlaces: count, autoQualified: strings, top: count, nextToIntercontinental: count,
-  tieWinners: boolean, direct: count, intercontinental: count
+  nextToRound: count, tieWinners: boolean, direct: count, intercontinental: count
 } satisfies Record<keyof QualificationRules, Guard>;
 
 const stageRuleFields = {
@@ -156,7 +156,7 @@ const stageRuleFields = {
   crossGroupOrder: crossGroupCriteria,
   divisionOrder: crossGroupCriteria,
   confederationSeparation: oneOf(["when possible"]),
-  pairings: oneOf(["highestAgainstLowest"])
+  pairings: oneOf(["highestAgainstLowest", "outerByStanding", "adjacentByStanding"])
 } satisfies Record<keyof StageRules, Guard>;
 
 function parseRules(value: unknown, label: string): StageRules {

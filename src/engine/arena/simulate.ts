@@ -113,7 +113,12 @@ function finishStage(arena: Arena, stage: ArenaStage): void {
     const runnerUp = final ? final.winner === final.home ? final.away : final.home : undefined;
     const qualifiers = rules.qualifies;
     if (rules.winnersToIntercontinental) stage.playoffs = stage.winners;
-    if (qualifiers?.intercontinental) {
+    if (stage.definition.kind === "series" && rules.pairings === "adjacentByStanding" && qualifiers?.direct === 1) {
+      const first = last.matches[0];
+      const loser = first.winner === first.home ? first.away : first.home;
+      stage.qualified = [stage.winners[0]];
+      stage.playoffs = [loser, stage.winners[1]];
+    } else if (qualifiers?.intercontinental) {
       const pathFinal = last.matches.find(match => match.winner === stage.winners[0]);
       const pathRunnerUp = pathFinal && (pathFinal.winner === pathFinal.home ? pathFinal.away : pathFinal.home);
       stage.playoffs = qualifiers.direct ? pathRunnerUp ? [pathRunnerUp] : [] : stage.winners;

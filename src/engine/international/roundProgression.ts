@@ -18,7 +18,9 @@ import {
 import {
   completeAfricaPlayoff, completeAfricaPreliminary, completeAfricaQualifying
 } from "./competitions/worldcup/africa";
-import { completeAsiaPreliminary, completeAsiaSecondRound, completeAsiaThirdRound } from "./competitions/worldcup/asia";
+import {
+  completeAsiaPreliminary, completeAsiaSecondRound, completeAsiaThirdRound, completeAsiaFourthRound, completeAsiaFifthRound
+} from "./competitions/worldcup/asia";
 import {
   completeConcacafPreliminary, completeConcacafSecondRound, completeConcacafThirdRound
 } from "./competitions/worldcup/concacaf";
@@ -200,7 +202,8 @@ const worldCupQualifier: Handler<"worldCupQualifier"> = (state, window, round) =
       CCWCQ2: () => completeConcacafSecondRound(edition),
       CCWCQ3: () => completeConcacafThirdRound(edition),
       AFCWCQ2: () => completeAsiaSecondRound(edition),
-      AFCWCQ3: () => completeAsiaThirdRound(edition),
+      AFCWCQ3: () => completeAsiaThirdRound(edition, window.year, window.windowId),
+      AFCWCQ4: () => completeAsiaFourthRound(edition, window.year, window.windowId),
       OFCWCQ2: () => completeOceaniaSecondRound(edition, window.year, window.windowId),
       UEFAWCQM: () => completeEuropeQualifying(edition, state.nationsLeague.editions, getWorldRanks(state))
     };
@@ -213,6 +216,8 @@ const worldCupQualifier: Handler<"worldCupQualifier"> = (state, window, round) =
     const completeTiePhase: Partial<Record<WorldCupPhaseName, () => void>> = {
       CCWCQ1: () => completeConcacafPreliminary(edition),
       AFCWCQ1: () => completeAsiaPreliminary(edition),
+      AFCWCQ4: () => completeAsiaFourthRound(edition, window.year, window.windowId),
+      AFCWCQ5: () => completeAsiaFifthRound(edition),
       CAFWCQ1: () => completeAfricaPreliminary(edition),
       CAFWCQP: () => completeAfricaPlayoff(edition),
       OFCWCQ3: () => completeOceaniaThirdRound(edition)

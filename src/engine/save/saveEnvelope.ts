@@ -20,8 +20,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v15: national squads refresh with role flow when the next window opens.
  * v16: saves store extra regen settings and the selected nations.
  * v17: AFCON qualifying stores the format separately for each edition and for future draws.
+ * v18: World Cup editions retain the AFC qualifying format and calendar they started with.
  */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {

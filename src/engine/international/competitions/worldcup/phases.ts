@@ -4,7 +4,7 @@
  */
 export const WORLD_CUP_OPEN_QUALIFYING_STAGES = [
   "SAWCQ", "CAFWCQ1", "CAFWCQ", "CCWCQ1", "CCWCQ2", "CCWCQ3",
-  "AFCWCQ1", "AFCWCQ2", "AFCWCQ3", "OFCWCQ1", "OFCWCQ2", "OFCWCQ3", "UEFAWCQM"
+  "AFCWCQ1", "AFCWCQ2", "AFCWCQ3", "AFCWCQ4", "AFCWCQ5", "OFCWCQ1", "OFCWCQ2", "OFCWCQ3", "UEFAWCQM"
 ] as const;
 
 /** Phases that are only ever played as play-offs. */

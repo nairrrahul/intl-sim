@@ -8,6 +8,7 @@ import { getConfederation, getNationName } from "../../../../engine/nations/nati
 import type { CupSnap, EuroRoundSnap, EuroTieSnap, TeamRef } from "../../../bracketTypes";
 import type { WorldCupConfederation, WorldCupEdition, WorldCupPhase } from "../../../../engine/international/competitions/worldcup/types";
 import { getStandings, getThirdRoundQualification, rankGroupPlaces } from "../../../../engine/international/competitions/worldcup/utils";
+import { afcGroupResults, afcHostCount, afcLastRound } from "../../../../engine/international/competitions/worldcup/asia";
 import { rankUefaLeague, selectUefaQualifiers, uefaDirectPlaces } from "../../../../engine/international/competitions/worldcup/europe";
 import { useGame } from "../../../../store/gameStore";
 import InternationalCupPage from "../InternationalCupPage";
@@ -36,7 +37,7 @@ const PHASES: Record<WorldCupConfederation, PhaseConfig[]> = {
   CONCACAF: [{ id: "CCWCQ1", label: "Round 1" }, { id: "CCWCQ2", label: "Round 2" }, { id: "CCWCQ3", label: "Round 3" }],
   CONMEBOL: [{ id: "SAWCQ", label: "Main Round" }],
   OFC: [{ id: "OFCWCQ1", label: "Round 1" }, { id: "OFCWCQ2", label: "Round 2" }, { id: "OFCWCQ3", label: "Round 3" }],
-  AFC: [{ id: "AFCWCQ1", label: "Round 1" }, { id: "AFCWCQ2", label: "Round 2" }, { id: "AFCWCQ3", label: "Round 3" }],
+  AFC: [1, 2, 3, 4, 5].map(round => ({ id: `AFCWCQ${round}`, label: `Round ${round}` })),
   CAF: [
     { id: "CAFWCQ1", label: "Preliminary Round" },
     { id: "CAFWCQ", label: "Main Round" },
@@ -99,6 +100,23 @@ function bracketSnapshot(phase: WorldCupPhase, pathIndex: number, fixtures: Inte
   };
 }
 
+function afcRoundDescription(round: string, hosts: number) {
+  switch (round) {
+    case "AFCWCQ3": return hosts === 3
+      ? "Group winners and the two best runners-up qualify for the World Cup. The remaining runner-up and all three third-placed teams advance to Round 4."
+      : "The top two in each group qualify for the World Cup. Third and fourth advance to Round 4.";
+    case "AFCWCQ4": return [
+      "Group winners qualify for the World Cup. Runners-up advance to Round 5.",
+      "The top two in each group advance to Round 5. Group winners face each other, as do the runners-up.",
+      "Both group winners advance to the intercontinental playoffs.",
+      "The lowest-ranked runner-up faces the lowest-ranked third-placed team. The other two third-placed teams meet in the second tie. Both winners advance to the intercontinental playoffs."
+    ][hosts];
+    case "AFCWCQ5": return hosts === 1
+      ? "The group winners play for a World Cup place. The loser joins the winner of the runners-up tie in the intercontinental playoffs."
+      : "The winner advances to the intercontinental playoffs.";
+  }
+}
+
 function PhaseContent(props: {
   phase: WorldCupPhase | undefined;
   edition: WorldCupEdition;
@@ -106,23 +124,35 @@ function PhaseContent(props: {
   phaseLabel: string;
   fixtures: InternationalMatch[];
 }) {
-  const { phase, edition } = props;
+  const { phase, edition, phaseName } = props;
+  const newAfc = phaseName.startsWith("AFCWCQ") && edition.afcFormat === "fiveRounds";
+  const hosts = afcHostCount(edition);
   if (props.phaseName === "CAFWCQ1" && !edition.hosts.some(host => getConfederation(host) === "CAF")) {
     return <Panel><Empty>No Preliminary Round</Empty></Panel>;
   }
+  if (!phase && (phaseName === "AFCWCQ4" || phaseName === "AFCWCQ5") && Number(phaseName.at(-1)) > afcLastRound(edition)) {
+    return <Panel><Empty>Didn't occur for this edition</Empty></Panel>;
+  }
   if (!phase) return <Panel><Empty>{props.phaseLabel} has not started yet.</Empty></Panel>;
   if (phase.uefaLeagues) return <UefaLeagueTables phase={phase} edition={edition} />;
-  const ranks = edition.seedRanks;
+  const ranks = newAfc ? phase.seedRanks ?? edition.seedRanks : edition.seedRanks;
   const hasGroups = phase.groups.length > 0;
   const hasKnockout = phase.paths.length > 0 || phase.ties.length > 0;
-  const confederation = props.phaseName === "AFCWCQ3" ? "AFC" : props.phaseName === "CCWCQ3" ? "CONCACAF" : null;
-  const qualification = confederation && hasGroups && (phase.completed
-    ? { direct: phase.qualifiers, intercontinental: phase.playoffTeams }
-    : getThirdRoundQualification(edition, confederation, phase.groups));
-  const direct = new Set(qualification ? qualification.direct : []);
-  const playoff = new Set(qualification ? qualification.intercontinental : []);
+  const description = newAfc && afcRoundDescription(phaseName, hosts);
+  function livePlaces() {
+    if (!phase || !hasGroups) return;
+    if (phaseName !== "AFCWCQ3" && phaseName !== "CCWCQ3" && phaseName !== "AFCWCQ4") return;
+    if (phase.completed) return { direct: phase.qualifiers, next: phase.playoffTeams };
+    if (newAfc && phaseName !== "CCWCQ3") return afcGroupResults(edition, phaseName);
+    const places = getThirdRoundQualification(edition, phaseName === "CCWCQ3" ? "CONCACAF" : "AFC", phase.groups);
+    return { direct: places.direct, next: places.intercontinental };
+  }
+  const qualification = livePlaces();
+  const direct = new Set(qualification?.direct);
+  const playoff = new Set(qualification?.next);
   return (
     <div className="space-y-5">
+      {description && <Panel><p className="px-4 py-3 text-sm text-navy-200">{description}</p></Panel>}
       {hasGroups && (
         <div className="grid items-start gap-4 xl:grid-cols-2">
           {phase.groups.map(group => {
@@ -148,7 +178,10 @@ function PhaseContent(props: {
             ];
             const snap = toTie(tie, teams);
             const round: EuroRoundSnap = { key: "WCQ", label: props.phaseLabel, matchdays: [1, 2], ties: [snap] };
-            return <Panel key={tie.id} title={`Tie ${index + 1}`}><div className="flex justify-center p-3"><EuroTieCard tie={snap} round={round} /></div></Panel>;
+            const title = phaseName === "AFCWCQ5" && hosts === 1
+              ? index === 0 ? "Group winners" : "Group runners-up"
+              : `Tie ${index + 1}`;
+            return <Panel key={tie.id} title={title}><div className="flex justify-center p-3"><EuroTieCard tie={snap} round={round} /></div></Panel>;
           })}
         </div>
       )}
@@ -168,6 +201,10 @@ function PhaseContent(props: {
           seedRanks={edition.seedRanks}
           rows={rankGroupPlaces(phase.groups, 2, ranks, true)}
         />
+      )}
+      {newAfc && phaseName === "AFCWCQ3" && hosts === 3 && (
+        <InternationalNthPlacedTeamsTable place={2} advancingCount={2} seedRanks={ranks}
+          rows={rankGroupPlaces(phase.groups, 2, ranks)} />
       )}
       {!hasGroups && !hasKnockout && (
         <Panel><Empty>{props.phaseLabel} draw has not been made yet.</Empty></Panel>

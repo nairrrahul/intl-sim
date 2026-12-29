@@ -66,7 +66,8 @@ export function finishGroupStage(stage: ArenaStage, hosts: string[]): void {
   if (places) {
     if (places.top !== undefined) {
       stage.qualified = groupOrder.slice(0, places.top).map(entry => entry.row.code);
-      stage.playoffs = groupOrder.slice(places.top, places.top + (places.nextToIntercontinental ?? 0)).map(entry => entry.row.code);
+      const next = places.nextToRound ?? places.nextToIntercontinental ?? 0;
+      stage.playoffs = groupOrder.slice(places.top, places.top + next).map(entry => entry.row.code);
     } else {
       stage.qualified = [
         ...(places.autoQualified ?? []),

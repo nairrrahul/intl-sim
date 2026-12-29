@@ -12,7 +12,7 @@ export type InternationalWindowType =
   | "CAFQP1" | "CAFQP2" | "CAFQM1" | "CAFQM2" | "AFCON1" | "AFCON2"
   | "AFCQP" | "AFCQM" | "AFCCUP" | "OFCCUPQ" | "OFCCUP" | "EUROQ" | "EUROQP" | "EURO"
   | "SAWCQ" | "CAFWCQ1" | "CAFWCQ" | "CAFWCQP" | "CCWCQ1" | "CCWCQ2" | "CCWCQ3"
-  | "AFCWCQ1" | "AFCWCQ2" | "AFCWCQ3" | "OFCWCQ1" | "OFCWCQ2" | "OFCWCQ3"
+  | "AFCWCQ1" | "AFCWCQ2" | "AFCWCQ3" | "AFCWCQ4" | "AFCWCQ5" | "OFCWCQ1" | "OFCWCQ2" | "OFCWCQ3"
   | "UEFAWCQM" | "UEFAWCQP" | "ICPO" | "WC";
 export const INTERNATIONAL_CYCLE_WINDOW_COUNT = 24;
 
@@ -21,7 +21,8 @@ export function getDistributedInternationalRoundSchedule(
   competitionType: string,
   year: number,
   windowId: string,
-  totalRounds: number
+  totalRounds: number,
+  legacyAfc = false
 ): { start: number; count: number } {
   if (!Number.isInteger(totalRounds) || totalRounds < 0) {
     throw new Error(`Invalid matchday count for ${confederation} ${competitionType}: ${totalRounds}.`);
@@ -29,7 +30,7 @@ export function getDistributedInternationalRoundSchedule(
   const cycleIndex = ((getInternationalWindowIndex(year, windowId) % INTERNATIONAL_CYCLE_WINDOW_COUNT) +
     INTERNATIONAL_CYCLE_WINDOW_COUNT) % INTERNATIONAL_CYCLE_WINDOW_COUNT;
   const slots = Array.from({ length: INTERNATIONAL_CYCLE_WINDOW_COUNT }, (_, index) => index)
-    .filter(index => getInternationalWindowTypeAt(confederation, index) === competitionType);
+    .filter(index => getInternationalWindowTypeAt(confederation, index, legacyAfc) === competitionType);
   const slotIndex = slots.indexOf(cycleIndex);
   if (slotIndex < 0) {
     throw new Error(`${confederation} ${competitionType} is not scheduled in ${year} ${windowId}.`);
@@ -56,7 +57,7 @@ function parseTeamWindows(csv: string): Map<string, InternationalWindowType[]> {
         value !== "AFCQP" && value !== "AFCQM" && value !== "AFCCUP" &&
         value !== "OFCCUPQ" && value !== "OFCCUP" &&
         value !== "EUROQ" && value !== "EUROQP" && value !== "EURO" &&
-        !/^(SAWCQ|CAFWCQ1|CAFWCQ|CAFWCQP|CCWCQ[123]|AFCWCQ[123]|OFCWCQ[123]|UEFAWCQM|UEFAWCQP|ICPO|WC)$/.test(value)) {
+        !/^(SAWCQ|CAFWCQ1|CAFWCQ|CAFWCQP|CCWCQ[123]|AFCWCQ[1-5]|OFCWCQ[123]|UEFAWCQM|UEFAWCQP|ICPO|WC)$/.test(value)) {
         throw new Error(`Unknown team_windows.csv window type "${value}" for ${confederation}.`);
       }
       if (value.startsWith("GCPO")) return "GCPO";
@@ -71,6 +72,13 @@ function parseTeamWindows(csv: string): Map<string, InternationalWindowType[]> {
 }
 
 const teamWindows = parseTeamWindows(teamWindowsRaw);
+// Pre-v18 editions started qualifying four windows later and finished in Round 3.
+const legacyAfcWindows: InternationalWindowType[] = [
+  "FR", "AFCQP", "AFCQM", "AFCQM", "AFCQM", "AFCCUP",
+  "FR", "FR", "FR", "FR", "FR", "AFCWCQ1",
+  "FR", "AFCWCQ2", "AFCWCQ2", "AFCWCQ2", "FR", "AFCWCQ3",
+  "AFCWCQ3", "AFCWCQ3", "AFCWCQ3", "AFCWCQ3", "ICPO", "WC"
+];
 const internationalWindowLabels = new Map(
   (windowsRaw as { windows: { id: string; label: string }[] }).windows.map(window => [window.id, window.label])
 );
@@ -92,6 +100,8 @@ const internationalNames: Record<string, string> = {
   AFCWCQ1: "World Cup Asian Preliminary Round",
   AFCWCQ2: "World Cup Asian Second Round",
   AFCWCQ3: "World Cup Asian Third Round",
+  AFCWCQ4: "World Cup Asian Fourth Round",
+  AFCWCQ5: "World Cup Asian Fifth Round",
   OFCWCQ1: "World Cup OFC Preliminary Round",
   OFCWCQ2: "World Cup OFC Second Round",
   OFCWCQ3: "World Cup OFC Third Round",
@@ -134,8 +144,8 @@ export function getInternationalWindowLocation(index: number): { year: number; w
   return { year: SEASON_START_YEAR + yearOffset, windowId: `IW${window + 1}` };
 }
 
-export function getInternationalWindowTypeAt(confederation: string, index: number): InternationalWindowType {
-  const types = teamWindows.get(confederation);
+export function getInternationalWindowTypeAt(confederation: string, index: number, legacyAfc = false): InternationalWindowType {
+  const types = legacyAfc && confederation === "AFC" ? legacyAfcWindows : teamWindows.get(confederation);
   if (!types) throw new Error(`No team-window schedule is configured for ${confederation}.`);
   const cycleIndex = ((index % CYCLE_WINDOW_COUNT) + CYCLE_WINDOW_COUNT) % CYCLE_WINDOW_COUNT;
   return types[cycleIndex];

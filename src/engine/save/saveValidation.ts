@@ -166,6 +166,7 @@ export function validateResumableWorld(world: World): void {
     requireSaveData(isRecord(edition.divisions) && Array.isArray(edition.matches), "Nations League edition data");
   }
   for (const edition of state.worldCup.editions) {
+    requireSaveData(edition.afcFormat === "threeRounds" || edition.afcFormat === "fiveRounds", "AFC qualifying format");
     const regions = ["UEFA", "CONCACAF", "CONMEBOL", "OFC", "AFC", "CAF"] as const;
     requireSaveData(isRecord(edition.regions) && isRecord(edition.intercontinental) &&
       regions.every(key => isRecord(edition.regions[key]?.phases)) &&

@@ -128,10 +128,15 @@ export function groupSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
 
 export function seriesSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
   const { definition, teams } = stage;
-  const ranked = [...teams].sort(bySeed(definition));
+  const { pairings } = definition.rules;
+  // Replaying the groups can change the pairings even with the same four teams.
+  const byStanding = arena.competition.scope === "competition" &&
+    (pairings === "outerByStanding" || pairings === "adjacentByStanding");
+  const ranked = byStanding ? teams : [...teams].sort(bySeed(definition));
+  const pair = pairings === "adjacentByStanding" ? pairKnockoutWinners : pairSeededOpponents;
   if (ranked.length % 2 || !ranked.length) throw new Error(`${definition.label} requires an even field for its two-legged ties.`);
-  const ties = definition.drawn && definition.ties?.length && sameField(definition.teams, teams) ? definition.ties :
-    pairSeededOpponents(ranked).map(({ home, away }, index) => ({
+  const ties = !byStanding && definition.drawn && definition.ties?.length && sameField(definition.teams, teams) ? definition.ties :
+    pair(ranked).map(({ home, away }, index) => ({
       id: String(index + 1),
       legs: [[home, away], [away, home]].map(([home, away]) =>
         ({ home, away, kind: matchKind(arena, definition), window: null }))
