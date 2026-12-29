@@ -1,6 +1,7 @@
 import type { InternationalMatch, InternationalState } from "../international/types";
 import { exportTimestamp } from "./exportTimestamp";
 import type { AfconQualifyingEdition } from "../international/competitions/afcon";
+import { afconDrawRanks } from "../international/competitions/afcon";
 import type { AfcCupQualifyingEdition } from "../international/competitions/afcCup";
 import type { OfcCupQualifyingEdition } from "../international/competitions/ofcCup";
 import type { GoldCupPlayoffEdition } from "../international/competitions/goldCup";
@@ -166,6 +167,8 @@ export function exportTwoRoundQualifiers(
 ): CompetitionExport {
   const groupCount = code === "AFCONQ" ? 12 : 10;
   const ranks = edition.mainGroups ? edition.seedRanks : edition.initialSeedRanks ?? fallbackRanks;
+  const hostsInGroups = "hostsInGroups" in edition && edition.hostsInGroups;
+  const drawRanks = hostsInGroups ? afconDrawRanks(edition.hosts, ranks) : ranks;
   const entrants = edition.mainGroups?.flatMap(group => group.teams) ?? edition.mainByes;
   const prelim = {
     ...series("preliminary", "Preliminary round", edition.preliminaryTies, { winnerAdvancesTo: "main" }),
@@ -179,7 +182,8 @@ export function exportTwoRoundQualifiers(
       grouped("main", "Main round", "GROUPHA", edition.mainGroups, {
         teams: entrants,
         seeding: {
-          ranks, pots: edition.mainGroups ? rankPots(entrants, groupCount, ranks) : undefined,
+          ranks: drawRanks, standingsRanks: hostsInGroups ? ranks : undefined,
+          pots: edition.mainGroups ? rankPots(entrants, groupCount, drawRanks) : undefined,
           potRankRanges: potRankRanges(groupCount, groupCount * 4),
           source: edition.mainGroups ? "main-round draw" : edition.initialSeedRanks ? "preliminary draw snapshot" : "current world ranks"
         },
@@ -187,8 +191,10 @@ export function exportTwoRoundQualifiers(
           groupCount, teamsPerGroup: 4, fixedEntrants: edition.mainByes,
           matchKind: code === "AFCONQ" ? "afconQualifier" : "afcCupQualifier",
           entrantsFrom: prelim.drawn ? [{ stage: "preliminary", take: "tieWinners" }] : [],
-          draw: "rank entrants into pots of groupCount, shuffle each pot, and distribute one per group",
-          qualifies: code === "AFCONQ"
+          draw: hostsInGroups
+            ? "place hosts in pot 1, fill remaining slots by rank, shuffle each pot and distribute one per group"
+            : "rank entrants into pots of groupCount, shuffle each pot, and distribute one per group",
+          qualifies: hostsInGroups ? { perGroup: 2, autoQualified: edition.hosts } : code === "AFCONQ"
             ? { groupWinners: true, bestRunnersUp: 12 - edition.hosts.length, autoQualified: edition.hosts }
             : { perGroup: 2, bestThirds: 4 - edition.hosts.length, autoQualified: edition.hosts }
         }

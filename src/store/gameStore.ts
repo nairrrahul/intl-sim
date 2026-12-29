@@ -30,7 +30,7 @@ interface GameStore {
   gameId: number;
   toasts: Toast[];
 
-  startGame: (realLifeGroups?: boolean) => void;
+  startGame: (realLifeGroups?: boolean, realAfconQualifying?: boolean) => void;
   notify: (kind: Toast["kind"], text: string) => void;
   /** Builds and verifies a save, or raises an error toast. */
   exportSave: () => ActionResult<{ filename: string; json: string }>;
@@ -48,6 +48,7 @@ interface GameStore {
   /** Adds/removes a player from the shortlist (silent). */
   toggleShortlist: (playerId: string) => ActionResult;
   setRealLifeGroups: (enabled: boolean) => ActionResult;
+  setRealAfconQualifying: (enabled: boolean) => ActionResult;
   setSuperstarRegens: (enabled: boolean) => ActionResult;
   setMatchModalOption: (key: keyof MatchModalOptions, enabled: boolean) => ActionResult;
   setExtraRegens: (enabled: boolean) => ActionResult;
@@ -99,8 +100,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
     gameId: 0,
     toasts: [],
 
-    startGame: (realLifeGroups = true) => {
-      const game = createGame(undefined, { realLifeGroups });
+    startGame: (realLifeGroups, realAfconQualifying) => {
+      const game = createGame(undefined, { realLifeGroups, realAfconQualifying });
       set(state => ({ game, gameId: state.gameId + 1, toasts: [] }));
     },
     notify: (kind, text) => pushToast(kind, text),
@@ -137,6 +138,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     setRealLifeGroups: enabled => act(({ world }) => {
       const changed = world.realLifeGroups !== enabled;
       world.realLifeGroups = enabled;
+      return { ok: true, changed };
+    }, true),
+    setRealAfconQualifying: enabled => act(({ world }) => {
+      const changed = world.realAfconQualifying !== enabled;
+      world.realAfconQualifying = enabled;
       return { ok: true, changed };
     }, true),
     setSuperstarRegens: enabled => act(game => {

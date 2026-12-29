@@ -8,12 +8,14 @@ import { PageHeader, Panel } from "../components/common";
 import { FlagIcon } from "../components/FlagIcon";
 import { MatchModalOptionsPanel } from "../components/MatchModalOptionsPanel";
 import { RealLifeGroupsToggle } from "../components/RealLifeGroupsToggle";
+import { RealAfconQualifyingToggle } from "../components/RealAfconQualifyingToggle";
 import { downloadFile } from "../download";
 import { readJsonFile } from "../readJsonFile";
 
 export default function Settings() {
   const { world } = useGame();
   const setRealLifeGroups = useGameStore(state => state.setRealLifeGroups);
+  const setRealAfconQualifying = useGameStore(state => state.setRealAfconQualifying);
   const setGodMode = useGameStore(state => state.setGodMode);
   const setSuperstarRegens = useGameStore(state => state.setSuperstarRegens);
   const setMatchModalOption = useGameStore(state => state.setMatchModalOption);
@@ -89,6 +91,9 @@ export default function Settings() {
             <div className="divide-y divide-navy-700">
               <div className="p-4">
                 <RealLifeGroupsToggle checked={world.realLifeGroups} onChange={setRealLifeGroups} />
+              </div>
+              <div className="p-4">
+                <RealAfconQualifyingToggle checked={world.realAfconQualifying} onChange={setRealAfconQualifying} />
               </div>
               <label className="flex cursor-pointer items-start gap-3 p-4">
                 <input

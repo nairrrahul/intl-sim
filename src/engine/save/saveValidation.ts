@@ -140,6 +140,8 @@ function validateOpenWindow(world: World, open: WindowRecord): void {
 /** Checks the normalized data needed to install a game and advance its open window. */
 export function validateResumableWorld(world: World): void {
   const state = world.international;
+  requireSaveData(typeof world.realAfconQualifying === "boolean" &&
+    state.afcon.qualifyingEditions.every(edition => typeof edition.hostsInGroups === "boolean"), "AFCON qualifying format");
   requireSaveData(isRecord(world.nationKitOverrides) &&
     Object.values(world.nationKitOverrides).every(isValidNationKits), "national team kits");
   const options = world.matchModalOptions;

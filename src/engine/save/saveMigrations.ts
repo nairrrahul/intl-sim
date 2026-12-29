@@ -22,6 +22,7 @@ import type { InternationalState } from "../international/types";
 function backfillWorldDefaults(world: World): void {
   world.associationChanges ??= [];
   world.realLifeGroups ??= true;
+  world.realAfconQualifying ??= false;
   world.superstarRegens ??= true;
   world.extraRegens ??= createExtraRegensSettings();
   world.matchModalOptions ??= createMatchModalOptions();
@@ -37,6 +38,7 @@ function backfillWorldDefaults(world: World): void {
 
 function restoreCompetitionHosts(state: InternationalState): void {
   for (const edition of state.afcon.qualifyingEditions) {
+    edition.hostsInGroups ??= false;
     if (!Number.isInteger(edition.tournamentYear)) {
       edition.tournamentYear = getNextCompetitionWindow(edition.year, FIRST_WINDOW_ID, (year, windowId) =>
         getInternationalWindowType("CAF", year, windowId) === `AFCON${edition.suffix}`

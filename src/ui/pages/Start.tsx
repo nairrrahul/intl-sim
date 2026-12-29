@@ -4,19 +4,21 @@ import { useGameStore } from "../../store/gameStore";
 import { LoadGameButton } from "../components/SaveLoad";
 import { ConfirmDialog } from "../components/common";
 import { RealLifeGroupsToggle } from "../components/RealLifeGroupsToggle";
+import { RealAfconQualifyingToggle } from "../components/RealAfconQualifyingToggle";
 
 export default function Start() {
   const startGame = useGameStore(s => s.startGame);
   const hasGame = useGameStore(s => s.game !== null);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [realLifeGroups, setRealLifeGroups] = useState(true);
+  const [realAfconQualifying, setRealAfconQualifying] = useState(false);
   const startRoute = useMatch("/start");
   const navigate = useNavigate();
 
   const enterSimulation = () => { if (startRoute) navigate("/", { replace: true }); };
   const startNewGame = () => {
     setConfirmNewGame(false);
-    startGame(realLifeGroups);
+    startGame(realLifeGroups, realAfconQualifying);
     enterSimulation();
   };
 
@@ -46,6 +48,7 @@ export default function Start() {
           </div>
           <button className="btn-yellow shrink-0" onClick={() => {
             setRealLifeGroups(true);
+            setRealAfconQualifying(false);
             setConfirmNewGame(true);
           }}>
             Start Simulation ▸
@@ -71,10 +74,11 @@ export default function Start() {
       </div>
       {confirmNewGame && <ConfirmDialog title="Start a new simulation?" confirmLabel="Start Simulation"
         secondaryAction={hasGame && <Link to="/" replace className="btn-ghost">Continue Current Simulation</Link>}
-        message={<>
+        message={<div className="space-y-4">
           <RealLifeGroupsToggle checked={realLifeGroups} onChange={setRealLifeGroups} />
-          {hasGame && <p className="mt-4">This replaces the simulation currently in memory.</p>}
-        </>}
+          <RealAfconQualifyingToggle checked={realAfconQualifying} onChange={setRealAfconQualifying} newGame />
+          {hasGame && <p>This replaces the simulation currently in memory.</p>}
+        </div>}
         onConfirm={startNewGame} onCancel={() => setConfirmNewGame(false)} />}
     </div>
   );

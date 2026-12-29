@@ -1,4 +1,5 @@
 import { tallyGroupStandings } from "../international/competitions/cupCommon";
+import { directGroupQualifiers } from "../international/competitions/regionalCupQualifying";
 import { rankUefaLeague, selectUefaQualifiers } from "../international/competitions/worldcup/europe";
 import type { StandingCriterion } from "../save/competitionFile";
 import type { ArenaStage } from "./types";
@@ -69,7 +70,7 @@ export function finishGroupStage(stage: ArenaStage, hosts: string[]): void {
     } else {
       stage.qualified = [
         ...(places.autoQualified ?? []),
-        ...tables.flatMap(group => group.rows.slice(0, places.perGroup ?? Number(places.groupWinners ?? false)).map(row => row.code)),
+        ...tables.flatMap(group => directGroupQualifiers(group.rows, places.perGroup ?? (places.groupWinners ? 1 : 0), places.autoQualified)),
         ...stage.runnersUp.slice(0, places.runnersUp ?? places.bestRunnersUp ?? 0),
         ...bestPlaced(stage, 3).slice(0, places.bestThirds ?? 0).map(row => row.code),
         ...bestPlaced(stage, 4).slice(0, places.bestFourthPlaces ?? 0).map(row => row.code)

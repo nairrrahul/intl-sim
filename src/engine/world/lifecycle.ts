@@ -24,7 +24,7 @@ import {
 } from "../players/awards";
 
 /** A new world: players loaded from players.json, retirements scheduled, and the first window open. */
-export function createWorld(randomSource?: RandomSource, realLifeGroups = true): World {
+export function createWorld(randomSource?: RandomSource, realLifeGroups = true, realAfconQualifying = false): World {
   const players = loadPlayersFromFile(SEASON_START_YEAR);
   const world: World = {
     year: SEASON_START_YEAR,
@@ -33,6 +33,7 @@ export function createWorld(randomSource?: RandomSource, realLifeGroups = true):
     nextPlayerSeq: nextSequenceAfter(players),
     godMode: false,
     realLifeGroups,
+    realAfconQualifying,
     superstarRegens: true,
     extraRegens: createExtraRegensSettings(),
     matchModalOptions: createMatchModalOptions(),

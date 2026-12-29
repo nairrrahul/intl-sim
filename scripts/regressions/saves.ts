@@ -138,7 +138,7 @@ export function checkLegacySaves(game: Game) {
     nationCode: newNation, age: player.age, year: legacyWorld.year, rule: "manual"
   };
   Object.assign(legacyWorld, {
-    realLifeGroups: undefined, matchModalOptions: undefined,
+    realLifeGroups: undefined, realAfconQualifying: undefined, matchModalOptions: undefined,
     associationChanges: undefined, superstarRegens: undefined, extraRegens: undefined, nationKitOverrides: undefined
   });
   Object.assign(legacyWorld.international, { fixedCompetitionHosts: undefined });
@@ -159,6 +159,7 @@ export function checkLegacySaves(game: Game) {
     change.playerId === player.id && change.originalNation === originalNation && change.newNation === newNation));
   assert.equal(upgraded.world.superstarRegens, true);
   assert.equal(upgraded.world.realLifeGroups, true);
+  assert.equal(upgraded.world.realAfconQualifying, false);
   assert.equal(upgraded.world.extraRegens.enabled, false);
   assert.equal(upgraded.world.extraRegens.nationCodes.length, 11);
   assert.deepEqual(upgraded.world.nationKitOverrides, {});

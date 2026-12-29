@@ -6,6 +6,7 @@ import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
 import { seasonDisplay } from "../../../engine/config";
 import { getAfconQualifierStandings } from "../../../engine/international/competitions/afcon";
+import { afconQualifyingHighlights } from "../../afconQualifyingHighlights";
 import type { AfconQualifyingEdition } from "../../../engine/international/competitions/afcon";
 import { useGame } from "../../../store/gameStore";
 import { EuroTieCard } from "../../components/brackets";
@@ -55,21 +56,26 @@ function MainRound(props: { edition: AfconQualifyingEdition }) {
     <div className="space-y-5">
       <Panel title={`Main qualifying round · Matchdays ${edition.mainRoundsPlayed}/6`}>
         <p className="px-4 py-3 text-sm text-navy-200">
-          The 12 group winners and the best {12 - edition.hosts.length} runners-up qualify alongside {edition.hosts.length} host{edition.hosts.length === 1 ? "" : "s"}.
+          {edition.hostsInGroups
+            ? "In groups without a host, the top two qualify. In groups with a host, the host and the highest-placed non-host qualify."
+            : <>The 12 group winners and the best {12 - edition.hosts.length} runners-up qualify alongside {edition.hosts.length} host{edition.hosts.length === 1 ? "" : "s"}.</>}
         </p>
       </Panel>
       <div className="grid items-start gap-4 xl:grid-cols-2">
         {edition.mainGroups.map(group => {
           const rows = getAfconQualifierStandings(edition, group);
+          const highlights = edition.hostsInGroups
+            ? afconQualifyingHighlights(rows, edition.hosts)
+            : { 1: ROW_HIGHLIGHT.GREEN, 2: ROW_HIGHLIGHT.YELLOW };
           return (
             <Panel key={group.name} title={`Group ${group.name}`}>
-              <InternationalGroupTable rows={rows} highlights={{ 1: ROW_HIGHLIGHT.GREEN, 2: ROW_HIGHLIGHT.YELLOW }} />
+              <InternationalGroupTable rows={rows} highlights={highlights} />
               <InternationalGroupMatchdays rounds={group.matches} />
             </Panel>
           );
         })}
       </div>
-      <InternationalNthPlacedTeamsTable
+      {!edition.hostsInGroups && <InternationalNthPlacedTeamsTable
         place={2}
         advancingCount={12 - edition.hosts.length}
         seedRanks={edition.seedRanks}
@@ -78,7 +84,7 @@ function MainRound(props: { edition: AfconQualifyingEdition }) {
             .filter(row => row.position === 2)
             .map(row => ({ ...row, group: group.name }))
         )}
-      />
+      />}
     </div>
   );
 }
@@ -96,7 +102,7 @@ function EditionHistory(props: { editions: AfconQualifyingEdition[]; onSelect: (
                 <td className="font-semibold">{seasonDisplay(edition.year)}</td>
                 <td>{edition.hosts.map(getNationName).join(" / ")}</td>
                 <td>{edition.preliminaryComplete ? "Complete" : "In progress"}</td>
-                <td>{edition.completed ? `${edition.mainQualifiers.length} teams qualified` : `${edition.mainRoundsPlayed}/6 matchdays`}</td>
+                <td>{edition.completed ? `${edition.mainQualifiers.length + (edition.hostsInGroups ? edition.hosts.length : 0)} teams qualified` : `${edition.mainRoundsPlayed}/6 matchdays`}</td>
                 <td className="text-right"><button className="btn-ghost btn-sm" onClick={() => props.onSelect(edition.year)}>View edition</button></td>
               </tr>
             ))}

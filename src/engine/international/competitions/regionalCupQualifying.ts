@@ -45,15 +45,23 @@ export function mainQualifyingEntrants(qualifier: RegionalCupQualifier, name: st
   return [...qualifier.mainByes, ...winners];
 }
 
+/** Automatic qualifiers playing in this group occupy a place regardless of their position. */
+export function directGroupQualifiers(rows: { code: string }[], places: number, automatic: string[] = []): string[] {
+  const candidates = rows.filter(row => !automatic.includes(row.code));
+  const reserved = rows.length - candidates.length;
+  return candidates.slice(0, Math.max(0, places - reserved)).map(row => row.code);
+}
+
 /** Qualifies fixed places in group draw order, then compares the next-placed sides across groups. */
 export function selectMainGroupQualifiers(
-  qualifier: RegionalCupQualifier, name: string, directPerGroup: number, extraPlaces: number
+  qualifier: RegionalCupQualifier, name: string, directPerGroup: number, extraPlaces: number, automatic: string[] = []
 ): string[] {
   if (!qualifier.mainGroups || qualifier.mainRoundsPlayed !== REGIONAL_CUP_MAIN_MATCHDAYS) {
     throw new Error(`${name} main qualifying "${qualifier.id}" is not complete.`);
   }
   const standings = qualifier.mainGroups.map(group => getInternationalCupStandings(qualifier, group));
-  const direct = standings.flatMap(rows => rows.slice(0, directPerGroup).map(row => row.code));
+  const direct = standings.flatMap(rows => directGroupQualifiers(rows, directPerGroup, automatic));
+  if (extraPlaces === 0) return direct;
   const seededRank = (code: string) => qualifier.seedRanks[code] ?? Number.MAX_SAFE_INTEGER;
   const extra = standings.map(rows => rows[directPerGroup]).sort((a, b) =>
     b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor ||

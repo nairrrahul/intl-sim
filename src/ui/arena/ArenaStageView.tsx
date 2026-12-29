@@ -1,5 +1,6 @@
 import { pathMatchId } from "../../engine/arena/draw";
 import { arenaTables } from "../../engine/arena/standings";
+import { afconQualifyingHighlights } from "../afconQualifyingHighlights";
 import type { ArenaMatch, ArenaStage } from "../../engine/arena/types";
 import type { CupMatchSnap, CupRoundSnap, CupSnap, TeamRef } from "../bracketTypes";
 import { CupBracketTree, EuroTieCard, SeededPlayoffPath } from "../components/brackets";
@@ -21,10 +22,12 @@ export function ArenaStageView({ stage }: { stage: ArenaStage }) {
   });
 
   if (stage.groups.length) {
+    const { matchKind, qualifies } = stage.definition.rules;
+    const hosts = matchKind === "afconQualifier" && qualifies?.perGroup === 2 ? qualifies.autoQualified : undefined;
     return <div className="grid gap-4 xl:grid-cols-2">
       {arenaTables(stage).map(({ name, rows }) => (
         <Panel key={name} title={`Group ${name}`}>
-          <InternationalGroupTable rows={rows} />
+          <InternationalGroupTable rows={rows} highlights={hosts && afconQualifyingHighlights(rows, hosts)} />
           <InternationalGroupMatchdays rounds={stage.days.map(day => day.matches.filter(match => match.group === name))} />
         </Panel>
       ))}

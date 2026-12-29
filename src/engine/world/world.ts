@@ -45,6 +45,7 @@ export interface World {
   /** God Mode: unlocks editing (youth ratings, players, formations) and rigging matches. */
   godMode: boolean;
   realLifeGroups: boolean;
+  realAfconQualifying: boolean;
   /** Whether future newgen intakes receive randomly selected superstar boosts. */
   superstarRegens: boolean;
   extraRegens: ExtraRegensSettings;

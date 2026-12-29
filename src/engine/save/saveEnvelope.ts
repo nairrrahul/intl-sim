@@ -19,8 +19,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v14: scheduled rounds carry progression metadata and World Cup phases record their format.
  * v15: national squads refresh with role flow when the next window opens.
  * v16: saves store extra regen settings and the selected nations.
+ * v17: AFCON qualifying stores the format separately for each edition and for future draws.
  */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {

@@ -16,8 +16,8 @@ export interface Game {
   revision: number;
 }
 
-export function createGame(randomSource?: RandomSource, { realLifeGroups = true } = {}): Game {
-  return { world: createWorld(randomSource, realLifeGroups), revision: 0 };
+export function createGame(randomSource?: RandomSource, { realLifeGroups = true, realAfconQualifying = false } = {}): Game {
+  return { world: createWorld(randomSource, realLifeGroups, realAfconQualifying), revision: 0 };
 }
 
 export function getPlayer(game: Game, playerId: string): Player | null {
