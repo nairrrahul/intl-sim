@@ -4,6 +4,8 @@ import { getCountriesByRegion } from "../../nations/nations";
 import { advanceTwentyFourTeamKnockout, startTwentyFourTeamRoundOf16 } from "./twentyFourTeamKnockout";
 import { getDistributedInternationalRoundSchedule, getInternationalWindowType, getNextCompetitionWindow } from "../calendar/windowCalendar";
 import { getCompetitivelyEligibleTeams } from "./eligibility";
+import { afcon2027GroupCandidates, afcon2027Ties } from "./afcon2027";
+import { resolveGroupCandidates } from "./groupDraw";
 import { getFixedInternationalCompetitionHosts, recordInternationalCompetitionHosts } from "./fixedHosts";
 import type { FixedCompetitionHosts } from "./fixedHosts";
 import {
@@ -45,6 +47,7 @@ export interface AfconQualifyingEdition extends RegionalCupQualifier {
   hosts: string[];
   /** Locked when the preliminary draw is made. */
   hostsInGroups: boolean;
+  groupCandidates?: Record<string, string[]>;
   preliminaryTeams: string[];
   initialSeedRanks?: Record<string, number>;
 }
@@ -102,6 +105,16 @@ export function afconDrawRanks(hosts: string[], ranks: Record<string, number>): 
   ]);
 }
 
+function drawRandomGroups(qualifiedTeams: string[], drawRanks: Record<string, number>) {
+  const ranked = [...qualifiedTeams].sort((a, b) =>
+    (drawRanks[a] ?? Number.MAX_SAFE_INTEGER) - (drawRanks[b] ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b)
+  );
+  const pots = Array.from({ length: 4 }, (_, index) => ranked.slice(index * 12, (index + 1) * 12));
+  const groups = groupNames.map(name => ({ name, teams: [] as string[] }));
+  for (const pot of pots) shuffledCopy(pot).forEach((team, index) => groups[index].teams.push(team));
+  return groups;
+}
+
 function drawMainQualifiers(
   edition: AfconQualifyingEdition,
   qualifiedTeams: string[],
@@ -113,17 +126,13 @@ function drawMainQualifiers(
     throw new Error(`AFCON ${edition.suffix} main qualifying requires 48 unique teams; received ${qualifiedTeams.length}.`);
   }
   edition.seedRanks = Object.fromEntries(qualifiedTeams.map(code => [code, worldRanks[code] ?? Number.MAX_SAFE_INTEGER]));
-  const drawRanks = edition.hostsInGroups ? afconDrawRanks(edition.hosts, worldRanks) : worldRanks;
-  const ranked = [...qualifiedTeams].sort((a, b) =>
-    (drawRanks[a] ?? Number.MAX_SAFE_INTEGER) - (drawRanks[b] ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b)
-  );
-  const pots = Array.from({ length: 4 }, (_, index) => ranked.slice(index * 12, (index + 1) * 12));
-  const groups = groupNames.map(() => [] as string[]);
-  for (const pot of pots) shuffledCopy(pot).forEach((team, index) => groups[index].push(team));
-  edition.mainGroups = groups.map((teams, index) => ({
-    name: groupNames[index],
+  const groups = edition.groupCandidates
+    ? resolveGroupCandidates(edition.groupCandidates, qualifiedTeams, 4)
+    : drawRandomGroups(qualifiedTeams, edition.hostsInGroups ? afconDrawRanks(edition.hosts, worldRanks) : worldRanks);
+  edition.mainGroups = groups.map(({ name, teams }) => ({
+    name,
     teams,
-    matches: createAfconGroupMatches(teams, groupNames[index], edition.id, year, windowId, edition.year)
+    matches: createAfconGroupMatches(teams, name, edition.id, year, windowId, edition.year)
   }));
   edition.mainRoundsPlayed = 0;
   edition.preliminaryComplete = true;
@@ -136,7 +145,8 @@ export function createAfconQualifierEdition(
   windowId: string,
   worldRanks: Record<string, number>,
   fixedCompetitionHosts: FixedCompetitionHosts,
-  hostsInGroups = false
+  hostsInGroups = false,
+  realLifeGroups = false
 ): AfconQualifyingEdition {
   const previous = [...state.qualifyingEditions].sort((a, b) => b.year - a.year)[0];
   const previousHosts = new Set(previous?.hosts ?? []);
@@ -158,11 +168,16 @@ export function createAfconQualifierEdition(
   );
   const nonHosts = ranked.filter(code => !hostSet.has(code));
   const entrants = hostsInGroups ? [...hosts, ...nonHosts] : nonHosts;
+  const groupCandidates = hostsInGroups && realLifeGroups && tournamentWindow.year + 1 === 2027
+    ? afcon2027GroupCandidates(hosts) : undefined;
   const preliminaryCount = Math.max(0, (entrants.length - 48) * 2);
-  const preliminaryTeams = preliminaryCount > 0 ? nonHosts.slice(-preliminaryCount) : [];
+  const preliminaryTeams = groupCandidates
+    ? afcon2027Ties.flatMap(tie => [tie.home, tie.away])
+    : preliminaryCount > 0 ? nonHosts.slice(-preliminaryCount) : [];
+  const pairings = groupCandidates ? afcon2027Ties : pairSeededOpponents(preliminaryTeams);
   const preliminarySet = new Set(preliminaryTeams);
   const id = `CAFQ-${year}-${suffix}`;
-  const ties: TwoLeggedTieWithPenalties[] = pairSeededOpponents(preliminaryTeams).map(({ home: team1, away: team2 }, index) => {
+  const ties: TwoLeggedTieWithPenalties[] = pairings.map(({ home: team1, away: team2 }, index) => {
     const tieId = `${id}-T${index + 1}`;
     return {
       id: tieId,
@@ -191,6 +206,7 @@ export function createAfconQualifierEdition(
     suffix,
     hosts,
     hostsInGroups,
+    ...(groupCandidates && { groupCandidates }),
     preliminaryTeams,
     mainByes: entrants.filter(code => !preliminarySet.has(code)),
     preliminaryTies: ties,

@@ -168,6 +168,7 @@ export function exportTwoRoundQualifiers(
   const groupCount = code === "AFCONQ" ? 12 : 10;
   const ranks = edition.mainGroups ? edition.seedRanks : edition.initialSeedRanks ?? fallbackRanks;
   const hostsInGroups = "hostsInGroups" in edition && edition.hostsInGroups;
+  const groupCandidates = "groupCandidates" in edition ? edition.groupCandidates : undefined;
   const drawRanks = hostsInGroups ? afconDrawRanks(edition.hosts, ranks) : ranks;
   const entrants = edition.mainGroups?.flatMap(group => group.teams) ?? edition.mainByes;
   const prelim = {
@@ -183,15 +184,15 @@ export function exportTwoRoundQualifiers(
         teams: entrants,
         seeding: {
           ranks: drawRanks, standingsRanks: hostsInGroups ? ranks : undefined,
-          pots: edition.mainGroups ? rankPots(entrants, groupCount, drawRanks) : undefined,
-          potRankRanges: potRankRanges(groupCount, groupCount * 4),
+          pots: edition.mainGroups ? groupCandidates ? groupPots(edition.mainGroups) : rankPots(entrants, groupCount, drawRanks) : undefined,
+          potRankRanges: groupCandidates ? undefined : potRankRanges(groupCount, groupCount * 4),
           source: edition.mainGroups ? "main-round draw" : edition.initialSeedRanks ? "preliminary draw snapshot" : "current world ranks"
         },
         rules: {
-          groupCount, teamsPerGroup: 4, fixedEntrants: edition.mainByes,
+          groupCount, groupCandidates, teamsPerGroup: 4, fixedEntrants: edition.mainByes,
           matchKind: code === "AFCONQ" ? "afconQualifier" : "afcCupQualifier",
           entrantsFrom: prelim.drawn ? [{ stage: "preliminary", take: "tieWinners" }] : [],
-          draw: hostsInGroups
+          draw: groupCandidates ? "place preliminary winners into their assigned groups" : hostsInGroups
             ? "place hosts in pot 1, fill remaining slots by rank, shuffle each pot and distribute one per group"
             : "rank entrants into pots of groupCount, shuffle each pot, and distribute one per group",
           qualifies: hostsInGroups ? { perGroup: 2, autoQualified: edition.hosts } : code === "AFCONQ"

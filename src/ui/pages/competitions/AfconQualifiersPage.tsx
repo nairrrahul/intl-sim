@@ -28,12 +28,16 @@ function Preliminary(props: { edition: AfconQualifyingEdition }) {
     matchdays: [1, 2],
     ties: edition.preliminaryTies.map(internationalTieSnapshot)
   };
+  const destinations = new Map(Object.entries(edition.groupCandidates ?? {}).flatMap(([group, codes]) =>
+    codes.map(code => [code, group] as const)));
   return (
     <Panel title={`Preliminary round · ${edition.preliminaryComplete ? "Complete" : "Scheduled"}`}>
       <div className="flex flex-col items-center gap-3 p-3">
         {round.ties.map((tie, index) => (
           <div key={tie.id} className="flex flex-col items-center gap-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-navy-300">Tie {index + 1}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-navy-300">
+              Tie {index + 1}
+            </span>
             <EuroTieCard tie={tie} round={round} />
           </div>
         ))}
@@ -41,7 +45,7 @@ function Preliminary(props: { edition: AfconQualifyingEdition }) {
       <div className="border-t border-navy-700 p-3 text-sm text-navy-200">
         {edition.preliminaryComplete
           ? <>Qualified winners: {edition.preliminaryTies.map(tie => tie.winner && <span key={tie.id} className="mr-3"><NationLink code={tie.winner} /></span>)}</>
-          : "The winners join the remaining teams in the main qualifying round."}
+          : edition.groupCandidates ? "Each winner joins the group shown above its tie." : "The winners join the remaining teams in the main qualifying round."}
       </div>
     </Panel>
   );
@@ -50,6 +54,25 @@ function Preliminary(props: { edition: AfconQualifyingEdition }) {
 function MainRound(props: { edition: AfconQualifyingEdition }) {
   const { edition } = props;
   if (!edition.mainGroups) {
+    if (edition.groupCandidates) {
+      return (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Object.entries(edition.groupCandidates).map(([name, codes]) => {
+            const tie = edition.preliminaryTies.find(item => codes.includes(item.team1));
+            return (
+              <Panel key={name} title={`Group ${name}`}>
+                <ul className="space-y-2 p-4 text-sm">
+                  {codes.filter(code => edition.mainByes.includes(code)).map(code => (
+                    <li key={code}><NationLink code={code} /></li>
+                  ))}
+                  {tie && <li className="text-navy-200">Winner of {getNationName(tie.team1)} v {getNationName(tie.team2)}</li>}
+                </ul>
+              </Panel>
+            );
+          })}
+        </div>
+      );
+    }
     return <Panel title="Main qualifying round"><Empty>The main round draw will be made after the preliminary round.</Empty></Panel>;
   }
   return (

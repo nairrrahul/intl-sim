@@ -1,5 +1,6 @@
 import { createInternationalPlayoffPaths } from "../international/competitions/playoffPaths";
-import { createBalancedGroups } from "../international/competitions/worldcup/utils";
+import { createBalancedGroups, createGroupFixtures } from "../international/competitions/worldcup/utils";
+import { resolveGroupCandidates } from "../international/competitions/groupDraw";
 import { isInternationalTeamCompetitivelyEligible } from "../international/competitions/eligibility";
 import { isForbiddenUefaPairing } from "../international/competitions/uefaDrawRestrictions";
 import { createMatch } from "../international/matchInfo";
@@ -85,23 +86,34 @@ function matchKind(arena: Arena, definition: StageDefinition): string {
     (arena.competition.teamCategory === "u20" ? "u20Qualifier" : "worldCupQualifier");
 }
 
+function drawArenaGroups(arena: Arena, stage: ArenaStage) {
+  const { definition, teams } = stage;
+  const { groupCandidates, teamsPerGroup, groupCount } = definition.rules;
+  const homeAndAway = definition.format === "GROUPHA";
+  if (groupCandidates) {
+    return resolveGroupCandidates(groupCandidates, teams, teamsPerGroup ?? 0)
+      .map(group => ({ ...group, matches: createGroupFixtures(group.teams, homeAndAway) }));
+  }
+  const { code } = arena.competition;
+  const uefaGroup = code === "EURO" || code === "EUROQ" || code === "NLUEFA" || code === "WCQUEFA" ||
+    (code === "U20WCQ" && definition.id === "UEFA");
+  return createBalancedGroups(teams, groupCount ?? 0, definition.seeding?.ranks ?? {},
+    0, homeAndAway, uefaGroup ? isForbiddenUefaPairing : undefined);
+}
+
 export function groupSchedule(arena: Arena, stage: ArenaStage): ArenaDay[] {
   const { definition, teams } = stage;
   const useDraw = definition.drawn && definition.groups?.length && sameField(definition.teams, teams);
   if (definition.format === "SWISS" && !useDraw) {
     throw new Error(`${definition.label} requires its original Swiss draw and teams.`);
   }
-  const { code } = arena.competition;
-  const uefaGroup = code === "EURO" || code === "EUROQ" || code === "NLUEFA" || code === "WCQUEFA" ||
-    (code === "U20WCQ" && definition.id === "UEFA");
   const groups = useDraw && definition.groups
     ? definition.groups.map(group => ({
         name: group.name, teams: group.teams,
         matches: group.matchdays.map(day => day.map(match =>
           createMatch(match.home, match.away, match.kind, { windowInfo: match.window })))
       }))
-    : createBalancedGroups(teams, definition.rules.groupCount ?? 0, definition.seeding?.ranks ?? {},
-        0, definition.format === "GROUPHA", uefaGroup ? isForbiddenUefaPairing : undefined)
+    : drawArenaGroups(arena, stage)
       .map(group => ({
         ...group, matches: group.matches.map(day => day.map(match => ({ ...match, kind: matchKind(arena, definition) })))
       }));

@@ -68,7 +68,7 @@ function latestCompletedConcacafNationsLeague(state: InternationalState): Nation
 // Continental competitions
 // ---------------------------------------------------------------------------
 
-function addAfconRounds(build: WindowBuild, realAfconQualifying: boolean): void {
+function addAfconRounds(build: WindowBuild, world: World): void {
   const { state, year, windowId } = build;
   const type = getAfconWindowType(year, windowId);
   const suffix = type?.slice(-1) as "1" | "2" | undefined;
@@ -78,7 +78,8 @@ function addAfconRounds(build: WindowBuild, realAfconQualifying: boolean): void 
     let qualifier = findAfconQualifierForWindow(state.afcon, year, suffix);
     if (!qualifier) {
       qualifier = createAfconQualifierEdition(
-        state.afcon, year, suffix, windowId, getWorldRanks(state), state.fixedCompetitionHosts, realAfconQualifying
+        state.afcon, year, suffix, windowId, getWorldRanks(state), state.fixedCompetitionHosts,
+        world.realAfconQualifying, world.realLifeGroups
       );
     }
     build.rounds.push(...getAfconPreliminaryRounds(qualifier));
@@ -398,7 +399,7 @@ export function openNextWindow(world: World): WindowRecord {
       }
     }
   }
-  addAfconRounds(build, world.realAfconQualifying);
+  addAfconRounds(build, world);
   addAfcCupRounds(build);
   addOfcCupRounds(build);
   addEuroRounds(build);

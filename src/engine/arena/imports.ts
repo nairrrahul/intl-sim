@@ -104,6 +104,7 @@ const qualificationFields = {
 
 const stageRuleFields = {
   groupCount: positive,
+  groupCandidates: value => record(value) && Object.entries(value).every(([name, teams]) => string(name) && strings(teams)),
   points: value => record(value) && count(value.win) && count(value.draw) && count(value.loss),
   tieBreakers: criteria,
   advance: value => fields(value, { bestThirds: count, to: string }) && count(value.perGroup),

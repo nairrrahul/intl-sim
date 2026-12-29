@@ -43,6 +43,7 @@ export interface QualificationRules {
 
 export interface StageRules {
   groupCount?: number;
+  groupCandidates?: Record<string, string[]>;
   points?: { win: number; draw: number; loss: number };
   tieBreakers?: StandingCriterion[];
   advance?: { perGroup: number; bestThirds?: number; to?: string };

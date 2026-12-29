@@ -1,5 +1,20 @@
 export type GroupPairRestriction = (first: string, second: string) => boolean;
 
+/** Resolve a preassigned draw using the actual winners of the previous round. */
+export function resolveGroupCandidates(candidates: Record<string, string[]>, entrants: string[], size: number) {
+  const field = new Set(entrants);
+  const groups = Object.entries(candidates).map(([name, codes]) => {
+    const teams = codes.filter(code => field.has(code));
+    if (teams.length !== size) throw new Error(`Group ${name} requires ${size} entrants.`);
+    return { name, teams };
+  });
+  const assigned = groups.flatMap(group => group.teams);
+  if (assigned.length !== field.size || new Set(assigned).size !== field.size) {
+    throw new Error("The preset draw must assign every entrant to exactly one group.");
+  }
+  return groups;
+}
+
 interface DrawPot {
   /** Teams in seeded draw order, with one group index per available slot. */
   teams: string[];
