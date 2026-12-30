@@ -1,6 +1,6 @@
 import { generateGoalDetails } from "./goalDetails";
 import { canPlayPosition } from "../players/formations";
-import { shuffleInPlace, shuffledCopy, weightedPick, weightedPickBy, randInt, random } from "../shared/random";
+import { shuffleInPlace, shuffledCopy, weightedPick, weightedPickBy, randInt, random, seededRandom, seedFromString } from "../shared/random";
 import type { Shootout } from "../match/types";
 import type { Player, Position } from "../players/types";
 import type { CardEvent, GoalEvent, MatchSide, SubstitutionEvent } from "./types";
@@ -48,6 +48,12 @@ const SUBSTITUTION_COUNTS: [number, number][] = [[3, 25], [4, 30], [5, 45]];
 
 /** Chance a goal is a penalty (penalties have no assister). */
 const PENALTY_CHANCE = 0.1;
+
+// Conditional on a non-penalty goal. Averaged over the scoring mix, about 1 in 30.
+const FREE_KICK_CHANCE: Record<Position, number> = {
+  CAM: 0.07, CM: 0.06, CDM: 0.04, LW: 0.05, RW: 0.05, LM: 0.05, RM: 0.05,
+  ST: 0.022, LB: 0.025, RB: 0.025, CB: 0.003, GK: 0
+};
 
 /** Substitutes are less likely to be the one involved in a goal than a starter in the same position. */
 const SUBSTITUTE_FACTOR = 0.75;
@@ -370,7 +376,10 @@ export function generateMatchDetails<P extends MatchPlayer>(
     }
     const scorer = pickInvolved(onPitch, SCORING_WEIGHT, squad) ?? onPitch.find(player => player.position !== "GK") ?? onPitch[0];
     if (!scorer) return;
-    const assister = pickInvolved(onPitch.filter(player => player !== scorer), ASSIST_WEIGHT, squad);
+    // Always draw the potential assister before making the independent set-piece decision.
+    const candidate = pickInvolved(onPitch.filter(player => player !== scorer), ASSIST_WEIGHT, squad);
+    const kick = seededRandom(seedFromString(`freeKick|${scorer.id}|${candidate?.id}|${minute}|${side}`));
+    const assister = kick() < FREE_KICK_CHANCE[scorer.position] ? undefined : candidate;
     const goal: GoalEvent = { minute, side, scorerId: scorer.id, assistId: assister?.id ?? null };
     goal.details = generateGoalDetails(goal, scorer.position, assister?.position);
     goals.push(goal);

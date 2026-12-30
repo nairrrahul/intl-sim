@@ -163,6 +163,9 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   ctx.setTransform(scale * ratio, 0, 0, scale * ratio, -left * scale * ratio, -top * scale * ratio);
   drawPitch(ctx);
 
+  // A low free kick disappears beneath the jumping wall for a few frames.
+  const underWall = animation.freeKickFlight === "under" && Math.abs(time - animation.wallTime!) < 0.09;
+  if (underWall) drawBall(ctx, animation, time);
   const players = animation.players.map((p, i) => ({ ...sampleOnPitch(animation, p.path, time), side: p.side, name: names[i] }));
   const radius = Math.max(0.79, 5.6 / scale);
   for (let i = players.length - 1; i >= 0; i--) {
@@ -170,7 +173,8 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
     const kit = images[side];
     const wall = animation.wall?.includes(animation.players[i].id);
     const strike = time - animation.shotTime;
-    const jump = wall ? Math.max(0, 1 - ((strike - 0.32) / 0.28) ** 2)
+    const peak = (animation.wallTime ?? animation.shotTime + 0.32) - animation.shotTime;
+    const jump = wall ? Math.max(0, 1 - ((strike - peak) / peak) ** 2)
       : !i && animation.finish === "header" ? Math.max(0, 1 - (strike / 0.32) ** 2) : 0;
     circle(ctx, x + 0.08 + jump * 0.25, y + 0.18 + jump * 0.55, radius + 0.08);
     ctx.fillStyle = "#06251d77";
@@ -253,5 +257,5 @@ export function drawFrame(canvas: HTMLCanvasElement, animation: GoalAnimation, t
   if (carrier >= 0) drawLabel(carrier);
   for (let i = 0; i < players.length; i++) if (i !== carrier) drawLabel(i);
   ctx.restore();
-  drawBall(ctx, animation, time);
+  if (!underWall) drawBall(ctx, animation, time);
 }

@@ -88,6 +88,8 @@ export function seasonSnapshot(world: World, windows: WindowRecord[]) {
     fixtures: digest(windows.map(window => window.rounds.map(round => [
       round.matchday, round.matches.map(matchResult)
     ]))),
+    scoring: digest(windows.flatMap(window => window.rounds.flatMap(round =>
+      round.matches.map(match => match.goalInfo?.goals.map(g => [g.minute, g.side, g.scorerId, !!g.penalty]))))),
     finals: digest(finals),
     qualifiers: digest(qualifiers),
     careers: digest([

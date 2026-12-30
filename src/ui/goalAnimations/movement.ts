@@ -24,9 +24,17 @@ function makeSpace(target: Point, players: Runner[], t: number, gap: number) {
   return point(clamp(result.x, 1, 104), clamp(result.y, 1, 67));
 }
 
+// Close down from the shoulder opposite the outgoing lane. This leaves
+// room to release the pass before a clipped ball can get off the ground.
+function pressingSide(move: Possession, moves: Possession[], ball: Frame[]) {
+  const next = moves[moves.indexOf(move) + 1];
+  const from = sample(ball, move.release);
+  return next ? Math.sign(from.y - sample(ball, next.receive).y) || 1 : from.y > 34 ? -1 : 1;
+}
+
 export function moveTeams(players: Runner[], attackers: Player[], defenders: Player[], ball: Frame[],
   moves: Possession[], situation: GoalDetails["situation"], shotTime: number, draw: RandomSource) {
-  const open = situation === "openPlay", penalty = situation === "penalty", direct = situation === "directFreeKick";
+  const open = situation === "openPlay", penalty = situation === "penalty";
   const shot = sample(ball, shotTime);
   const unused = (p: Player) => !players.some(r => r.side === p.side && r.id === p.id);
   const backs = defenders.filter(unused).sort((a, b) => defenceDepth[b.role] - defenceDepth[a.role]);
@@ -57,10 +65,9 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
     const mode = draw();
     const lag = 0.14 + draw() * 0.15;
     const assignment = press.get(p);
-    const inside = assignment && sample(assignment.runner.path, assignment.receive).y > 34 ? -1 : 1;
+    const inside = assignment ? pressingSide(assignment, moves, ball) : 1;
     const drift = mode < 0.3 ? -0.9 : mode < 0.61 ? 0 : 1.45;
     const home = point(depth - Math.max(0, 92 - ball[0].x) * 0.42 + draw() * 3 - 1.5, 34 + lane);
-    const wall = direct && mark >= 0 && mark < 4;
     function shape(t: number): Point {
       const b = sample(ball, t - lag);
       const shift = (b.y - 34) * (defending ? 0.42 : 0.23);
@@ -72,18 +79,12 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
         const drop = !defending && depth < 70 ? 14 : index % 2 ? 4 : 0;
         return point(limit - drop + 0.38 * Math.sin(t * 2.5 + index), 34 + dy + 0.22 * Math.cos(index + t * 3));
       }
-      if (wall) {
-        const angle = Math.atan2(34 - shot.y, 105 - shot.x);
-        const across = (mark - 1.5) * 1.68;
-        return offset(shot, 9.3 * Math.cos(angle) - across * Math.sin(angle),
-          9.3 * Math.sin(angle) + across * Math.cos(angle));
-      }
       if (!open) {
-        if (!direct && mark === 0) {
+        if (mark === 0) {
           const runner = sample(players[0].path, Math.max(0, t - 0.42));
           return offset(runner, 1.1, 1.65);
         }
-        if (!direct && (depth > 77 || p.role === "CB")) {
+        if (depth > 77 || p.role === "CB") {
           return point(91 + mode * 5 + Math.max(0, t - 1) * 1.5, 34 + lane * 0.62 + shift * 0.22);
         }
         return offset(home, t * drift * 0.5);
@@ -91,7 +92,7 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
       if (assignment && t <= assignment.release + lag) {
         const { runner, receive, release } = assignment;
         const carrier = sample(runner.path, t - lag);
-        // Close the gap as the pass arrives, then match the run from inside.
+        // Close the gap as the pass arrives, then match the run.
         const extra = clamp(receive - t, 0, 3);
         const beaten = runner === players[0] && t > receive + 0.35;
         const cushion = mode * mode * 2.4;
@@ -111,9 +112,8 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
     }
     const start = shape(0);
     const startVelocity = assignment && assignment.receive < 0.6 ? assignment.runner.path[0].velocity : rest;
-    const path = [frame(0, wall || penalty ? start : makeSpace(start, players, 0, 2.25), startVelocity)];
+    const path = [frame(0, penalty ? start : makeSpace(start, players, 0, 2.25), startVelocity)];
     steer(path, shotTime, (t, pos) => {
-      if (wall) return rest;
       if (penalty) return closeDown(pos, shape(t), 0.85);
       const target = makeSpace(shape(t), players, t, assignment ? 1.95 : 2.7);
       const velocity = closeDown(pos, target, assignment || p === cover ? 7.5 : defending ? 5.2 : 3.5);

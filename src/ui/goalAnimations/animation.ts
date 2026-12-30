@@ -4,7 +4,8 @@ import { lineup } from "./replayEvents";
 import { seededRandom, seedFromString } from "../../engine/shared/random";
 import { add, clamp, closeDown, delta, distance, frame, lanes, offset, point, rest, sample, steer,
   type Frame, type Runner } from "./motion";
-import { planPlay, shotPace } from "./play";
+import { liftBlockedPasses, planPlay, shotPace } from "./play";
+import { directFreeKick } from "./freeKick";
 import { moveTeams } from "./movement";
 export { lineup };
 export { sample, type Point } from "./motion";
@@ -21,6 +22,8 @@ export interface GoalAnimation {
   fixedCamera?: boolean;
   finish?: GoalDetails["finish"];
   wall?: string[];
+  freeKickFlight?: "over" | "around" | "under";
+  wallTime?: number;
   contacts?: { id: string; receive?: number; release: number }[];
   duration: number;
 }
@@ -43,7 +46,11 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
   if (!scorer || (goal.assistId && !assister)) return null;
   const keeper = defenders.find(p => p.role === "GK") ?? defenders[0];
   const { situation, finish, xG } = details;
-  const penalty = situation === "penalty", direct = situation === "directFreeKick";
+  const firstHalf = goal.minute <= 45 || (goal.minute > 90 && goal.minute <= 105);
+  const attacksLeft = firstHalf ? goal.side === "away" : goal.side === "home";
+  if (situation === "directFreeKick")
+    return directFreeKick(details, attackers, defenders, scorer, keeper, attacksLeft, draw);
+  const penalty = situation === "penalty";
   const flank = details.variant === "nearPost" || details.variant === "farPost"
     ? (details.variant === "nearPost" ? 1 : -1) * Math.sign(details.shotLocation.y - 50 || 1)
     : Math.sign(lanes[assister?.role ?? scorer.role]) || (draw() < 0.5 ? -1 : 1);
@@ -52,7 +59,7 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
   const chip = details.variant === "chip", deflect = details.variant === "deflection";
   const targetSide = draw() < 0.5 ? -1 : 1;
   const target = point(105, 34 + targetSide * (3.25 - draw() * (0.6 + xG)));
-  const pace = chip ? 13 : finish === "header" ? 15 : shotPace(shot, 21 + draw() * 6);
+  const pace = chip ? 13 : finish === "header" ? 10 + 8 * draw() : shotPace(shot, 21 + draw() * 6);
   let goalTime = shotTime + distance(shot, target) / pace;
   if (deflect && victim) {
     const clip = add(shot, delta(shot, point(105, 34 - targetSide * 3)), 0.47);
@@ -63,8 +70,8 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     players.push({ ...victim, path: [frame(0, offset(block, 3, -targetSide * 2), rest), frame(hit, block, rest)] });
   }
   const duration = goalTime + 3.55;
-  const high = direct || chip || draw() < 0.35;
-  ball.push({ ...frame(goalTime, target), z: high ? 1.9 : 0.3, arc: chip ? 3.3 : direct ? 2.3 : 0.35, bend: direct ? targetSide * 1.6 : 0 },
+  const high = chip || draw() < 0.35;
+  ball.push({ ...frame(goalTime, target), z: high ? 1.9 : 0.3, arc: chip ? 3.3 : 0.35 },
     { ...frame(goalTime + 0.13, offset(target, 1.65)), z: high ? 1.4 : 0.2 },
     frame(goalTime + 0.6, offset(target, 0.9, -targetSide * 0.35)),
     { ...frame(goalTime + 1, offset(target, 0.6, -targetSide * 0.6)), arc: 0.25 });
@@ -98,6 +105,7 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     players.push({ ...keeper, path });
   }
   moveTeams(players, attackers, defenders, ball, moves, situation, shotTime, draw);
+  liftBlockedPasses(ball, moves, players);
 
   const celebrate = point(Math.min(103, shot.x + 5), shot.y - flank * 6);
   const teammates = players.filter(p => p.side === goal.side && p !== players[0] && p.role !== "GK");
@@ -124,10 +132,7 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
   const contacts = moves.map(({ runner, receive, release }, i) => ({
     id: runner.id, receive: i || situation === "openPlay" ? receive : undefined, release
   }));
-  const wall = direct ? players.filter(p => p.side !== goal.side && p.id !== keeper?.id).slice(0, 4).map(p => p.id) : undefined;
-  const firstHalf = goal.minute <= 45 || (goal.minute > 90 && goal.minute <= 105);
-  const attacksLeft = firstHalf ? goal.side === "away" : goal.side === "home";
-  return { players, ball, contacts, shotTime, goalTime, finish, wall, duration, attacksLeft,
+  return { players, ball, contacts, shotTime, goalTime, finish, duration, attacksLeft,
     viewHeight: penalty ? 32 : situation === "corner" ? 42 : 40,
     // Frame corners halfway between the flag and goal to keep both posts visible.
     lateralFollow: situation === "corner" ? 0.5 : 0.68 };

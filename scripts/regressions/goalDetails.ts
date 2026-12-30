@@ -22,9 +22,15 @@ export function checkGoalDetails() {
     assert.ok(result.shotLocation.y >= 0 && result.shotLocation.y <= 100);
     const solo = generateGoalDetails({ ...assisted, assistId: null }, "ST");
     situations.add(solo.situation);
-    if (solo.situation === "directFreeKick") {
-      assert.ok((100 - solo.shotLocation.x) * 1.05 >= 17.99);
-      assert.equal(solo.finish, "shot");
+    assert.equal(solo.situation, "directFreeKick");
+    const metres = Math.hypot((100 - solo.shotLocation.x) * 1.05, (50 - solo.shotLocation.y) * 0.68);
+    assert.ok(metres >= 18 && metres <= 30);
+    assert.ok((100 - solo.shotLocation.x) * 1.05 > 16.5);
+    assert.equal(solo.finish, "shot");
+    assert.equal(generateGoalDetails(assisted, "ST", "GK").variant, "longBall");
+    if (result.variant === "longShot") {
+      const range = Math.hypot((100 - result.shotLocation.x) * 1.05, (50 - result.shotLocation.y) * 0.68);
+      assert.ok(range >= 20 && range <= 30);
     }
   }
   assert.ok(situations.has("corner") && situations.has("indirectFreeKick") &&

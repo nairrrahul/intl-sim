@@ -57,9 +57,10 @@
         "u20WorldCup": []
       },
       "fixtures": "fa431636d3181a4232c3b8606a5452da53c93cca957acc413359421c965c54c2",
+      "scoring": "19e44df64c021a3ac7d94743277dd44207c9d14a33aeeb66bdf062add99f9cad",
       "finals": "9da6288094ce6b0c9e21072af5956baef929dcb50762ef17a36c1c0fa765a43e",
       "qualifiers": "8bfeb9745861355a0047adb2eb0de870cc94a98ab8c3c0fca027ad93b88b5460",
-      "careers": "3f8d58f75b8290acea07457a897cd6f0eee79a7ec8794cd79bf6f43acc8753dd"
+      "careers": "94baff83949d23eed1fff5013aee21074a83930984fb85c8090e9088eb24ad4e"
     },
     {
       "year": 2027,
@@ -132,9 +133,10 @@
         "u20WorldCup": []
       },
       "fixtures": "e4cdc64ce0d059ad609463ea69708fad884a583c08d1d0bf7c78bac6de231909",
-      "finals": "3de3ee471deca05521e56c703921cb3157fd4dd9d888d79f541df4e262baf534",
+      "scoring": "016cd982eb2a0bcdd7a732f7af7a64eaee0b790c11d5271f45768aa14413eaa4",
+      "finals": "d6e54a0d7d2eae051e404ee6f1b092ca886c5dc25efce1e65bb6376921bb8136",
       "qualifiers": "c44b58a5dce9cffda567972a99fe0dd5d1d2698eee4cd3fc886bfbe5b90c2ba8",
-      "careers": "29c6dee01f220685bb7ab7d93550678591396417217a04e5ea5465bf273d0293"
+      "careers": "03dc2f4eb55c3dfd714c1683c274ec03b8a50d59daada7f2320d83fa7224abd0"
     },
     {
       "year": 2028,
@@ -220,9 +222,10 @@
         ]
       },
       "fixtures": "dc90efcd365ea04fc80214a0057ab7e2b7ba48403f4aae597b39773ec9692980",
-      "finals": "2beabdcc5988543a27d84a3ad37c98ef913dfebc1b49dad9b0445a3589704a4b",
+      "scoring": "93f4ccd2bf386e2a3e30a0d7c68286d7df6145166bbe9c5bfc237bc7a4555790",
+      "finals": "436fa8cfba905ef239246d5f3a849fde940ca033df0ad33c38fbf4ee80eea7f3",
       "qualifiers": "09552406dd7005f12717f58d010a2d5bd9b20316bafe8871e379d5caf609ad72",
-      "careers": "fd8e521c899abd0c19b97c19b100714e9427410ee77447d9197660b3e6e1c915"
+      "careers": "faceb1138463c8f641d944ae1ece53d81e273bbcbeb3c2e24f17c26a49dec823"
     },
     {
       "year": 2029,
@@ -313,9 +316,10 @@
         ]
       },
       "fixtures": "62485e0ade7152380a12607dd70cfdd056a68fdb685759b8377d513f9f5dc53a",
-      "finals": "291229393d15713a519d3bb37e170c8f7d8ffb07becd0ec431a86ab82be23350",
+      "scoring": "1dbdcc0876c71d730a978fd94b6530cdaee8066d9cb304962bc7c34d9e01084d",
+      "finals": "b5eec70a62081ea489cc858965a110f22bb5604f85d5e21b21fc4e009e13fe37",
       "qualifiers": "b03099aa642efeb62bd52d36de1cea8ba21ba6dd2cf1fd7574d4b25f7f520715",
-      "careers": "c97feb736be216b016540b61dc4f1398cdf7095b6384f02d92f4ea7ecb0462f7"
+      "careers": "8fb13d924a93bb57ba6d179db7b5a006de220b6d8bf8b8fd210a2661ea23f6e9"
     },
     {
       "year": 2030,
@@ -427,9 +431,10 @@
         ]
       },
       "fixtures": "80c6a601f3b189f39d32741326bbf3841c6901fb4bf8cb216c627bc4ccc93221",
-      "finals": "ecda8883632023f32578bd80165d8472a8b761ab79a73a1c778ec0d14767c957",
+      "scoring": "b7f2e340d5331bbc9d6b4eee9b11fd06abebf7fc3731dba51a27cb12ca92e42b",
+      "finals": "fd99dccfa2c40eba6b0d8528e961268ad900a7be3bcf0ff1644196380965896d",
       "qualifiers": "5d5df1a43cb0a1c8e6e8cc058646a821a64556f5dead04fe2dca35624fef74ea",
-      "careers": "aa721ee9e0bbd389a588d63b4f9f772a51f73f18d6b0c1db3f90605c66200718"
+      "careers": "1f8d82f4aab9bc0700f31c1cece48bb41c8e659d89ec4144327312887576a388"
     }
   ]
 }

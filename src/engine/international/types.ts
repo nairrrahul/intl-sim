@@ -84,7 +84,7 @@ export interface GoalEvent {
   side: MatchSide;
   /** Player ID of the scorer. */
   scorerId: string;
-  /** Player ID of the assister (null for a penalty, which has no assist). */
+  /** Null for penalties and direct free kicks, or an unassisted goal in an older save. */
   assistId: string | null;
   /** True for a penalty, always taken by the team's highest-rated outfield player on the pitch. */
   penalty?: boolean;
