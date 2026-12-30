@@ -32,6 +32,7 @@ function requireGodMode(game: Game): ActionFailure | null {
 export function setGodMode(game: Game, enabled: boolean): ActionResult {
   if (game.world.godMode === enabled) return { ok: true, changed: false };
   game.world.godMode = enabled;
+  if (!enabled) game.world.groupDrawRequests = [];
   return { ok: true, changed: true };
 }
 

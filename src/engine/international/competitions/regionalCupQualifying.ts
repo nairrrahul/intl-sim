@@ -52,6 +52,20 @@ export function directGroupQualifiers(rows: { code: string }[], places: number, 
   return candidates.slice(0, Math.max(0, places - reserved)).map(row => row.code);
 }
 
+/** A manual draw can put more automatic hosts in a group than it has places.
+ * Reserve their berths by dropping the weakest runners-up elsewhere. */
+export function displacedRunnersUp(standings: ReturnType<typeof getInternationalCupStandings>[],
+  automatic: string[], ranks: Record<string, number>) {
+  const surplus = standings.reduce((total, rows) =>
+    total + Math.max(0, rows.filter(row => automatic.includes(row.code)).length - 2), 0);
+  if (!surplus) return [];
+  return standings.filter(rows => !rows.some(row => automatic.includes(row.code)))
+    .map(rows => rows[1])
+    .sort((a, b) => a.points - b.points || a.goalDifference - b.goalDifference ||
+      a.goalsFor - b.goalsFor || ranks[b.code] - ranks[a.code])
+    .slice(0, surplus).map(row => row.code);
+}
+
 /** Qualifies fixed places in group draw order, then compares the next-placed sides across groups. */
 export function selectMainGroupQualifiers(
   qualifier: RegionalCupQualifier, name: string, directPerGroup: number, extraPlaces: number, automatic: string[] = []
@@ -61,6 +75,10 @@ export function selectMainGroupQualifiers(
   }
   const standings = qualifier.mainGroups.map(group => getInternationalCupStandings(qualifier, group));
   const direct = standings.flatMap(rows => directGroupQualifiers(rows, directPerGroup, automatic));
+  if (automatic.length > directPerGroup && directPerGroup === 2) {
+    const removed = displacedRunnersUp(standings, automatic, qualifier.seedRanks);
+    return direct.filter(code => !removed.includes(code));
+  }
   if (extraPlaces === 0) return direct;
   const seededRank = (code: string) => qualifier.seedRanks[code] ?? Number.MAX_SAFE_INTEGER;
   const extra = standings.map(rows => rows[directPerGroup]).sort((a, b) =>

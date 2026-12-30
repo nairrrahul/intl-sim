@@ -13,6 +13,7 @@ import { useGame } from "../../../store/gameStore";
 import { Empty, NationLink, PageHeader, Panel, SeasonSelect, Tabs } from "../../components/common";
 import { exportNationsLeague } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { InternationalGroupMatchdays } from "../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
 import { ROW_HIGHLIGHT } from "../../styles";
@@ -319,6 +320,7 @@ export default function NationsLeaguePage() {
           </CompetitionExportActions>
         }
       />
+      <RigDrawControls stage={`nl-${confederation}`} />
       <Tabs<Tab>
         tabs={[
           { id: "current", label: isUefa ? "League standings" : "Current league standings" },

@@ -1,5 +1,6 @@
 import { exportFinals } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { RowHighlights } from "../../styles";
 import { useState } from "react";
@@ -290,6 +291,7 @@ export default function InternationalCupPage(props: InternationalCupPageProps) {
           {years.length > 1 ? <SeasonSelect years={years.map(value => ({ year: value, label: String(value+1) }))} value={year} onChange={setSelectedYear} /> : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage={props.competition} />
       <Tabs
         tabs={[
           { id: "draw", label: "Draw Results" },

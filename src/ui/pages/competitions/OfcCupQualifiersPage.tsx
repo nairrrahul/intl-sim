@@ -1,5 +1,6 @@
 import { exportOfcQualifiers } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
 import { getOfcCupQualifierStandings } from "../../../engine/international/competitions/ofcCup";
@@ -89,6 +90,7 @@ export default function OfcCupQualifiersPage() {
             : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage="ofcCupQualifying" />
       <Tabs
         tabs={[
           { id: "main", label: "Main round" },

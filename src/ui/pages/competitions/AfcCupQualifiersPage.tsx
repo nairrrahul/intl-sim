@@ -1,6 +1,7 @@
 import { internationalTieSnapshot } from "../../competitionSnapshots";
 import { exportTwoRoundQualifiers, currentExportSeedRanks } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { ROW_HIGHLIGHT } from "../../styles";
 import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
@@ -130,6 +131,7 @@ export default function AfcCupQualifiersPage() {
             : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage="afcCupQualifying" />
       <Tabs
         tabs={[
           { id: "preliminary", label: "Preliminary round" },

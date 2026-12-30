@@ -7,6 +7,7 @@ import { SEASON_START_YEAR, createGame, simulateNextMatchday } from "../src/engi
 import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calendar/windows";
 import { checkGoalAnimations } from "./regressions/goalAnimations";
 import { checkGoalDetails } from "./regressions/goalDetails";
+import { checkGroupRigging } from "./regressions/groupRigging";
 import { checkMatchKits } from "./regressions/matchKits";
 import { checkMatchMomentum } from "./regressions/matchMomentum";
 import { checkDiscipline } from "./regressions/discipline";
@@ -117,6 +118,7 @@ export async function main(args: string[]) {
     checkSubstitutions();
     checkOptimizedSquadSelection();
     checkAfconQualifying();
+    checkGroupRigging();
 
     const directory = await mkdtemp(join(tmpdir(), "intl-sim-regressions-"));
     try {

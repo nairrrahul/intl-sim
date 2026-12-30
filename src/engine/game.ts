@@ -1,6 +1,7 @@
 import { SEASON_START_YEAR } from "./config";
 import { LAST_WINDOW_ID, getActiveWindow } from "./international/calendar/windows";
 import { getWindowMatchdayCount } from "./international/lanes";
+import { pendingGroupDraws } from "./international/groupRigging";
 import { createWorld, getSimulationFailure, playMatchday, playWindow } from "./world/lifecycle";
 import type { Player } from "./players/types";
 import type { World } from "./world/world";
@@ -49,6 +50,7 @@ export function simulateWindows(game: Game, count: number): ActionResult {
   for (let played = 0; played < count; played++) {
     const result = simulateRestOfWindow(game);
     if (!result.ok) return { ...result, changed: result.changed || played > 0 };
+    if (pendingGroupDraws(game.world).length) break;
   }
   return { ok: true, changed: count > 0 };
 }
@@ -61,6 +63,7 @@ export function finishSeason(game: Game): ActionResult {
     const result = simulateRestOfWindow(game);
     if (!result.ok) return { ...result, changed: result.changed || changed };
     changed = true;
+    if (pendingGroupDraws(game.world).length) break;
   }
   return { ok: true, changed };
 }

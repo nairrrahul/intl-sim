@@ -3,6 +3,7 @@ import { validateCompetitionInformation } from "../international/competitionStag
 import { isWorldCupPhaseName } from "../international/competitions/worldcup/phases";
 import type { WorldCupPhase } from "../international/competitions/worldcup/types";
 import { COMPETITIONS } from "../international/editionInsights";
+import { DRAW_STAGES } from "../international/groupRigging";
 import type { InternationalMatch, ScheduledRound, WindowRecord } from "../international/types";
 import type { World } from "../world/world";
 import { isValidNationKits } from "../nations/jerseys";
@@ -140,6 +141,11 @@ function validateOpenWindow(world: World, open: WindowRecord): void {
 /** Checks the normalized data needed to install a game and advance its open window. */
 export function validateResumableWorld(world: World): void {
   const state = world.international;
+  const requests = world.groupDrawRequests;
+  requireSaveData(Array.isArray(requests) && (world.godMode || !requests.length) &&
+    requests.every(r => isRecord(r) && DRAW_STAGES.some(stage => stage.key === r.stage) &&
+      (r.after === null || typeof r.after === "string")) &&
+    new Set(requests.map(r => r.stage)).size === requests.length, "group draw requests");
   requireSaveData(typeof world.realAfconQualifying === "boolean" &&
     state.afcon.qualifyingEditions.every(edition => typeof edition.hostsInGroups === "boolean"), "AFCON qualifying format");
   requireSaveData(isRecord(world.nationKitOverrides) &&

@@ -1,4 +1,5 @@
 import type { InternationalState } from "../international/types";
+import type { DrawRequest } from "../international/groupRigging";
 import type { Player } from "../players/types";
 import type { YearlyAwards } from "../players/awards";
 import type { NationKitOverrides } from "../nations/jerseys";
@@ -45,6 +46,7 @@ export interface World {
   nextPlayerSeq: number;
   /** God Mode: unlocks editing (youth ratings, players, formations) and rigging matches. */
   godMode: boolean;
+  groupDrawRequests: DrawRequest[];
   realLifeGroups: boolean;
   realAfconQualifying: boolean;
   /** Whether future newgen intakes receive randomly selected superstar boosts. */

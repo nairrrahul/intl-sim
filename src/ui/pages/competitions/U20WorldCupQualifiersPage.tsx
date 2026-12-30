@@ -1,6 +1,7 @@
 import { internationalTieSnapshot, scoreSnapshot } from "../../competitionSnapshots";
 import { exportYouthQualifiers } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { useState } from "react";
 import { useGame } from "../../../store/gameStore";
 import { seasonDisplay } from "../../../engine/config";
@@ -211,6 +212,7 @@ export default function U20WorldCupQualifiersPage() {
           {years.length > 1 ? <SeasonSelect years={years.map(year => ({ year, label: seasonDisplay(year) }))} value={selected?.year ?? years[0]} onChange={setSelectedYear} /> : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage={`u20-${tab}`} />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === "history" && <HistoryView editions={editions} onSelect={year => { setSelectedYear(year); setTab("UEFA"); }} />}
       {tab !== "history" && (!selected

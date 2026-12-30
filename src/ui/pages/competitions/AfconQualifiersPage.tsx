@@ -1,11 +1,13 @@
 import { internationalTieSnapshot } from "../../competitionSnapshots";
 import { exportTwoRoundQualifiers, currentExportSeedRanks } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { ROW_HIGHLIGHT } from "../../styles";
 import { useState } from "react";
 import { getNationName } from "../../../engine/nations/nations";
 import { seasonDisplay } from "../../../engine/config";
 import { getAfconQualifierStandings } from "../../../engine/international/competitions/afcon";
+import { displacedRunnersUp } from "../../../engine/international/competitions/regionalCupQualifying";
 import { afconQualifyingHighlights } from "../../afconQualifyingHighlights";
 import type { AfconQualifyingEdition } from "../../../engine/international/competitions/afcon";
 import { useGame } from "../../../store/gameStore";
@@ -75,21 +77,25 @@ function MainRound(props: { edition: AfconQualifyingEdition }) {
     }
     return <Panel title="Main qualifying round"><Empty>The main round draw will be made after the preliminary round.</Empty></Panel>;
   }
+  const standings = edition.mainGroups.map(group => getAfconQualifierStandings(edition, group));
+  const displaced = edition.hostsInGroups ? displacedRunnersUp(standings, edition.hosts, edition.seedRanks) : [];
   return (
     <div className="space-y-5">
       <Panel title={`Main qualifying round · Matchdays ${edition.mainRoundsPlayed}/6`}>
         <p className="px-4 py-3 text-sm text-navy-200">
           {edition.hostsInGroups
-            ? "In groups without a host, the top two qualify. In groups with a host, the host and the highest-placed non-host qualify."
+            ? "Each group has two qualifying places. Hosts qualify automatically and take a place in their group."
             : <>The 12 group winners and the best {12 - edition.hosts.length} runners-up qualify alongside {edition.hosts.length} host{edition.hosts.length === 1 ? "" : "s"}.</>}
+          {displaced.length > 0 && " Extra hosts in the same group take places from the lowest-ranked runners-up in groups without hosts."}
         </p>
       </Panel>
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        {edition.mainGroups.map(group => {
-          const rows = getAfconQualifierStandings(edition, group);
+        {edition.mainGroups.map((group, index) => {
+          const rows = standings[index];
           const highlights = edition.hostsInGroups
             ? afconQualifyingHighlights(rows, edition.hosts)
             : { 1: ROW_HIGHLIGHT.GREEN, 2: ROW_HIGHLIGHT.YELLOW };
+          if (displaced.includes(rows[1].code)) delete highlights[2];
           return (
             <Panel key={group.name} title={`Group ${group.name}`}>
               <InternationalGroupTable rows={rows} highlights={highlights} />
@@ -162,6 +168,7 @@ export default function AfconQualifiersPage() {
             : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage="afconQualifying" />
       <Tabs
         tabs={[
           { id: "preliminary", label: "Preliminary round" },

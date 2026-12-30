@@ -1,6 +1,7 @@
 ﻿import type { CupEditionLike } from "../../../../engine/international/editionInsights";
 import { exportWorldCupQualifiers } from "../../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../../components/RigDrawControls";
 import { ROW_HIGHLIGHT } from "../../../styles";
 import type { RowHighlights } from "../../../styles";
 import { useState } from "react";
@@ -351,6 +352,7 @@ export default function WorldCupQualifiersPage(props: { confederation: WorldCupC
             : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage={activeTab} />
       <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
       {activeTab === "history"
         ? <History editions={editions} confederation={props.confederation} onSelect={year => { setSelectedYear(year); setTab(tabs[0]?.id ?? "history"); }} />

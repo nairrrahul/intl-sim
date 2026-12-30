@@ -1,5 +1,6 @@
 import { exportEuroQualifiers } from "../../../engine/save/competitionExport";
 import { CompetitionExportActions } from "../../components/CompetitionExportActions";
+import { RigDrawControls } from "../../components/RigDrawControls";
 import { getPlayoff } from "../../../engine/international/matchInfo";
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { WindowRecord } from "../../../engine/international/types";
@@ -169,6 +170,7 @@ export default function EuroQualifiersPage() {
             : undefined}
         </CompetitionExportActions>}
       />
+      <RigDrawControls stage="euroQualifying" />
       <Tabs
         tabs={[
           { id: "main", label: "Main round" },

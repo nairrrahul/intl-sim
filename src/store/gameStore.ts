@@ -11,6 +11,7 @@ import {
 } from "../engine/godMode";
 import type { AddPlayerInput, SquadTeam } from "../engine/godMode";
 import type { InternationalMatch } from "../engine/international/types";
+import { requestGroupDraw, resolveGroupDraw } from "../engine/international/groupRigging";
 import type { MatchModalOptions } from "../engine/world/world";
 import type { NationKitsConfig } from "../engine/nations/jerseys";
 import { createVerifiedSave, gameFromSave, saveFileName } from "../engine/save/saveFile";
@@ -57,6 +58,8 @@ interface GameStore {
 
   /** God Mode. */
   setGodMode: (enabled: boolean) => ActionResult;
+  requestGroupDraw: (stage: string, enabled: boolean) => ActionResult;
+  resolveGroupDraw: (stage: string, id: string, groups: string[][] | null) => ActionResult;
   godSetYouthRating: (code: string, rating: number) => ActionResult;
   godSetNationKits: (code: string, kits: NationKitsConfig) => ActionResult;
   godAddPlayer: (input: AddPlayerInput) => ActionResult<{ playerID: string }>;
@@ -176,6 +179,8 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
     }),
     setGodMode: enabled => act(game => setGodMode(game, enabled), true),
+    requestGroupDraw: (stage, enabled) => act(({ world }) => requestGroupDraw(world, stage, enabled)),
+    resolveGroupDraw: (stage, id, groups) => act(({ world }) => resolveGroupDraw(world, stage, id, groups)),
     godSetYouthRating: (code, rating) => act(game => setNationYouthRating(game, code, rating), true),
     godSetNationKits: (code, kits) => act(game => setNationKits(game, code, kits)),
     godAddPlayer: input => act(game => addPlayer(game, input)),

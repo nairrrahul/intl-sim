@@ -21,6 +21,7 @@ import type { InternationalState } from "../international/types";
 
 function backfillWorldDefaults(world: World): void {
   world.associationChanges ??= [];
+  world.groupDrawRequests ??= [];
   world.realLifeGroups ??= true;
   world.realAfconQualifying ??= false;
   world.superstarRegens ??= true;

@@ -7,6 +7,7 @@ import { LoadGameButton, SaveGameButton } from "../components/SaveLoad";
 import { PageHeader, Panel } from "../components/common";
 import { FlagIcon } from "../components/FlagIcon";
 import { MatchModalOptionsPanel } from "../components/MatchModalOptionsPanel";
+import { RigDrawSettings } from "../components/RigDrawControls";
 import { RealLifeGroupsToggle } from "../components/RealLifeGroupsToggle";
 import { RealAfconQualifyingToggle } from "../components/RealAfconQualifyingToggle";
 import { downloadFile } from "../download";
@@ -65,6 +66,7 @@ export default function Settings() {
               <SaveGameButton />
             </div>
           </Panel>
+          <RigDrawSettings />
           <Panel title="Squad export">
             <div className="p-4">
               <button type="button" className="btn-ghost" onClick={saveSquads}>Export senior squads</button>

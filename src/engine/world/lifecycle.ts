@@ -2,6 +2,7 @@ import { SEASON_START_YEAR } from "../config";
 import { LAST_WINDOW_ID, WINDOW_DEFS } from "../international/calendar/windows";
 import { advanceGoldenGenerations } from "../international/goldenGeneration";
 import { isPlayed } from "../international/matchInfo";
+import { pendingGroupDraws } from "../international/groupRigging";
 import { createInternationalState } from "../international/state";
 import type { InternationalMatch, WindowRecord } from "../international/types";
 import { openNextWindow } from "../international/windowBuilder";
@@ -32,6 +33,7 @@ export function createWorld(randomSource?: RandomSource, realLifeGroups = true, 
     players,
     nextPlayerSeq: nextSequenceAfter(players),
     godMode: false,
+    groupDrawRequests: [],
     realLifeGroups,
     realAfconQualifying,
     superstarRegens: true,
@@ -128,7 +130,7 @@ interface AdvancementFailure {
 }
 
 export type MatchdayOutcome = PlayedMatchday | CompletedWindow | AdvancementFailure;
-export type WindowOutcome = CompletedWindow | AdvancementFailure;
+export type WindowOutcome = CompletedWindow | AdvancementFailure | { kind: "draw-pending" };
 
 // A partial transition may have updated fixtures, players or editions already.
 // Keep that world blocked for this session. A newly created or loaded world can advance.
@@ -146,6 +148,7 @@ function failure(error: string, changed = false): AdvancementFailure {
 export function playMatchday(world: World): MatchdayOutcome {
   const previousFailure = getSimulationFailure(world);
   if (previousFailure) return failure(previousFailure);
+  if (pendingGroupDraws(world).length) return failure("Resolve the pending group draws before advancing.");
 
   const windows = world.international.windows;
   const openWindows = windows.filter(window => window.status === "scheduled");
@@ -203,6 +206,7 @@ export function playMatchday(world: World): MatchdayOutcome {
 export function playWindow(world: World): WindowOutcome {
   let outcome = playMatchday(world);
   while (outcome.kind === "matchday-played") {
+    if (pendingGroupDraws(world).length) return { kind: "draw-pending" };
     outcome = playMatchday(world);
     if (outcome.kind === "failed") return { ...outcome, changed: true };
   }

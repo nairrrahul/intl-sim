@@ -7,6 +7,7 @@ import { SimControls } from "./SimControls";
 import { Toasts } from "./Toasts";
 import { TooltipLayer } from "./TooltipLayer";
 import { MatchInteractionsProvider } from "../MatchInteractionsProvider";
+import { GroupDrawDialog } from "../GroupDrawDialog";
 
 export function Layout(props: { children: ReactNode }) {
   const game = useGame();
@@ -28,6 +29,7 @@ export function Layout(props: { children: ReactNode }) {
       </div>
       <Toasts />
       <TooltipLayer />
+      {game.world.godMode && <GroupDrawDialog />}
     </div>
     </MatchInteractionsProvider>
   );
