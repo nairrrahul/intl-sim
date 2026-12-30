@@ -2,8 +2,8 @@ import { getPhaseDetails } from "../../engine/international/matchInfo";
 import { recordedShootout } from "../../engine/match/shootout";
 import type { InternationalMatch, MatchSide } from "../../engine/international/types";
 import type { PenaltyTaker } from "../../engine/match/types";
-import { seededRandom, type RandomSource } from "../../engine/shared/random";
-import { lineup, replaySeed, type GoalAnimation } from "./animation";
+import { seededRandom, seedFromString, type RandomSource } from "../../engine/shared/random";
+import { lineup, type GoalAnimation } from "./animation";
 
 export interface ShootoutKick {
   side: MatchSide;
@@ -101,7 +101,7 @@ export function getShootout(match: InternationalMatch): ShootoutKick[] {
     return (players.find(p => p.role === "GK") ?? players[0])?.id ?? "";
   };
   const keepers = { home: keeper("home"), away: keeper("away") };
-  const seed = replaySeed([match.home, match.away, match.kind, match.windowInfo?.windowYear,
+  const seed = seedFromString([match.home, match.away, match.kind, match.windowInfo?.windowYear,
     match.windowInfo?.windowId, home.join(""), away.join(""),
     match.penaltyTakers?.home[0]?.playerId, match.penaltyTakers?.away[0]?.playerId].join("|"));
   const draw = seededRandom(seed);

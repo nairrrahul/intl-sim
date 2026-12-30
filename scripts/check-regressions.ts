@@ -8,6 +8,7 @@ import { WINDOW_DEFS, getActiveWindow } from "../src/engine/international/calend
 import { checkGoalAnimations } from "./regressions/goalAnimations";
 import { checkGoalDetails } from "./regressions/goalDetails";
 import { checkMatchKits } from "./regressions/matchKits";
+import { checkMatchMomentum } from "./regressions/matchMomentum";
 import { checkDiscipline } from "./regressions/discipline";
 import { checkSubstitutions } from "./regressions/substitutions";
 import { checkArena, checkArenaExports } from "./regressions/arena";
@@ -111,6 +112,7 @@ export async function main(args: string[]) {
     checkGoalDetails();
     checkGoalAnimations();
     checkMatchKits();
+    checkMatchMomentum();
     checkDiscipline();
     checkSubstitutions();
     checkOptimizedSquadSelection();

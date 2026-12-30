@@ -1,7 +1,7 @@
 import type { GoalEvent, InternationalMatch, MatchGoalInfo } from "../../engine/international/types";
 import type { GoalDetails } from "../../engine/international/goalDetails";
 import { lineup } from "./replayEvents";
-import { seededRandom } from "../../engine/shared/random";
+import { seededRandom, seedFromString } from "../../engine/shared/random";
 import { add, clamp, closeDown, delta, distance, frame, lanes, offset, point, rest, sample, steer,
   type Frame, type Runner } from "./motion";
 import { planPlay, shotPace } from "./play";
@@ -133,12 +133,6 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     lateralFollow: situation === "corner" ? 0.5 : 0.68 };
 }
 
-export function replaySeed(identity: string) {
-  let seed = 2166136261;
-  for (let i = 0; i < identity.length; i++) seed = Math.imul(seed ^ identity.charCodeAt(i), 16777619);
-  return seed;
-}
-
 /** Only invoked from the lazy replay dialog. Reopening reuses the tracks.
  * Reloading a save reconstructs them from immutable match data, independently
  * of the simulation RNG, current squads and current team colours. */
@@ -149,7 +143,7 @@ export function getGoalAnimation(match: InternationalMatch, goal: GoalEvent): Go
   if (cached) return cached;
   const identity = [match.home, match.away, match.kind, match.windowInfo?.windowYear, match.windowInfo?.windowId,
     info.goals.indexOf(goal), goal.side, goal.minute, goal.scorerId, goal.assistId].join("|");
-  const animation = buildAnimation(goal, goal.details, info, replaySeed(identity));
+  const animation = buildAnimation(goal, goal.details, info, seedFromString(identity));
   if (animation) cache.set(goal, animation);
   return animation;
 }

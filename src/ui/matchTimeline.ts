@@ -23,7 +23,7 @@ type MatchTimeline = {
 };
 
 /** Filter only at display time. Stable sorting keeps bookings before penalty goals. */
-export function buildTimeline(match: InternationalMatch, options: MatchModalOptions): MatchTimeline {
+export function buildTimeline(match: InternationalMatch, options: Pick<MatchModalOptions, "viewYellowCards" | "viewAllSubstitutions">): MatchTimeline {
   const goals = match.goalInfo?.goals ?? [];
   const cards = (match.goalInfo?.cards ?? []).filter(card => options.viewYellowCards || card.type !== "yellow");
   const windows = new Map<number, SubstitutionWindow>();

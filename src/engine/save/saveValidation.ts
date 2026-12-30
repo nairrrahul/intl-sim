@@ -146,7 +146,8 @@ export function validateResumableWorld(world: World): void {
     Object.values(world.nationKitOverrides).every(isValidNationKits), "national team kits");
   const options = world.matchModalOptions;
   requireSaveData(isRecord(options) && typeof options.viewYellowCards === "boolean" &&
-    typeof options.viewAllSubstitutions === "boolean", "match modal options");
+    typeof options.viewAllSubstitutions === "boolean" &&
+    typeof options.generateMatchMomentumGraph === "boolean", "match modal options");
   const extraRegens = world.extraRegens;
   requireSaveData(isRecord(extraRegens) && typeof extraRegens.enabled === "boolean" && Array.isArray(extraRegens.nationCodes) &&
     extraRegens.nationCodes.every(code => typeof code === "string" && Object.hasOwn(state.nations, code)) &&

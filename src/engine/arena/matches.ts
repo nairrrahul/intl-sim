@@ -29,6 +29,7 @@ export function playSquadMatch(
     const tie = firstLeg ? resolveTwoLeggedTie(away, home, firstLeg, score) : null;
     const penalties = tie ? secondLegShootout(tie.shootout) : decider?.shootout;
     const goalInfo = createGoalInfo(homeGoals, awayGoals);
+    goalInfo.overallDifference = (hosts?.overall ?? home.overall) - (visitors?.overall ?? away.overall);
     goalInfo.kits = matchKits(match.home, match.away);
     if (prepared && hosts && visitors) {
       if (penalties) assignPenaltyTakers(penalties, prepared.sides, player => player.name);

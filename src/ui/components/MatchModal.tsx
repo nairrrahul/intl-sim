@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useGameStore } from "../../store/gameStore";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { formatWindowLabel } from "../../engine/international/calendar/windows";
+import { isPlayed } from "../../engine/international/matchInfo";
 import { getMatchStage } from "../matchStageLabels";
 import { getPlayersById } from "../../engine/players/lookup";
 import { getPlayerName } from "../../engine/players/display";
@@ -18,6 +19,7 @@ import { Modal, NationLink, PosBadge } from "./common";
 import { replayEvents, type ReplayRequest } from "../goalAnimations/replayEvents";
 
 const GoalReplay = lazy(() => import("../goalAnimations/GoalReplay"));
+const MatchMomentumGraph = lazy(() => import("./MatchMomentumGraph"));
 
 function KitBar({ kit }: { kit?: Readonly<JerseyConfig> }) {
   if (!kit) return null;
@@ -137,17 +139,17 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
           .filter(Boolean).join(" · ")}
       </div>
 
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 mb-5">
-        <div className="flex items-center justify-end gap-2 text-right text-lg font-semibold">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 sm:gap-x-4 gap-y-2 mb-5">
+        <div className="flex items-center justify-end gap-2 text-right text-sm sm:text-lg font-semibold">
           <KitBar kit={match.goalInfo?.kits?.home} />
-          <NationLink code={match.home} />
+          <NationLink code={match.home} className="max-sm:!whitespace-normal" />
         </div>
         <div className="text-center">
-          <div className="text-3xl font-bold tabular-nums">{match.goalInfo?.homeGoals} – {match.goalInfo?.awayGoals}</div>
+          <div className="whitespace-nowrap text-2xl sm:text-3xl font-bold tabular-nums">{match.goalInfo?.homeGoals} – {match.goalInfo?.awayGoals}</div>
           {shootout && <div className="text-xs text-navy-300">{shootout.homeGoals} – {shootout.awayGoals} on penalties</div>}
         </div>
-        <div className="flex items-center gap-2 text-left text-lg font-semibold">
-          <NationLink code={match.away} />
+        <div className="flex items-center gap-2 text-left text-sm sm:text-lg font-semibold">
+          <NationLink code={match.away} className="max-sm:!whitespace-normal" />
           <KitBar kit={match.goalInfo?.kits?.away} />
         </div>
         {!!match.goalInfo?.cards?.length && <>
@@ -239,6 +241,11 @@ function MatchReport(props: { match: InternationalMatch; options: MatchModalOpti
           </div>
           <PenaltyKicks kicks={shootout.away} side="away" takers={match.penaltyTakers?.away} />
         </div>
+      )}
+      {options.generateMatchMomentumGraph && isPlayed(match) && (
+        <Suspense fallback={<div role="status" className="mt-4 text-center text-xs text-navy-300">Loading match momentum…</div>}>
+          <MatchMomentumGraph match={match} hasExtraTime={hasExtraTime} />
+        </Suspense>
       )}
     </section>
   );

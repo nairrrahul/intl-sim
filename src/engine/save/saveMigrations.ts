@@ -26,6 +26,7 @@ function backfillWorldDefaults(world: World): void {
   world.superstarRegens ??= true;
   world.extraRegens ??= createExtraRegensSettings();
   world.matchModalOptions ??= createMatchModalOptions();
+  world.matchModalOptions.generateMatchMomentumGraph ??= false;
   world.nationKitOverrides ??= {};
   world.yearlyAwards ??= createYearlyAwards();
   const state = world.international;

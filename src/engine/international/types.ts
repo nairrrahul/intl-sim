@@ -126,6 +126,8 @@ export interface StatLeaders {
 
 /** Everything that is known about a match once it has been played. */
 export interface MatchGoalInfo {
+  /** Home minus away overall for matches without a senior ranking snapshot. */
+  overallDifference?: number;
   /** Includes goalless extra time before a shootout. Absent in older saves. */
   duration?: 90 | 120;
   homeGoals: number;

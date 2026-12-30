@@ -1,6 +1,6 @@
 import type { GoalEvent } from "./types";
 import type { Position } from "../players/types";
-import { seededRandom } from "../shared/random";
+import { seededRandom, seedFromString } from "../shared/random";
 
 export interface GoalDetails {
   situation: "penalty" | "corner" | "directFreeKick" | "indirectFreeKick" | "openPlay";
@@ -21,10 +21,8 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * simulation's random stream or change scorers, assists, or match outcomes.
  * Weights and xG coefficients are gameplay estimates, not a fitted data model. */
 export function generateGoalDetails(goal: GoalEvent, position: Position, assistPosition?: Position): GoalDetails {
-  let seed = 2166136261;
   const identity = `${goal.scorerId}|${goal.assistId ?? ""}|${goal.side}|${goal.minute}|${position}|${!!goal.penalty}`;
-  for (let i = 0; i < identity.length; i++) seed = Math.imul(seed ^ identity.charCodeAt(i), 16777619);
-  const draw = seededRandom(seed >>> 0);
+  const draw = seededRandom(seedFromString(identity));
   if (goal.penalty) {
     return { situation: "penalty", finish: "shot", xG: 0.76,
       shotLocation: { x: round(100 * (105 - 11) / 105), y: 50 } };

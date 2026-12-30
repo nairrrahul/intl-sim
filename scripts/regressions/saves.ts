@@ -163,8 +163,15 @@ export function checkLegacySaves(game: Game) {
   assert.equal(upgraded.world.extraRegens.enabled, false);
   assert.equal(upgraded.world.extraRegens.nationCodes.length, 11);
   assert.deepEqual(upgraded.world.nationKitOverrides, {});
-  assert.deepEqual(upgraded.world.matchModalOptions, { viewYellowCards: false, viewAllSubstitutions: false });
+  assert.deepEqual(upgraded.world.matchModalOptions, {
+    viewYellowCards: false, viewAllSubstitutions: false, generateMatchMomentumGraph: false
+  });
+  Object.assign(legacyWorld, { matchModalOptions: { viewYellowCards: true, viewAllSubstitutions: false } });
+  assert.deepEqual(loadFixture(2).world.matchModalOptions, {
+    viewYellowCards: true, viewAllSubstitutions: false, generateMatchMomentumGraph: false
+  });
   upgraded.world.matchModalOptions.viewAllSubstitutions = true;
+  upgraded.world.matchModalOptions.generateMatchMomentumGraph = true;
   const reloaded = gameFromSave(parseSaveText(createVerifiedSave(upgraded).json));
   assert.deepEqual(reloaded.world.matchModalOptions, upgraded.world.matchModalOptions);
   assert.deepEqual(reloaded.world.associationChanges, upgraded.world.associationChanges);

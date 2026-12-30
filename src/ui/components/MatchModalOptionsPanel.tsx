@@ -3,7 +3,8 @@ import { Panel } from "./common";
 
 const choices = [
   ["viewYellowCards", "View Yellow Cards", "Show bookings in the timeline. Dismissals and card totals stay visible."],
-  ["viewAllSubstitutions", "View All Substitutions", "Show every recorded substitution, including changes unrelated to goals or cards."]
+  ["viewAllSubstitutions", "View All Substitutions", "Show every recorded substitution, including changes unrelated to goals or cards."],
+  ["generateMatchMomentumGraph", "Generate Match Momentum Graph", "Show estimated attacking pressure below the events when you open a match report."]
 ] as const;
 
 export function MatchModalOptionsPanel({ options, onChange }: {

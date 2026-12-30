@@ -18,6 +18,13 @@ export function withRandomSource<T>(source: RandomSource, run: () => T): T {
   }
 }
 
+/** Stable seed for reconstructing an event independently of the simulation stream. */
+export function seedFromString(identity: string): number {
+  let seed = 2166136261;
+  for (let i = 0; i < identity.length; i++) seed = Math.imul(seed ^ identity.charCodeAt(i), 16777619);
+  return seed;
+}
+
 /** The seeded stream used by the CLI. */
 export function seededRandom(seed: number): RandomSource {
   let state = seed >>> 0;

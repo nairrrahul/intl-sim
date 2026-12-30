@@ -16,10 +16,11 @@ export interface AssociationChange {
 export interface MatchModalOptions {
   viewYellowCards: boolean;
   viewAllSubstitutions: boolean;
+  generateMatchMomentumGraph: boolean;
 }
 
 export function createMatchModalOptions(): MatchModalOptions {
-  return { viewYellowCards: false, viewAllSubstitutions: false };
+  return { viewYellowCards: false, viewAllSubstitutions: false, generateMatchMomentumGraph: false };
 }
 
 interface ExtraRegensSettings {
