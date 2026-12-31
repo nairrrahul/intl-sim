@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createGoalInfo, createMatch } from "../../src/engine/international/matchInfo";
 import { generateGoalDetails } from "../../src/engine/international/goalDetails";
 import type { Position } from "../../src/engine/players/types";
-import type { GoalEvent } from "../../src/engine/international/types";
+import type { GoalEvent, InternationalMatch } from "../../src/engine/international/types";
 import { withRandomSource } from "../../src/engine/shared/random";
 import { getGoalAnimation, sample, sampleOnPitch, type GoalAnimation } from "../../src/ui/goalAnimations/animation";
 import { distance, point, runningProfile } from "../../src/ui/goalAnimations/motion";
@@ -122,6 +122,58 @@ function checkDefence(clip: GoalAnimation) {
   }
 }
 
+function checkPassingRoutes(match: InternationalMatch, type: string) {
+  const patterns = new Set<string>();
+  for (let minute = 1; minute <= 18; minute++) {
+    const copy = structuredClone(match);
+    const goal = copy.goalInfo!.goals[0];
+    goal.minute = minute;
+    const clip = getGoalAnimation(copy, goal)!;
+    const { ball, players } = clip, contacts = clip.contacts!;
+    const opponents = players.filter(p => p.side !== goal.side);
+    const line = (t: number) => opponents.map(p => sample(p.path, t).x).sort((a, b) => b - a)[1];
+    assert.equal(contacts.at(-2)!.id, goal.assistId);
+    assert.ok(ball.every(f => !f.roll || (f.arc ?? 0) < 0.5), "Ground pass lifted over a player");
+    let reset = false;
+    for (let i = 1; i < contacts.length; i++) {
+      const t = contacts[i - 1].release, u = contacts[i].receive!;
+      const from = sample(ball, t), to = sample(ball, u);
+      const receiver = players.find(p => p.id === contacts[i].id)!;
+      const limit = Math.max(52.5, from.x, line(t));
+      assert.ok(sample(receiver.path, t).x <= limit, `${type} offside at release`);
+      for (let time = t + 0.06; time < u - 0.06; time += 0.025) {
+        const b = sample(ball, time);
+        if (b.z < 0.55)
+          assert.ok(opponents.every(p => distance(sample(p.path, time), b) >= 0.9), `${type} obstructed pass`);
+      }
+      if (from.x > to.x) reset = true;
+      if (type === "throughBall" && i === contacts.length - 1)
+        patterns.add(sample(receiver.path, u).x > line(u) ? "behind" : "in front");
+      if (type === "tikiTaka") {
+        assert.ok(distance(from, to) >= 5 && distance(from, to) <= 12);
+        const previous = contacts.slice(0, i).findLast(c => c.id === receiver.id);
+        if (previous) {
+          assert.ok(distance(sample(receiver.path, previous.release), sample(receiver.path, u)) > 1.5);
+          patterns.add("moving return");
+        }
+      }
+    }
+    if (type === "slowBuildup") {
+      patterns.add(reset ? "reset" : "progress");
+      if (new Set(contacts.map(c => c.id)).size < contacts.length) patterns.add("recycle");
+    }
+    if (type === "counterattack") {
+      const carrier = contacts.findIndex(c => distance(sample(ball, c.receive!), sample(ball, c.release)) >= 16.99);
+      assert.ok(ball[0].x < 52.5 && (carrier === 0 || carrier === 1));
+      patterns.add(carrier ? "outlet" : "carry");
+    }
+  }
+  if (type === "slowBuildup") assert.deepEqual(patterns, new Set(["reset", "progress", "recycle"]));
+  if (type === "throughBall") assert.deepEqual(patterns, new Set(["behind", "in front"]));
+  if (type === "counterattack") assert.deepEqual(patterns, new Set(["outlet", "carry"]));
+  if (type === "tikiTaka") assert.ok(patterns.has("moving return"));
+}
+
 function checkSequences() {
   const positions: Position[] = ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"];
   const seen = new Set<string>();
@@ -142,6 +194,8 @@ function checkSequences() {
     const clip = withRandomSource(failDraw, () => getGoalAnimation(match, goal));
     assert.ok(clip?.contacts);
     assert.deepEqual(clip, getGoalAnimation(saved, saved.goalInfo.goals[0]));
+    if (["slowBuildup", "tikiTaka", "counterattack", "throughBall", "indirectFreeKick"].includes(type))
+      checkPassingRoutes(match, type);
     if (details.situation === "openPlay" || details.situation === "corner" || details.situation === "indirectFreeKick")
       checkDefence(clip);
     else assert.equal(clip.defence, undefined);
@@ -197,17 +251,20 @@ function checkSequences() {
     const passes = clip.contacts.slice(1).map((next, j) =>
       sample(clip.ball, next.receive!).x - sample(clip.ball, clip.contacts![j].release).x);
     if (details.buildup === "slowBuildup")
-      assert.ok(passes.length >= 3 && passes.length <= 6 && passes.some(x => x <= 0));
+      assert.ok(passes.length >= 3 && passes.length <= 6);
     if (details.buildup === "counterattack") {
-      assert.ok(clip.ball[0].x < 52.5 && distance(clip.ball[0], clip.ball[1]) >= 16.99);
+      const carrier = clip.contacts.slice(0, -1).find(c =>
+        distance(sample(clip.ball, c.receive!), sample(clip.ball, c.release)) >= 16.99);
+      assert.ok(clip.ball[0].x < 52.5 && carrier);
       assert.ok(passes.length >= 2 && passes.length <= 3 && passes.every(x => x > 0));
       const scorer = clip.players[0].path;
       assert.ok(distance(scorer[0], sample(scorer, 1)) > 1, "Striker waited for the last pass");
       assert.ok(scorer.some(p => p.t < clip.contacts!.at(-1)!.receive! &&
         p.velocity && Math.hypot(p.velocity.x, p.velocity.y) > 7), "No run in behind");
-      const carry = clip.contacts[0].release;
+      const { receive: start, release: carry } = carrier;
+      assert.ok(start !== undefined);
       assert.ok(distance(sample(clip.ball, carry - 0.2), sample(clip.ball, carry)) >
-        distance(clip.ball[0], sample(clip.ball, 0.2)), "Counter carry did not accelerate");
+        distance(sample(clip.ball, start), sample(clip.ball, start + 0.2)), "Counter carry did not accelerate");
     }
     if (type === "tikiTaka") {
       assert.ok(passes.length >= 4 && passes.length <= 7 && passes.at(-1)! > 0);

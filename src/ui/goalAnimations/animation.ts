@@ -4,7 +4,7 @@ import { lineup } from "./replayEvents";
 import { seededRandom, seedFromString } from "../../engine/shared/random";
 import { add, clamp, closeDown, delta, distance, frame, lanes, offset, point, rest, sample, steer,
   type Frame, type Runner } from "./motion";
-import { liftBlockedPasses, planPlay, shotPace } from "./play";
+import { planPlay, shotPace } from "./play";
 import { directFreeKick } from "./freeKick";
 import { planSupport } from "./movement";
 import { planDefence, type Defence } from "./defence";
@@ -129,7 +129,6 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
   const defendingSide = goal.side === "home" ? "away" : "home";
   const defence = penalty ? undefined : planDefence(players, support, info.startingPositions?.[defendingSide] ?? [],
     moves, ball, details, shotTime, duration, advantage, seededRandom(seed ^ 0x769148ab));
-  liftBlockedPasses(ball, moves, players);
   const contacts = moves.map(({ runner, receive, release }, i) => ({
     id: runner.id, receive: i || situation === "openPlay" ? receive : undefined, release
   }));
@@ -137,6 +136,42 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     viewHeight: penalty ? 32 : situation === "corner" ? 42 : 40,
     // Frame corners halfway between the flag and goal to keep both posts visible.
     lateralFollow: situation === "corner" ? 0.5 : 0.68 };
+}
+
+// Validate the actual moving players, including the keeper and off-ball
+// runners. Offside at release takes priority over any number of tight lanes.
+function passCost({ players, contacts, ball, goalTime }: GoalAnimation, details: GoalDetails) {
+  if (!contacts || contacts.length < 2) return 0;
+  const opponents = players.filter(p => p.side !== players[0].side);
+  let cost = 0;
+  for (let i = 1; i < contacts.length; i++) {
+    const from = contacts[i - 1], to = contacts[i];
+    const start = from.release, end = to.receive;
+    if (end === undefined || end <= start) continue; // Turnover
+    const receiver = players.find(p => p.id === to.id)!;
+    const x = sample(receiver.path, start).x;
+    const corner = i === 1 && details.situation === "corner";
+    if (!corner && opponents.length >= 2 && x > Math.max(52.5, sample(ball, start).x) &&
+      opponents.filter(p => sample(p.path, start).x >= x).length < 2) cost += 10;
+    if (details.variant === "rebound") continue; // Intentional keeper contact
+    const others = players.filter(p => p.id !== from.id && p.id !== to.id);
+    for (let t = start + 0.05; t < end - 0.05; t += 0.035) {
+      const b = sample(ball, t);
+      if (b.z > 1.6) continue;
+      if (others.some(p => distance(sample(p.path, t), b) < (p.side !== receiver.side && b.z < 0.55 ? 1 : 0.72))) {
+        cost++;
+        break;
+      }
+    }
+  }
+  // Two players with scripted touches cannot be shifted by the spacing
+  // solver. Pick another combination if their runs cross at the same time.
+  const involved = players.filter(p => p.side === players[0].side && contacts.some(c => c.id === p.id));
+  for (let t = 0; t <= goalTime; t += 0.1) {
+    const positions = involved.map(p => sample(p.path, t));
+    if (positions.some((p, i) => positions.some((q, j) => j < i && distance(p, q) < 1.15))) return cost + 1;
+  }
+  return cost;
 }
 
 /** Only invoked from the lazy replay dialog. Reopening reuses the tracks.
@@ -151,7 +186,20 @@ export function getGoalAnimation(match: InternationalMatch, goal: GoalEvent): Go
     info.goals.indexOf(goal), goal.side, goal.minute, goal.scorerId, goal.assistId].join("|");
   const ratings = match.matchChangeInfo;
   const difference = ratings ? ratings.homeOverallBefore - ratings.awayOverallBefore : info.overallDifference ?? 0;
-  const animation = buildAnimation(goal, goal.details, info, seedFromString(identity), goal.side === "home" ? -difference : difference);
+  const advantage = goal.side === "home" ? -difference : difference;
+  // Try another angle and timing for a blocked route. Bound the work for
+  // crowded boxes and legacy lineups with very few available players.
+  let animation: GoalAnimation | null = null, best = Infinity;
+  for (let attempt = 0; attempt < 4 && best > 0; attempt++) {
+    const seed = seedFromString(attempt ? identity + "|route|" + attempt : identity);
+    const trial = buildAnimation(goal, goal.details, info, seed, advantage);
+    if (!trial) break;
+    const cost = passCost(trial, goal.details);
+    if (cost < best) {
+      best = cost;
+      animation = trial;
+    }
+  }
   if (animation) cache.set(goal, animation);
   return animation;
 }

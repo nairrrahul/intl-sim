@@ -100,13 +100,13 @@ function markBox(slots: Slot[], busy: Set<Slot>, runners: Runner[], t: number, l
     const y = p.y + (p.y > 34 ? -0.9 : 0.9);
     let x = Math.min(103, p.x + 1.55);
     if (!setPiece && marker.line === 0) x = clamp(x, line - 2.4, line + 2.4);
-    if (freeKick) x = 89 + clamp((t - delivery) * 1.5, 0, 1) * (Math.max(90, x) - 89);
+    if (freeKick) x = line + clamp((t - delivery) * 1.5, 0, 1) * (Math.max(line + 1, x) - line);
     aim(marker, point(x, y));
   }
   for (const s of slots) if (!busy.has(s)) s.mark = undefined;
 }
 
-function setPieceShape(slots: Slot[], attackers: Runner[], t: number, delivery: number, freeKick: boolean) {
+function setPieceShape(slots: Slot[], attackers: Runner[], t: number, delivery: number, freeKick: boolean, line: number) {
   const busy = new Set<Slot>();
   if (!freeKick) {
     const zones = slots.length > 9 ? [30, 34, 38] : [31, 37];
@@ -122,7 +122,7 @@ function setPieceShape(slots: Slot[], attackers: Runner[], t: number, delivery: 
       aim(edge, point(87, 34));
     }
   }
-  markBox(slots, busy, attackers, t, 89, true, delivery, freeKick);
+  markBox(slots, busy, attackers, t, line, true, delivery, freeKick);
 }
 
 function failure(details: GoalDetails, draw: RandomSource): Failure | undefined {
@@ -188,6 +188,18 @@ export function planDefence(players: Runner[], defenders: Runner[], roles: reado
   const steps = Math.ceil(shotTime * 10);
   const counter = details.buildup === "counterattack";
   const finish = clamp(sample(ball, shotTime).x + 3, 89, 97);
+  const reception = moves.at(-1)!.receive;
+  const startRun = sample(scorer.path, delivery);
+  const collect = sample(scorer.path, reception);
+  const freeLine = Math.max(88, startRun.x + 1.6);
+  // Match the defence to the space the final pass attacks. A recovering
+  // line has time to turn, but the runner already has a flying start.
+  const through = details.buildup === "throughBall" && details.variant !== "oneTwo";
+  const route = draw();
+  const behind = through && route < 0.5 || counter && route < 0.28;
+  const channel = through && !behind && route < 0.85;
+  const releaseLine = startRun.x + (behind ? 1.55 : 3.2);
+  const receiveLine = Math.max(releaseLine, collect.x + (behind ? -3.6 : 0.5));
   const breakTime = moves[0].release + delay;
   let centre = ball[0].y;
   let index = 0, presser: Slot | undefined, cover: Slot | undefined, culprit: Slot | undefined;
@@ -198,11 +210,16 @@ export function planDefence(players: Runner[], defenders: Runner[], roles: reado
     // past midfield without pulling every line along at passing speed.
     const remaining = shotTime - t;
     const drop = Math.min(2.85 * shotTime - 0.55 * t, Math.max(0.55 * remaining, (delivery + 0.6 - t) * 8.6));
-    const depth = counter ? finish - drop
+    let depth = counter ? finish - drop
       : clamp(b.x + (scheme === "high" ? 8 : 12), scheme === "low" ? 86 : 62, 98);
+    if (behind || channel) {
+      const progress = clamp((t - delivery) / (reception - delivery), 0, 1);
+      const retreat = releaseLine + (receiveLine - releaseLine) * progress + 6 * Math.max(0, t - reception);
+      depth = t < delivery ? clamp(depth, releaseLine - 4 * (delivery - t), releaseLine) : retreat;
+    }
     centre += clamp(b.y - centre, -0.42, 0.42);
     block(slots, point(b.x, centre), scheme, t, depth);
-    if (counter) {
+    if (counter && !behind) {
       // The midfield recovers first. The back line turns as the forward
       // pass threatens the space behind it, then sets for the shot.
       for (const s of slots) {
@@ -243,7 +260,7 @@ export function planDefence(players: Runner[], defenders: Runner[], roles: reado
       }
     }
     if (lineError && culprit) busy.add(culprit);
-    if (setPiece) setPieceShape(slots, others, t, delivery, details.situation === "indirectFreeKick");
+    if (setPiece) setPieceShape(slots, others, t, delivery, details.situation === "indirectFreeKick", freeLine);
     else markBox(slots, busy, attackers.filter(p => p !== move.runner), t, depth, false, delivery, false);
 
     const from = lineError ? Math.max(0, delivery - 0.7) : Math.max(delivery + delay, shotTime - 1.15);
@@ -258,13 +275,29 @@ export function planDefence(players: Runner[], defenders: Runner[], roles: reado
       if (culprit) {
         const runner = sample(scorer.path, t);
         const inside = runner.y > 34 ? -1 : 1;
-        if (error === "lostRunner") aim(culprit, offset(sample(scorer.path, t - lag), 1.65, 0.9 * inside));
+        if (error === "lostRunner") {
+          const late = clamp(lag - Math.max(0, t - delivery - delay - lag) * 0.7, 0.2, lag);
+          aim(culprit, offset(sample(scorer.path, t - late), 1.65, 0.9 * inside));
+        }
         if (error === "latePress") aim(culprit, offset(runner, 1.9, 2 * inside));
         if (error === "steppedOut") aim(culprit, point(depth - 6, runner.y + inside * 4));
         if (error === "slowLine") target(culprit).x = Math.min(102, depth + 4.5);
         if (error === "beatenDuel") {
           aim(culprit, offset(runner, 1.2 - Math.min(3.4, (t - from) * 5), 1.7 * inside));
           if (cover) aim(cover, offset(runner, 4, 5 * inside));
+        }
+      }
+    }
+    if (behind || channel) {
+      for (const s of slots) {
+        const p = target(s);
+        const cushion = (s === culprit && error === "slowLine" ? 1.4 : 0.55) + (behind ? 1 : 4) * Math.max(0, t - reception);
+        p.x = Math.min(p.x, depth + cushion);
+        if (channel && s.line === 0 && t >= delivery - 0.6) {
+          // Close the channel again once the runner takes possession.
+          const width = Math.max(0, 2.8 - 3.5 * Math.max(0, t - reception));
+          const dy = p.y - collect.y;
+          if (Math.abs(dy) < width) p.y = collect.y + (dy < 0 ? -width : width);
         }
       }
     }

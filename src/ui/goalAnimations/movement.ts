@@ -102,7 +102,7 @@ export function planSupport(players: Runner[], attackers: Player[], defenders: P
       const target = makeSpace(shape(breaking ? t + 0.55 : t), obstacles, t, 2.7);
       return closeDown(pos, target, defending ? 5.2 : breaking || p === support ? profile.top : 4.6);
     }, open ? profile : undefined);
-    if (!defending && !penalty && p.role !== "GK") spaceSupport(path, obstacles);
+    if (!defending && !penalty && p.role !== "GK") spaceSupport(path, obstacles, ball, shotTime);
     const runner = { ...p, path };
     players.push(runner);
     obstacles.push(runner);

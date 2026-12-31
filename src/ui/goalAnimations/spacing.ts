@@ -125,8 +125,21 @@ function findLane(path: Frame[], placed: Point[][], gap: number) {
   }
 }
 
-export function spaceSupport(path: Frame[], others: Runner[]) {
-  findLane(path, others.map(p => path.map(({ t }) => sample(p.path, t))), 1.65);
+function passingLane(path: Frame[], ball: Frame[], shotTime: number) {
+  let i = 0;
+  return path.map(({ t }) => {
+    while (i < ball.length - 1 && ball[i].t < t) i++;
+    // A delivery has a flight or roll into the next contact. During
+    // carries the player's own clearance already protects the ball.
+    if (!i || t > shotTime || ball[i].arc === undefined && ball[i].roll === undefined) return pointAway;
+    const pos = sample(ball, t);
+    return pos.z < 1.7 ? pos : pointAway;
+  });
+}
+
+export function spaceSupport(path: Frame[], others: Runner[], ball: Frame[], shotTime: number) {
+  const placed = others.map(p => path.map(({ t }) => sample(p.path, t)));
+  findLane(path, [...placed, passingLane(path, ball, shotTime)], 1.65);
 }
 
 // Limit changes of velocity, including turns, after spacing corrections.
@@ -166,7 +179,7 @@ export function spaceRuns(runs: Frame[][], fixed: Runner[], ball: Frame[], shotT
   const obstacles = fixed.map(p => runs[0].map(({ t }) => sample(p.path, t)));
   const lane = runs[0].map(({ t }) => {
     const b = sample(ball, t);
-    return t <= shotTime && b.z < 0.3 ? b : pointAway;
+    return t <= shotTime && b.z < 1.7 ? b : pointAway;
   });
   for (let pass = 0; pass < 6; pass++) {
     for (let i = 0; i < runs.length; i++) {
@@ -179,7 +192,9 @@ export function spaceRuns(runs: Frame[][], fixed: Runner[], ball: Frame[], shotT
       ease(path, profiles[i].acceleration, 5);
     }
   }
-  const placed: Point[][] = [...obstacles];
+  // Keep the moving ball in the final clearance check. Otherwise the
+  // last player-spacing correction can close a previously free lane.
+  const placed: Point[][] = [...obstacles, passingLane(runs[0], ball, shotTime)];
   for (const [index, path] of runs.entries()) {
     const { top, acceleration } = profiles[index];
     for (let pass = 0; pass < 8; pass++) {
