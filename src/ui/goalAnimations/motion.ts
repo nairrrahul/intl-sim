@@ -1,5 +1,6 @@
 ﻿import type { MatchSide } from "../../engine/international/types";
 import type { Position } from "../../engine/players/types";
+import { seededRandom, seedFromString } from "../../engine/shared/random";
 
 export interface Point { x: number; y: number }
 export interface Frame extends Point {
@@ -14,6 +15,15 @@ export interface Frame extends Point {
 export interface Player { id: string; side: MatchSide; role: Position }
 export interface Runner extends Player { path: Frame[] }
 
+// Saves don't contain individual track speeds. Give each player a stable
+// physical profile independent of which side currently has possession.
+export function runningProfile(player: Player) {
+  const draw = seededRandom(seedFromString("pace|" + player.id));
+  const wide = Math.abs(lanes[player.role]) > 0;
+  const top = 8.05 + draw() * 1.1 + (wide ? 0.4 : player.role === "ST" ? 0.25 : 0);
+  return { top, acceleration: 4.2 + draw() * 0.6 };
+}
+
 export const point = (x: number, y: number) => ({ x, y });
 export const frame = (t: number, p: Point, velocity?: Point): Frame => ({ t, x: p.x, y: p.y, velocity });
 export const offset = (p: Point, x: number, y = 0) => point(p.x + x, p.y + y);
@@ -25,6 +35,10 @@ export const clamp = (x: number, min: number, max: number) => Math.max(min, Math
 export const rest = point(0, 0);
 export const unit = (v: Point) => length(v) ? add(rest, v, 1 / length(v)) : point(1, 0);
 const limit = (v: Point, max: number) => length(v) > max ? add(rest, unit(v), max) : v;
+
+export function changeVelocity(v: Point, aim: Point, acceleration: number, dt: number) {
+  return add(v, limit(delta(v, aim), acceleration * dt));
+}
 
 export function sample(path: Frame[], t: number) {
   let low = 0, high = path.length - 1;
@@ -54,8 +68,8 @@ export function sample(path: Frame[], t: number) {
 
 // Cap the vector change, including the lateral acceleration needed to turn.
 // Plan for stopping distance at the boundaries instead of clipping positions.
-export function steer(path: Frame[], until: number, desired: (t: number, p: Frame) => Point) {
-  const acceleration = 4.8;
+export function steer(path: Frame[], until: number, desired: (t: number, p: Frame) => Point,
+  profile = { acceleration: 4.8, top: Infinity }) {
   const start = path.at(-1)!;
   const steps = Math.ceil((until - start.t) * 10);
   for (let i = 1; i <= steps; i++) {
@@ -63,11 +77,11 @@ export function steer(path: Frame[], until: number, desired: (t: number, p: Fram
     const t = i === steps ? until : start.t + (until - start.t) * i / steps;
     const dt = t - prev.t;
     const v = prev.velocity ?? rest;
-    const wanted = desired(prev.t, prev);
+    const wanted = limit(desired(prev.t, prev), profile.top);
     const safe = (d: number) => Math.sqrt(Math.max(0, 7 * d));
     const aim = point(clamp(wanted.x, -safe(prev.x), safe(104.7 - prev.x)),
       clamp(wanted.y, -safe(prev.y), safe(68 - prev.y)));
-    const next = add(v, limit(delta(v, aim), acceleration * dt));
+    const next = changeVelocity(v, aim, profile.acceleration, dt);
     path.push(frame(t, add(prev, add(v, next), dt / 2), next));
   }
 }

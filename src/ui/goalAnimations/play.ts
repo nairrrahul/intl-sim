@@ -1,6 +1,6 @@
 ﻿import type { GoalDetails } from "../../engine/international/goalDetails";
 import type { RandomSource } from "../../engine/shared/random";
-import { add, attackDepth, clamp, delta, distance, frame, lanes, length, offset, point, rest, sample, unit,
+import { add, attackDepth, changeVelocity, clamp, closeDown, delta, distance, frame, lanes, length, offset, point, rest, runningProfile, sample, steer, unit,
   type Frame, type Player, type Point, type Runner } from "./motion";
 import type { Possession } from "./movement";
 
@@ -28,59 +28,20 @@ function passTime(metres: number, variation: number) {
   return metres / (clamp(8 + 0.5 * metres, 10, 22) * variation);
 }
 
-// At the endpoints there isn't time to lift the ball. Give the receiver
-// space by lining up the off-ball marker on a slightly different shoulder.
-// Translate the whole run to keep velocity and acceleration continuous.
-function leaveRoom(path: Frame[], conflicts: Point[]) {
-  const clear = (shift: Point) => conflicts.every(p => distance(shift, p) >= 1.08);
-  if (clear(rest)) return;
-  for (let radius = 0.3; radius <= 2.5; radius += 0.3) {
-    for (let i = 0; i < 16; i++) {
-      const angle = i * Math.PI / 8;
-      const shift = point(radius * Math.cos(angle), radius * Math.sin(angle));
-      if (!clear(shift) || path.some(p => p.x + shift.x > 104.9 || p.y + shift.y < 0 || p.y + shift.y > 68)) continue;
-      for (const p of path) {
-        p.x += shift.x;
-        p.y += shift.y;
-      }
-      return;
-    }
-  }
-}
-
+// The defensive planner already reserves space at the feet of the
+// passer and receiver. Only the height of an obstructed flight can change.
 export function liftBlockedPasses(ball: Frame[], moves: Possession[], players: Runner[]) {
   const opponents = players.filter(p => p.side !== moves.at(-1)!.runner.side);
-  const passes = moves.slice(1).flatMap(({ receive }, i) => {
-    const start = moves[i].release;
-    const arrival = ball.find(b => b.t === receive);
-    if (!arrival?.roll || receive <= start) return [];
-    const steps = Math.ceil((receive - start) / 0.015);
-    const samples = Array.from({ length: steps + 1 }, (_, j) => {
-      const u = j / steps, t = start + u * (receive - start);
-      return { t, pos: sample(ball, t), height: 4 * u * (1 - u) };
-    });
-    return [{ arrival, samples, short: distance(samples[0].pos, arrival) < 12 }];
-  });
-  for (const defender of opponents) {
-    // A scripted deflection or turnover also needs its exact contact point.
-    if (defender.role === "GK" || defender.path.at(-1)!.t > moves.at(-1)!.release ||
-      moves.some(m => m.runner === defender)) continue;
-    const conflicts: Point[] = [];
-    for (const pass of passes) {
-      for (const { t, pos, height } of pass.samples) {
-        if (height > 0.65 && !pass.short) continue;
-        const gap = delta(sample(defender.path, t), pos);
-        if (length(gap) < 3.6) conflicts.push(gap);
-      }
-    }
-    leaveRoom(defender.path, conflicts);
-  }
-  // Keep contact times and horizontal travel intact. Lift just enough to
-  // clear a moving opponent anywhere along the remaining flight.
-  for (const { arrival, samples } of passes) {
-    for (const { t, pos, height } of samples) {
+  for (let i = 1; i < moves.length; i++) {
+    const start = moves[i - 1].release, end = moves[i].receive;
+    const arrival = ball.find(b => b.t === end);
+    if (!arrival?.roll || end <= start) continue;
+    const steps = Math.ceil((end - start) / 0.015);
+    for (let j = 1; j < steps; j++) {
+      const u = j / steps, t = start + u * (end - start);
+      const pos = sample(ball, t);
       if (opponents.some(d => distance(pos, sample(d.path, t)) < 1.05))
-        arrival.arc = Math.max(arrival.arc ?? 0, Math.min(4.5, 2.2 / Math.max(height, 0.01)));
+        arrival.arc = Math.max(arrival.arc ?? 0, Math.min(4.5, 2.2 / (4 * u * (1 - u))));
     }
   }
 }
@@ -102,6 +63,50 @@ function runIn(t: number, end: Point, direction: Point, speed: number, cruise: n
     path.push(frame(Math.max(0, t - cruise), add(end, direction, -speed * Math.min(cruise, t)), add(rest, direction, speed)));
   path.push(frame(t, end, add(rest, direction, speed)));
   return path;
+}
+
+// Plan backwards from the first touch. A receiver can sprint into space
+// and ease down to carrying speed without changing either contact.
+function approach(leg: Leg, contact: Frame, burst: boolean, counter: boolean, others: Runner[]) {
+  const { direction, speed, player } = leg;
+  const { top, acceleration } = runningProfile(player);
+  const at = contact, time = contact.t;
+  const room = Math.min((at.x - 0.6) / direction.x,
+    direction.y ? (direction.y > 0 ? at.y - 0.6 : 67.4 - at.y) / Math.abs(direction.y) : Infinity);
+  const jog = counter ? 2.3 : 1.55;
+  const peak = Math.min(burst ? top : speed + 1.6, Math.sqrt(Math.max(speed ** 2, acceleration * room)));
+  const steps = Math.ceil(time * 10);
+  const desired: number[] = [];
+  let v = speed, left = room;
+  const dt = time / steps;
+  for (let j = 1; j <= steps; j++) {
+    const target = j * dt < (peak - speed) / acceleration + (burst ? 1.1 : 0.35) ? peak : jog;
+    const safe = Math.sqrt(Math.max(0, 2 * acceleration * (left - v * dt)));
+    const prev = clamp(Math.min(target, safe), v - acceleration * dt, v + acceleration * dt);
+    left -= (v + prev) * dt / 2;
+    desired.push(prev);
+    v = prev;
+  }
+
+  // If the direct route meets a teammate, try approaching from either
+  // shoulder. The first touch and its velocity stay fixed in every trial.
+  let best = -1, route: Frame[] = [];
+  for (const angle of [0, 0.28, -0.28, 0.6, -0.6, 1, -1]) {
+    const heading = add(add(rest, direction, Math.cos(angle)), point(-direction.y, direction.x), Math.sin(angle));
+    let next = contact, clearance = 1.65;
+    const path: Frame[] = [];
+    for (const speed of desired) {
+      const velocity = changeVelocity(next.velocity!, add(rest, heading, speed), acceleration, dt);
+      const p = add(next, add(velocity, next.velocity!), -dt / 2);
+      next = frame((steps - path.length - 1) * dt, p, velocity);
+      if (p.x < 0 || p.x > 105 || p.y < 0 || p.y > 68) clearance = 0;
+      for (const other of others) clearance = Math.min(clearance, distance(p, sample(other.path, next.t)));
+      path.push(next);
+    }
+    if (clearance > best) { best = clearance; route = path; }
+    if (best >= 1.65) break;
+  }
+  return route.reverse();
 }
 
 function soloRun(end: Point, flank: number) {
@@ -129,6 +134,7 @@ export function planPlay(details: GoalDetails, attackers: Player[], scorer: Play
   const counter = buildup === "counterattack", fast = counter || buildup === "throughBall";
   const ball: Frame[] = [];
   const moves: Possession[] = [];
+  const receivers: { leg: Leg; runner: Runner; burst: boolean }[] = [];
   let parry: Frame | undefined;
   const legs: Leg[] = [];
   const forward = point(1, 0);
@@ -248,17 +254,29 @@ export function planPlay(details: GoalDetails, attackers: Player[], scorer: Play
     const release = time + hold;
     const cruise = giveAndGo ? release : long && leg.player === scorer ? 2.65 : fast ? 1.15
       : overlap && leg.player === assister ? 2 : firstTime && leg.player === scorer ? 1.05 : 0.5;
+    const carry = counter && !i && !dead && hold >= 3;
+    const openRun = situation === "openPlay" && !giveAndGo && !turnover && time > 0 && leg.player.role !== "GK";
+    const burst = fast || overlap && leg.player === assister || leg.player === scorer && (long || cross);
     const path = curve ? [
       ...runIn(time, curve[0], unit(curve[0].velocity!), length(curve[0].velocity!), 0.5),
       ...curve.slice(1).map(p => ({ ...p, t: time + p.t }))
-    ] : runIn(release, body, direction, speed, dead ? 0.21 : hold + cruise);
+    ] : openRun ? [frame(time, hold ? offset(receive, -ballLead) : body, add(rest, direction, speed)),
+      ...(hold ? [frame(release, body, add(rest, direction, speed))] : [])] : runIn(release, body, direction, speed, dead ? 0.21 : hold + cruise);
+    // The first counter carry has open grass. Accelerate over the same
+    // distance and duration, mirroring both velocities on the ball.
+    if (carry) {
+      const gain = runningProfile(leg.player).top * 0.86 - speed;
+      path[0].velocity = add(rest, direction, speed - gain);
+      path.at(-1)!.velocity = add(rest, direction, speed + gain);
+    }
     const repeat = tiki && moves.find(m => m.runner.id === leg.player.id);
     const runner = repeat ? repeat.runner : { ...leg.player, path };
     if (repeat) {
       runner.path.push(frame(time, offset(receive, -ballLead), add(rest, direction, speed)), path.at(-1)!);
     }
+    if (openRun && !repeat && !curve) receivers.push({ leg, runner, burst });
     moves.push({ runner, receive: time, release });
-    if (previous?.flightTime !== 0) ball.push({ ...frame(time, receive, curve?.[0].velocity), z: hold ? 0 : height,
+    if (previous?.flightTime !== 0) ball.push({ ...frame(time, receive, carry ? path[0].velocity : curve?.[0].velocity), z: hold ? 0 : height,
       arc: parry ? 0.32 : bounce ? 0.58 : previous?.arc, bend: previous?.bend,
       roll: previous && !bounce && !parry && (previous.arc ?? 0) < 0.5 ? 0.17 : 0 });
     // Straight carries only need endpoints. Mirror the runner's velocity on
@@ -266,11 +284,22 @@ export function planPlay(details: GoalDetails, attackers: Player[], scorer: Play
     if (curve) {
       for (const p of curve.slice(1, -1)) ball.push(frame(time + p.t, offset(p, ballLead), p.velocity));
     }
-    if (hold) ball.push({ ...frame(release, kick, curve?.at(-1)?.velocity), z: leg.player === scorer ? height : 0 });
+    if (hold) ball.push({ ...frame(release, kick, carry ? path.at(-1)!.velocity : curve?.at(-1)?.velocity), z: leg.player === scorer ? height : 0 });
     time = release;
   }
   // Give the scorer and assister priority in the label layout.
   if (giveAndGo && assister) moves[0].runner = moves.at(-1)!.runner;
   const players = [...new Set(moves.map(m => m.runner).reverse())];
+  for (const runner of players) {
+    const end = runner.path.at(-1)!;
+    const forward = counter ? Math.min(shot.x - end.x - 4, (time - end.t) * 3.6) : 4;
+    const follow = offset(end, forward, -flank * 2);
+    steer(runner.path, time, (t, p) => closeDown(p, follow, forward > 5 ? 5.8 : t < end.t + 0.4 ? 4 : 2),
+      runningProfile(runner));
+  }
+  for (const { leg, runner, burst } of receivers) {
+    const others = players.filter(p => p !== runner && p.path[0].t === 0);
+    runner.path.unshift(...approach(leg, runner.path[0], burst, counter, others));
+  }
   return { players, moves, shot, shotTime: time, ball, parry };
 }

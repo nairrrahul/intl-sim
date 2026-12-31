@@ -51,7 +51,7 @@ function pressurePath(pressure: readonly number[]) {
 }
 
 export default function MatchMomentumGraph({ match, hasExtraTime }: { match: PlayedMatch; hasExtraTime: boolean }) {
-  const gradient = useId();
+  const pressureClip = useId();
   const pressure = getMatchMomentum(match, hasExtraTime);
   const { kits, goals, cards } = match.goalInfo;
   const duration = pressure.length;
@@ -96,14 +96,14 @@ export default function MatchMomentumGraph({ match, hasExtraTime }: { match: Pla
             viewBox={`0 -1 ${duration} 2`} role="img"
             aria-label={`Estimated pressure over ${duration} minutes. ${match.home} above the line, ${match.away} below.`}>
             <defs>
-              <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-1" y2="1">
-                <stop stopColor={colors.home} />
-                <stop offset="50%" stopColor={colors.home} stopOpacity="0.7" />
-                <stop offset="50%" stopColor={colors.away} stopOpacity="0.7" />
-                <stop offset="100%" stopColor={colors.away} />
-              </linearGradient>
+              <clipPath id={pressureClip}>
+                <path d={pressurePath(pressure)} />
+              </clipPath>
             </defs>
-            <path d={pressurePath(pressure)} fill={`url(#${gradient})`} />
+            <g clipPath={`url(#${pressureClip})`}>
+              <rect y="-1" width={duration} height="1" fill={colors.home} />
+              <rect y="0" width={duration} height="1" fill={colors.away} />
+            </g>
           </svg>
           <div className="absolute inset-x-0 top-1/2 h-px bg-navy-200/70" />
           {markers.map(({ side, minute, goal, text }, i) => {

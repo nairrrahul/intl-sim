@@ -1,7 +1,8 @@
 ﻿import type { GoalDetails } from "../../engine/international/goalDetails";
 import type { RandomSource } from "../../engine/shared/random";
+import { spaceSupport } from "./spacing";
 import { add, attackDepth, clamp, closeDown, defenceDepth, delta, distance, frame, lanes, offset,
-  point, rest, sample, steer, unit, type Frame, type Player, type Point, type Runner } from "./motion";
+  point, rest, runningProfile, sample, steer, unit, type Frame, type Player, type Point, type Runner } from "./motion";
 
 export interface Possession {
   runner: Runner;
@@ -24,16 +25,9 @@ function makeSpace(target: Point, players: Runner[], t: number, gap: number) {
   return point(clamp(result.x, 1, 104), clamp(result.y, 1, 67));
 }
 
-// Close down from the shoulder opposite the outgoing lane. This leaves
-// room to release the pass before a clipped ball can get off the ground.
-function pressingSide(move: Possession, moves: Possession[], ball: Frame[]) {
-  const next = moves[moves.indexOf(move) + 1];
-  const from = sample(ball, move.release);
-  return next ? Math.sign(from.y - sample(ball, next.receive).y) || 1 : from.y > 34 ? -1 : 1;
-}
-
-export function moveTeams(players: Runner[], attackers: Player[], defenders: Player[], ball: Frame[],
-  moves: Possession[], situation: GoalDetails["situation"], shotTime: number, draw: RandomSource) {
+// Build attacking runs before fitting the defensive paths.
+export function planSupport(players: Runner[], attackers: Player[], defenders: Player[], ball: Frame[],
+  situation: GoalDetails["situation"], shotTime: number, draw: RandomSource, counter: boolean) {
   const open = situation === "openPlay", penalty = situation === "penalty";
   const shot = sample(ball, shotTime);
   const unused = (p: Player) => !players.some(r => r.side === p.side && r.id === p.id);
@@ -41,22 +35,10 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
   const others = [...backs, ...attackers.filter(unused)];
   const waiting = others.filter(p => p.role !== "GK").sort((a, b) =>
     nominalLane(a, attackers.includes(a) ? attackers : defenders) - nominalLane(b, attackers.includes(b) ? attackers : defenders));
-  const press = new Map<Player, Possession>();
-  // Hand pressure off to a local opponent on each pass. Leave a covering
-  // defender between the duel and the centre of goal.
-  if (open) {
-    for (const move of moves.slice().reverse()) {
-      if (move.runner.side !== attackers[0].side) continue;
-      const at = sample(move.runner.path, move.receive);
-      const cost = (p: Player) => Math.hypot(at.x - defenceDepth[p.role] + 5, at.y - 34 + nominalLane(p, defenders));
-      const marker = backs.filter(p => !press.has(p)).sort((a, b) => cost(a) - cost(b))[0];
-      if (marker) press.set(marker, move);
-    }
-  }
-  const cover = open ? backs.find(p => !press.has(p)) : undefined;
   const support = attackers.filter(p => unused(p) && p.role !== "GK")
     .sort((a, b) => attackDepth[b.role] - attackDepth[a.role])[0];
-  const lineX = clamp(Math.max(ball[0].x + 11, shot.x - 13), 58, 98);
+  const obstacles = players.slice();
+  const references: Runner[] = [];
   for (const p of others) {
     const defending = backs.includes(p);
     const lane = nominalLane(p, defending ? defenders : attackers) * (defending ? -1 : 1);
@@ -64,14 +46,31 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
     const depth = (defending ? defenceDepth : attackDepth)[p.role];
     const mode = draw();
     const lag = 0.14 + draw() * 0.15;
-    const assignment = press.get(p);
-    const inside = assignment ? pressingSide(assignment, moves, ball) : 1;
     const drift = mode < 0.3 ? -0.9 : mode < 0.61 ? 0 : 1.45;
     const home = point(depth - Math.max(0, 92 - ball[0].x) * 0.42 + draw() * 3 - 1.5, 34 + lane);
+    if (defending && open) {
+      const runner = { ...p, path: [] };
+      references.push(runner);
+      players.push(runner);
+      continue;
+    }
+    const profile = runningProfile(p);
+    const breaking = counter && !defending && p.role !== "GK";
+    const run = depth >= 80 ? 4.1 : depth >= 66 ? 2.7 : 1.3;
     function shape(t: number): Point {
       const b = sample(ball, t - lag);
       const shift = (b.y - 34) * (defending ? 0.42 : 0.23);
       if (p.role === "GK") return point(15, 34 + shift * 0.2);
+      if (breaking) {
+        const end = p === support ? shot.x - 5 : Math.min(shot.x - 6, depth + 1);
+        const progress = clamp((t - lag) / shotTime, 0, 1);
+        // The front line attacks the channels. Deeper players trail the
+        // break and keep a covering position behind the pass.
+        const lead = depth >= 80 ? 0.8 : 0.35;
+        const x = end - run * shotTime * (1 - progress - lead * progress * (1 - progress));
+        const y = p === support ? shot.y + (shot.y < 34 ? 6 : -6) : 34 + lane;
+        return point(x, y + shift);
+      }
       if (penalty) {
         const index = waiting.indexOf(p);
         const dy = (index - (waiting.length - 1) / 2) * 2;
@@ -89,42 +88,25 @@ export function moveTeams(players: Runner[], attackers: Player[], defenders: Pla
         }
         return offset(home, t * drift * 0.5);
       }
-      if (assignment && t <= assignment.release + lag) {
-        const { runner, receive, release } = assignment;
-        const carrier = sample(runner.path, t - lag);
-        // Close the gap as the pass arrives, then match the run.
-        const extra = clamp(receive - t, 0, 3);
-        const beaten = runner === players[0] && t > receive + 0.35;
-        const cushion = mode * mode * 2.4;
-        return offset(carrier, (beaten ? -0.6 : 1.55) + extra + cushion * 0.5,
-          inside * (1.4 + cushion + 0.45 * extra + 0.22 * Math.min(1, release - t)) + shift * 0.08);
-      }
       if (p === support) {
         const side = shot.y < 34 ? 1 : -1;
         return point(shot.x - 5 - Math.min(12, 2.7 * (shotTime - t)), shot.y + side * 5 + shift);
       }
-      if (p === cover) return point(Math.min(102, b.x + 5.2), 34 + (b.y - 34) * 0.8);
-      if (defending) {
-        const line = clamp(lineX + (b.x - ball[0].x) * 0.56, 55, 99);
-        return point(line + depth - 96 + (mode - 0.5) * 1.4, 34 + lane * 0.83 + shift);
-      }
-      return offset(home, drift * Math.min(t, 5), shift);
+      return offset(home, drift * Math.min(t, 5) + clamp(b.x - ball[0].x, -6, 24) * 0.45, shift);
     }
     const start = shape(0);
-    const startVelocity = assignment && assignment.receive < 0.6 ? assignment.runner.path[0].velocity : rest;
-    const path = [frame(0, penalty ? start : makeSpace(start, players, 0, 2.25), startVelocity)];
+    const startVelocity = breaking ? point(run * 0.85, 0) : rest;
+    const path = [frame(0, penalty ? start : makeSpace(start, obstacles, 0, 2.25), startVelocity)];
     steer(path, shotTime, (t, pos) => {
       if (penalty) return closeDown(pos, shape(t), 0.85);
-      const target = makeSpace(shape(t), players, t, assignment ? 1.95 : 2.7);
-      const velocity = closeDown(pos, target, assignment || p === cover ? 7.5 : defending ? 5.2 : 3.5);
-      if (assignment && t < assignment.release) {
-        const past = sample(assignment.runner.path, t - lag - 0.1);
-        const now = sample(assignment.runner.path, t - lag);
-        const chase = add(velocity, delta(past, now), assignment.runner === players[0] && t > assignment.receive ? 4 : 8);
-        return closeDown(pos, add(pos, chase, 0.8), 7.5);
-      }
-      return velocity;
-    });
-    players.push({ ...p, path });
+      const target = makeSpace(shape(breaking ? t + 0.55 : t), obstacles, t, 2.7);
+      return closeDown(pos, target, defending ? 5.2 : breaking || p === support ? profile.top : 4.6);
+    }, open ? profile : undefined);
+    if (!defending && !penalty && p.role !== "GK") spaceSupport(path, obstacles);
+    const runner = { ...p, path };
+    players.push(runner);
+    obstacles.push(runner);
+    if (defending) references.push(runner);
   }
+  return references;
 }

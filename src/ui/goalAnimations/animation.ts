@@ -6,7 +6,8 @@ import { add, clamp, closeDown, delta, distance, frame, lanes, offset, point, re
   type Frame, type Runner } from "./motion";
 import { liftBlockedPasses, planPlay, shotPace } from "./play";
 import { directFreeKick } from "./freeKick";
-import { moveTeams } from "./movement";
+import { planSupport } from "./movement";
+import { planDefence, type Defence } from "./defence";
 export { lineup };
 export { sample, type Point } from "./motion";
 
@@ -25,6 +26,7 @@ export interface GoalAnimation {
   freeKickFlight?: "over" | "around" | "under";
   wallTime?: number;
   contacts?: { id: string; receive?: number; release: number }[];
+  defence?: Defence;
   duration: number;
 }
 
@@ -37,7 +39,7 @@ export function sampleOnPitch(animation: GoalAnimation, path: Frame[], time: num
 
 const cache = new WeakMap<GoalEvent, GoalAnimation>();
 
-function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalInfo, seed: number): GoalAnimation | null {
+function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalInfo, seed: number, advantage: number): GoalAnimation | null {
   const draw = seededRandom(seed);
   const attackers = lineup(info, goal.side, goal.minute);
   const defenders = lineup(info, goal.side === "home" ? "away" : "home", goal.minute);
@@ -76,12 +78,6 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     frame(goalTime + 0.6, offset(target, 0.9, -targetSide * 0.35)),
     { ...frame(goalTime + 1, offset(target, 0.6, -targetSide * 0.6)), arc: 0.25 });
 
-  for (const { runner, release } of moves) {
-    const end = runner.path.at(-1)!;
-    const follow = offset(end, 4, -flank * 2);
-    steer(runner.path, shotTime, (t, p) => closeDown(p, follow, t < release + 0.4 ? 4 : 2));
-  }
-
   const diveTime = parry ? parry.t - 0.44 : shotTime + (penalty ? 0.01 : 0.12);
   if (keeper && parry) {
     const stop = offset(parry, 0.22, -flank * 0.62);
@@ -104,14 +100,15 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     path.push(frame(diveTime, ready, rest), frame(diveTime + 0.56, save, rest), frame(duration, save, rest));
     players.push({ ...keeper, path });
   }
-  moveTeams(players, attackers, defenders, ball, moves, situation, shotTime, draw);
-  liftBlockedPasses(ball, moves, players);
+  const support = planSupport(players, attackers, defenders, ball, situation, shotTime, draw,
+    details.buildup === "counterattack");
 
   const celebrate = point(Math.min(103, shot.x + 5), shot.y - flank * 6);
   const teammates = players.filter(p => p.side === goal.side && p !== players[0] && p.role !== "GK");
   const proximity = (p: Runner) => distance(p.path.at(-1)!, celebrate);
   teammates.sort((a, b) => proximity(a) - proximity(b));
   for (const p of players) {
+    if (!penalty && support.includes(p)) continue;
     if (p.path.at(-1)!.t >= duration) continue;
     const join = teammates.indexOf(p);
     const leader = p === players[0];
@@ -129,10 +126,14 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
       return rest;
     });
   }
+  const defendingSide = goal.side === "home" ? "away" : "home";
+  const defence = penalty ? undefined : planDefence(players, support, info.startingPositions?.[defendingSide] ?? [],
+    moves, ball, details, shotTime, duration, advantage, seededRandom(seed ^ 0x769148ab));
+  liftBlockedPasses(ball, moves, players);
   const contacts = moves.map(({ runner, receive, release }, i) => ({
     id: runner.id, receive: i || situation === "openPlay" ? receive : undefined, release
   }));
-  return { players, ball, contacts, shotTime, goalTime, finish, duration, attacksLeft,
+  return { players, ball, contacts, shotTime, goalTime, finish, duration, attacksLeft, defence,
     viewHeight: penalty ? 32 : situation === "corner" ? 42 : 40,
     // Frame corners halfway between the flag and goal to keep both posts visible.
     lateralFollow: situation === "corner" ? 0.5 : 0.68 };
@@ -148,7 +149,9 @@ export function getGoalAnimation(match: InternationalMatch, goal: GoalEvent): Go
   if (cached) return cached;
   const identity = [match.home, match.away, match.kind, match.windowInfo?.windowYear, match.windowInfo?.windowId,
     info.goals.indexOf(goal), goal.side, goal.minute, goal.scorerId, goal.assistId].join("|");
-  const animation = buildAnimation(goal, goal.details, info, seedFromString(identity));
+  const ratings = match.matchChangeInfo;
+  const difference = ratings ? ratings.homeOverallBefore - ratings.awayOverallBefore : info.overallDifference ?? 0;
+  const animation = buildAnimation(goal, goal.details, info, seedFromString(identity), goal.side === "home" ? -difference : difference);
   if (animation) cache.set(goal, animation);
   return animation;
 }

@@ -4,10 +4,11 @@ import { generateGoalDetails } from "../../src/engine/international/goalDetails"
 import type { Position } from "../../src/engine/players/types";
 import type { GoalEvent } from "../../src/engine/international/types";
 import { withRandomSource } from "../../src/engine/shared/random";
-import { getGoalAnimation, sample, sampleOnPitch } from "../../src/ui/goalAnimations/animation";
-import { distance, point } from "../../src/ui/goalAnimations/motion";
+import { getGoalAnimation, sample, sampleOnPitch, type GoalAnimation } from "../../src/ui/goalAnimations/animation";
+import { distance, point, runningProfile } from "../../src/ui/goalAnimations/motion";
 import { replayEvents } from "../../src/ui/goalAnimations/replayEvents";
 import { getShootout, KICK_SECONDS } from "../../src/ui/goalAnimations/shootout";
+import { spaceRuns } from "../../src/ui/goalAnimations/spacing";
 
 function checkPitchEnds() {
   const match = createMatch("ESP", "ENG", "friendly");
@@ -74,6 +75,53 @@ function checkFreeKicks() {
   assert.deepEqual(sizes, new Set([1, 2, 3, 4, 5]));
 }
 
+function checkMarkerStops() {
+  // The assigned slot is occupied at the shot. The marker should settle
+  // alongside the stationary attacker, even during a long celebration.
+  const path = Array.from({ length: 31 }, (_, i) => ({ t: i / 10, x: 68 + i * 0.4, y: 34 }));
+  const attacker = { t: 0, x: 80, y: 34 };
+  spaceRuns([path], [{ id: "forward", side: "home", role: "ST", path: [attacker] }],
+    [{ t: 0, x: 90, y: 34 }], 3, 7);
+  let travel = 0;
+  for (let i = 1; i < path.length; i++) {
+    assert.ok(distance(path[i], attacker) >= 1.3);
+    if (path[i - 1].t >= 3.5) travel += distance(path[i - 1], path[i]);
+  }
+  assert.ok(distance(path.at(-1)!, attacker) < 3, "Marker abandoned his assignment");
+  assert.ok(travel < 1, "Marker kept circling a stationary attacker");
+}
+
+function checkDefence(clip: GoalAnimation) {
+  const { players, defence, contacts, goalTime } = clip;
+  assert.ok(defence && contacts);
+  const defending = players.filter(p => p.side !== players[0].side && p.role !== "GK");
+  for (const event of defence.press) {
+    if (!event.id) continue;
+    assert.ok(defending.some(p => p.id === event.id));
+    assert.notEqual(event.id, event.cover);
+  }
+  for (const p of players) {
+    if (p.role === "GK") continue;
+    const { top } = runningProfile(p);
+    for (let t = 0.1; t <= clip.shotTime; t += 0.1) {
+      const a = sample(p.path, t - 0.1), b = sample(p.path, t);
+      assert.ok(distance(a, b) <= top * 0.1 + 1e-6, "Player exceeded sprint speed");
+      if (t < 0.2) continue;
+      const prev = sample(p.path, t - 0.2);
+      assert.ok(Math.hypot(b.x - 2 * a.x + prev.x, b.y - 2 * a.y + prev.y) <= 0.052,
+        "Player accelerated or turned too abruptly");
+    }
+  }
+  for (let t = 0; t <= goalTime; t += 0.05) {
+    const positions = players.map(p => sample(p.path, t));
+    for (const defender of defending) {
+      const pos = positions[players.indexOf(defender)];
+      assert.ok(positions.every(other => other === pos || distance(pos, other) >= 1),
+        "Defender ran through another player");
+    }
+  }
+}
+
 function checkSequences() {
   const positions: Position[] = ["GK", "LB", "CB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"];
   const seen = new Set<string>();
@@ -94,6 +142,24 @@ function checkSequences() {
     const clip = withRandomSource(failDraw, () => getGoalAnimation(match, goal));
     assert.ok(clip?.contacts);
     assert.deepEqual(clip, getGoalAnimation(saved, saved.goalInfo.goals[0]));
+    if (details.situation === "openPlay" || details.situation === "corner" || details.situation === "indirectFreeKick")
+      checkDefence(clip);
+    else assert.equal(clip.defence, undefined);
+    if (type === "counterattack" || type === "pressTurnover") assert.equal(clip.defence?.scheme, "recovery");
+    if (type === "throughBall") {
+      for (const [difference, expected] of [[15, "low"], [-15, "high"], [0, "mid"]] as const) {
+        const copy = structuredClone(match);
+        copy.goalInfo!.overallDifference = difference;
+        const replay = getGoalAnimation(copy, copy.goalInfo!.goals[0])!;
+        assert.equal(replay.defence?.scheme, expected);
+        assert.deepEqual(replay.contacts, clip.contacts);
+        assert.equal(replay.goalTime, clip.goalTime);
+        // Celebration spacing after the goal depends on all players' final positions.
+        const attack = (c: GoalAnimation) => c.players.filter(p => p.side === goal.side)
+          .map(p => p.path.filter(f => f.t <= c.goalTime));
+        assert.deepEqual(attack(replay), attack(clip));
+      }
+    }
     assert.equal(clip.players.length, 22);
     assert.equal(new Set(clip.players.map(p => p.id)).size, 22);
     assert.equal(clip.contacts.at(-1)?.id, goal.scorerId);
@@ -135,6 +201,13 @@ function checkSequences() {
     if (details.buildup === "counterattack") {
       assert.ok(clip.ball[0].x < 52.5 && distance(clip.ball[0], clip.ball[1]) >= 16.99);
       assert.ok(passes.length >= 2 && passes.length <= 3 && passes.every(x => x > 0));
+      const scorer = clip.players[0].path;
+      assert.ok(distance(scorer[0], sample(scorer, 1)) > 1, "Striker waited for the last pass");
+      assert.ok(scorer.some(p => p.t < clip.contacts!.at(-1)!.receive! &&
+        p.velocity && Math.hypot(p.velocity.x, p.velocity.y) > 7), "No run in behind");
+      const carry = clip.contacts[0].release;
+      assert.ok(distance(sample(clip.ball, carry - 0.2), sample(clip.ball, carry)) >
+        distance(clip.ball[0], sample(clip.ball, 0.2)), "Counter carry did not accelerate");
     }
     if (type === "tikiTaka") {
       assert.ok(passes.length >= 4 && passes.length <= 7 && passes.at(-1)! > 0);
@@ -161,6 +234,7 @@ function checkSequences() {
 export function checkGoalAnimations() {
   checkPitchEnds();
   checkFreeKicks();
+  checkMarkerStops();
   checkSequences();
   const match = createMatch("ESP", "ENG", "friendly");
   const info = match.goalInfo = createGoalInfo(0, 1);
