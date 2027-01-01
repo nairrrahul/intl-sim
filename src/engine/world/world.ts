@@ -49,6 +49,7 @@ export interface World {
   groupDrawRequests: DrawRequest[];
   realLifeGroups: boolean;
   realAfconQualifying: boolean;
+  noRankingPointsOnKnockoutLoss: boolean;
   /** Whether future newgen intakes receive randomly selected superstar boosts. */
   superstarRegens: boolean;
   extraRegens: ExtraRegensSettings;

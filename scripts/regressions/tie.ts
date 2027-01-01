@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { playSquadMatch } from "../../src/engine/arena/matches";
 import { SEASON_START_YEAR } from "../../src/engine/config";
-import { clearMatchRig, createMatch, getMatchWinner, playoffCompetition, setMatchRig } from "../../src/engine/international/matchInfo";
+import { clearMatchRig, createMatch, finalsCompetition, getMatchWinner, playoffCompetition, setMatchRig } from "../../src/engine/international/matchInfo";
 import { playMatch } from "../../src/engine/international/matchResolution";
 import { createInternationalState } from "../../src/engine/international/state";
 import { getMatchInteractionTargets } from "../../src/ui/components/matchInteractions";
@@ -48,8 +48,42 @@ function checkShootoutEnd() {
   }
 }
 
+function checkKnockoutRankings() {
+  const state = createInternationalState();
+  const worldCup = finalsCompetition("worldCup", SEASON_START_YEAR, { stage: "knockout", knockoutMatchId: "QF1" });
+  const euro = finalsCompetition("euro", SEASON_START_YEAR, { stage: "knockout" });
+  const group = finalsCompetition("euro", SEASON_START_YEAR, { stage: "group" });
+  const playoff = playoffCompetition("euro", SEASON_START_YEAR, { stage: "playoff" });
+
+  function play(kind: string, competitionInformation: typeof worldCup, homeGoals: number, awayGoals: number,
+    enabled = true, awayPoints = 1500) {
+    state.nations.FRA.points = 1500;
+    state.nations.GER.points = awayPoints;
+    const match = createMatch("FRA", "GER", kind, { competitionInformation });
+    match.rigged = { homeGoals, awayGoals };
+    // For a tied score, the home side converts every penalty and the away side misses.
+    let kick = 0;
+    withRandomSource(() => kick++ % 2 ? 0.99 : 0, () =>
+      playMatch(state, match, { noRankingPointsOnKnockoutLoss: enabled }));
+    const { homeChange, awayChange } = match.goalInfo!;
+    assert.equal(state.nations.FRA.points, 1500 + homeChange);
+    assert.equal(state.nations.GER.points, awayPoints + awayChange);
+    return [homeChange, awayChange];
+  }
+
+  assert.deepEqual(play("worldCupKnockout", worldCup, 1, 0, false), [30, -30]);
+  assert.deepEqual(play("worldCupKnockout", worldCup, 1, 0), [30, 0]);
+  assert.deepEqual(play("euroKnockout", euro, 0, 1), [0, 20]);
+  assert.deepEqual(play("euroGroup", group, 1, 0), [17.5, -17.5]);
+  assert.deepEqual(play("euroQualifier", playoff, 1, 0), [12.5, -12.5]);
+  const [winner, loser] = play("euroKnockout", euro, 1, 1, false, 1700);
+  assert.ok(loser < 0);
+  assert.deepEqual(play("euroKnockout", euro, 1, 1, true, 1700), [winner, 0]);
+}
+
 export function checkTie() {
   checkShootoutEnd();
+  checkKnockoutRankings();
   const state = createInternationalState();
   const team1 = "USA", team2 = "MEX";
   function leg(number: 1 | 2, home: string, away: string, homeGoals: number) {

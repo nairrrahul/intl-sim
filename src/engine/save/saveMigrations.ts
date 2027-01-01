@@ -24,6 +24,7 @@ function backfillWorldDefaults(world: World): void {
   world.groupDrawRequests ??= [];
   world.realLifeGroups ??= true;
   world.realAfconQualifying ??= false;
+  world.noRankingPointsOnKnockoutLoss ??= false;
   world.superstarRegens ??= true;
   world.extraRegens ??= createExtraRegensSettings();
   world.matchModalOptions ??= createMatchModalOptions();

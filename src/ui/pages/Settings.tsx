@@ -17,6 +17,7 @@ export default function Settings() {
   const { world } = useGame();
   const setRealLifeGroups = useGameStore(state => state.setRealLifeGroups);
   const setRealAfconQualifying = useGameStore(state => state.setRealAfconQualifying);
+  const setNoRankingPointsOnKnockoutLoss = useGameStore(state => state.setNoRankingPointsOnKnockoutLoss);
   const setGodMode = useGameStore(state => state.setGodMode);
   const setSuperstarRegens = useGameStore(state => state.setSuperstarRegens);
   const setMatchModalOption = useGameStore(state => state.setMatchModalOption);
@@ -97,6 +98,21 @@ export default function Settings() {
               <div className="p-4">
                 <RealAfconQualifyingToggle checked={world.realAfconQualifying} onChange={setRealAfconQualifying} />
               </div>
+              <label className="flex cursor-pointer items-start gap-3 p-4">
+                <input
+                  type="checkbox"
+                  className="mt-1 accent-accent-yellow"
+                  checked={world.noRankingPointsOnKnockoutLoss}
+                  onChange={event => setNoRankingPointsOnKnockoutLoss(event.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-semibold">No Ranking Points on Knockout Loss</span>
+                  <span className="block text-xs text-navy-300">
+                    Teams lose no ranking points for knockout defeats at tournaments like the World Cup and EUROs.
+                    Winners earn points as usual.
+                  </span>
+                </span>
+              </label>
               <label className="flex cursor-pointer items-start gap-3 p-4">
                 <input
                   type="checkbox"

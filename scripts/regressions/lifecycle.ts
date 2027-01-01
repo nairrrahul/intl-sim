@@ -208,6 +208,10 @@ function checkStoreRevisions() {
     assert.notEqual(loaded.game?.world, started.world);
     assert.equal(loaded.game?.revision, 0);
     assert.deepEqual(observed, [1, 2, 3, 4, 5, 0]);
+    assert.equal(loaded.game?.world.noRankingPointsOnKnockoutLoss, false);
+    assert.equal(store.setNoRankingPointsOnKnockoutLoss(true).changed, true);
+    assert.equal(store.setNoRankingPointsOnKnockoutLoss(true).changed, false);
+    assert.equal(useGameStore.getState().game?.world.noRankingPointsOnKnockoutLoss, true);
   } finally {
     unsubscribe();
   }

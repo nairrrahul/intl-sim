@@ -149,6 +149,7 @@ export function validateResumableWorld(world: World): void {
     new Set(requests.map(r => r.stage)).size === requests.length, "group draw requests");
   requireSaveData(typeof world.realAfconQualifying === "boolean" &&
     state.afcon.qualifyingEditions.every(edition => typeof edition.hostsInGroups === "boolean"), "AFCON qualifying format");
+  requireSaveData(typeof world.noRankingPointsOnKnockoutLoss === "boolean", "knockout ranking points setting");
   requireSaveData(isRecord(world.nationKitOverrides) &&
     Object.values(world.nationKitOverrides).every(isValidNationKits), "national team kits");
   const options = world.matchModalOptions;

@@ -21,7 +21,7 @@ export function resultValue(outcome: MatchOutcome, shootout = false): number {
 
 /**
  * P = P_before + I * (W - We). Returns the change for one team.
- * `noPointLoss` implements the rule that teams cannot lose points in World Cup knockout matches.
+ * `noPointLoss` prevents deductions while preserving any points earned in a shootout.
  */
 export function rankingPointChange(
   points: number,

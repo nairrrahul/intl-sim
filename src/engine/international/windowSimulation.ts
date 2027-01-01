@@ -191,8 +191,13 @@ function playRound(
       };
     }
 
-    playMatch(state, match, home.overall - prepared.sides.home.penalty, away.overall - prepared.sides.away.penalty,
-      world.nationKitOverrides, prepared);
+    playMatch(state, match, {
+      homeOverall: home.overall - prepared.sides.home.penalty,
+      awayOverall: away.overall - prepared.sides.away.penalty,
+      overrides: world.nationKitOverrides,
+      prepared,
+      noRankingPointsOnKnockoutLoss: world.noRankingPointsOnKnockoutLoss
+    });
     if (youth) match.goalInfo!.overallDifference = home.overall - away.overall;
     if (!youth) rankings.update(match.home, match.away);
     match.goalInfo!.startingPositions = { home: home.positions, away: away.positions };

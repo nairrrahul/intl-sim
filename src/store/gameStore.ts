@@ -50,6 +50,7 @@ interface GameStore {
   toggleShortlist: (playerId: string) => ActionResult;
   setRealLifeGroups: (enabled: boolean) => ActionResult;
   setRealAfconQualifying: (enabled: boolean) => ActionResult;
+  setNoRankingPointsOnKnockoutLoss: (enabled: boolean) => ActionResult;
   setSuperstarRegens: (enabled: boolean) => ActionResult;
   setMatchModalOption: (key: keyof MatchModalOptions, enabled: boolean) => ActionResult;
   setExtraRegens: (enabled: boolean) => ActionResult;
@@ -146,6 +147,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     setRealAfconQualifying: enabled => act(({ world }) => {
       const changed = world.realAfconQualifying !== enabled;
       world.realAfconQualifying = enabled;
+      return { ok: true, changed };
+    }, true),
+    setNoRankingPointsOnKnockoutLoss: enabled => act(({ world }) => {
+      const changed = world.noRankingPointsOnKnockoutLoss !== enabled;
+      world.noRankingPointsOnKnockoutLoss = enabled;
       return { ok: true, changed };
     }, true),
     setSuperstarRegens: enabled => act(game => {

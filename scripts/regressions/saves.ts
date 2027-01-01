@@ -138,7 +138,7 @@ export function checkLegacySaves(game: Game) {
     nationCode: newNation, age: player.age, year: legacyWorld.year, rule: "manual"
   };
   Object.assign(legacyWorld, {
-    realLifeGroups: undefined, realAfconQualifying: undefined, matchModalOptions: undefined,
+    realLifeGroups: undefined, realAfconQualifying: undefined, noRankingPointsOnKnockoutLoss: undefined, matchModalOptions: undefined,
     associationChanges: undefined, superstarRegens: undefined, extraRegens: undefined, nationKitOverrides: undefined
   });
   Object.assign(legacyWorld.international, { fixedCompetitionHosts: undefined, olympics: undefined });
@@ -162,6 +162,7 @@ export function checkLegacySaves(game: Game) {
   assert.equal(upgraded.world.superstarRegens, true);
   assert.equal(upgraded.world.realLifeGroups, true);
   assert.equal(upgraded.world.realAfconQualifying, false);
+  assert.equal(upgraded.world.noRankingPointsOnKnockoutLoss, false);
   assert.equal(upgraded.world.extraRegens.enabled, false);
   assert.equal(upgraded.world.extraRegens.nationCodes.length, 11);
   assert.deepEqual(upgraded.world.nationKitOverrides, {});
@@ -174,7 +175,9 @@ export function checkLegacySaves(game: Game) {
   });
   upgraded.world.matchModalOptions.viewAllSubstitutions = true;
   upgraded.world.matchModalOptions.generateMatchMomentumGraph = true;
+  upgraded.world.noRankingPointsOnKnockoutLoss = true;
   const reloaded = gameFromSave(parseSaveText(createVerifiedSave(upgraded).json));
+  assert.equal(reloaded.world.noRankingPointsOnKnockoutLoss, true);
   assert.deepEqual(reloaded.world.matchModalOptions, upgraded.world.matchModalOptions);
   assert.deepEqual(reloaded.world.associationChanges, upgraded.world.associationChanges);
   assert.ok(simulateNextMatchday(reloaded).ok, "The upgraded v2 save should resume");

@@ -237,9 +237,17 @@ function recordKnockoutWinner(state: InternationalState, match: InternationalMat
 // Playing a match
 // ---------------------------------------------------------------------------
 
+interface PlayMatchOptions {
+  homeOverall?: number;
+  awayOverall?: number;
+  overrides?: NationKitOverrides;
+  prepared?: ReturnType<typeof planMatch<Player>>;
+  noRankingPointsOnKnockoutLoss?: boolean;
+}
+
 /** Plays one fixture: simulates it, updates both nations' ranking points and records its result. */
-export function playMatch(state: InternationalState, match: InternationalMatch, homeOverall?: number, awayOverall?: number,
-  overrides?: NationKitOverrides, prepared?: ReturnType<typeof planMatch<Player>>): void {
+export function playMatch(state: InternationalState, match: InternationalMatch, options: PlayMatchOptions = {}): void {
+  const { homeOverall, awayOverall, overrides, prepared } = options;
   const home = state.nations[match.home];
   const away = state.nations[match.away];
   const category = matchTeamCategory(match);
@@ -270,8 +278,13 @@ export function playMatch(state: InternationalState, match: InternationalMatch, 
   // Youth matches do not affect the senior world rankings (their changes stay 0).
   if (!youth) {
     const importance = MATCH_IMPORTANCE[match.kind];
-    const homeChange = rankingPointChange(home.points, away.points, importance, homeOutcome, { shootout: shootoutDecidesMatch });
-    const awayChange = rankingPointChange(away.points, home.points, importance, awayOutcome, { shootout: shootoutDecidesMatch });
+    const protectLoser = options.noRankingPointsOnKnockoutLoss && getFinals(match)?.stage === "knockout";
+    const homeChange = rankingPointChange(home.points, away.points, importance, homeOutcome, {
+      shootout: shootoutDecidesMatch, noPointLoss: protectLoser && homeOutcome === "loss"
+    });
+    const awayChange = rankingPointChange(away.points, home.points, importance, awayOutcome, {
+      shootout: shootoutDecidesMatch, noPointLoss: protectLoser && awayOutcome === "loss"
+    });
     home.points = round2(home.points + homeChange);
     away.points = round2(away.points + awayChange);
     goalInfo.homeChange = round2(homeChange);
