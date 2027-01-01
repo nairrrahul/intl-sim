@@ -100,6 +100,10 @@ export function generateGoalDetails(goal: GoalEvent, position: Position, assistP
   // Distances are metres from the goal line, offsets from the centre of goal.
   const between = (min: number, max: number) => min + (max - min) * draw();
   const central = (width: number) => (draw() + draw() - 1) * width;
+  // Choose which side of the box line the run ends on before sampling
+  // the finish. This keeps the occasional early shot from the full range.
+  const runDistance = (outsideChance: number, min: number, max: number) =>
+    draw() < outsideChance ? between(16.5, max) : between(min, 16.5);
   let distance: number, offset: number;
   if (situation === "directFreeKick" || variant === "longShot") {
     const bearing = between(-0.77, 0.77);
@@ -110,7 +114,11 @@ export function generateGoalDetails(goal: GoalEvent, position: Position, assistP
   } else if (delivery) {
     distance = between(3, 15); offset = central(11);
   } else if (buildup === "throughBall" || buildup === "counterattack") {
-    distance = between(5, 20); offset = central(16);
+    distance = runDistance(buildup === "throughBall" ? 0.11 : 0.135, 5, 20);
+    offset = central(16);
+  } else if (buildup === "individualPlay") {
+    distance = runDistance(0.2, 4, 30);
+    offset = central(19);
   } else {
     distance = draw() < 0.2 ? between(18, 30) : between(4, 18);
     offset = central(19);

@@ -129,8 +129,8 @@ function passingLane(path: Frame[], ball: Frame[], shotTime: number) {
   let i = 0;
   return path.map(({ t }) => {
     while (i < ball.length - 1 && ball[i].t < t) i++;
-    // A delivery has a flight or roll into the next contact. During
-    // carries the player's own clearance already protects the ball.
+    // Protect deliveries and first touches that roll ahead of the runner.
+    // The player's own clearance covers close control.
     if (!i || t > shotTime || ball[i].arc === undefined && ball[i].roll === undefined) return pointAway;
     const pos = sample(ball, t);
     return pos.z < 1.7 ? pos : pointAway;

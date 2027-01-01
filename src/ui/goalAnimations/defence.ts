@@ -166,23 +166,33 @@ function recoverTurnover(move: Possession, attackers: Runner[], ball: Frame[], d
   ball[1].velocity = path[1].velocity;
 }
 
-export function planDefence(players: Runner[], defenders: Runner[], roles: readonly (Position | null)[],
-  moves: Possession[], ball: Frame[], details: GoalDetails, shotTime: number, duration: number,
-  advantage: number, draw: RandomSource): Defence {
-  const slots = formation(defenders, roles);
+// Pick the shape of the break before timing either side of the final pass.
+export function defenceSetup(details: GoalDetails, advantage: number, draw: RandomSource) {
   const threshold = 7 + draw() * 3;
   const scheme: Scheme = details.buildup === "counterattack" || details.variant === "pressTurnover" ? "recovery"
     : advantage < -threshold ? "low" : advantage > threshold ? "high" : "mid";
+  const delay = 0.2 + draw() * 0.1;
+  const error = failure(details, draw);
+  const lag = 0.5 + 0.2 * draw();
+  const through = details.buildup === "throughBall" && details.variant !== "oneTwo";
+  const route = draw();
+  const behind = through && route < 0.5 || details.buildup === "counterattack" && route < 0.28;
+  const channel = through && !behind && route < 0.85;
+  return { scheme, delay, error, lag, behind, channel };
+}
+
+export function planDefence(players: Runner[], defenders: Runner[], roles: readonly (Position | null)[],
+  moves: Possession[], ball: Frame[], details: GoalDetails, shotTime: number, duration: number,
+  setup: ReturnType<typeof defenceSetup>): Defence {
+  const { scheme, delay, error, lag, behind, channel } = setup;
+  const slots = formation(defenders, roles);
   const plan: Defence = { scheme, press: [] };
   if (!slots.length) return plan;
   const scorer = players[0];
   const attackers = players.filter(p => p.side === scorer.side && p.role !== "GK");
   if (moves[0].runner.side !== scorer.side) recoverTurnover(moves[0], attackers, ball, duration);
-  const delay = 0.2 + draw() * 0.1;
   const delivery = moves.at(-2)?.release ?? 0;
-  const error = failure(details, draw);
   const lineError = error === "steppedOut" || error === "slowLine";
-  const lag = 0.5 + 0.2 * draw();
   const setPiece = details.situation !== "openPlay";
   const others = attackers.filter(p => p !== moves.at(-2)?.runner);
   const steps = Math.ceil(shotTime * 10);
@@ -194,10 +204,6 @@ export function planDefence(players: Runner[], defenders: Runner[], roles: reado
   const freeLine = Math.max(88, startRun.x + 1.6);
   // Match the defence to the space the final pass attacks. A recovering
   // line has time to turn, but the runner already has a flying start.
-  const through = details.buildup === "throughBall" && details.variant !== "oneTwo";
-  const route = draw();
-  const behind = through && route < 0.5 || counter && route < 0.28;
-  const channel = through && !behind && route < 0.85;
   const releaseLine = startRun.x + (behind ? 1.55 : 3.2);
   const receiveLine = Math.max(releaseLine, collect.x + (behind ? -3.6 : 0.5));
   const breakTime = moves[0].release + delay;

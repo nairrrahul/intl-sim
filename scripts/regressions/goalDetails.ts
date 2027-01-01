@@ -4,7 +4,29 @@ import type { GoalEvent } from "../../src/engine/international/types";
 import { seededRandom, withRandomSource } from "../../src/engine/shared/random";
 import { serializeGraph, deserializeGraph } from "../../src/engine/save/graphSerializer";
 
+function checkRunFinishes() {
+  const runs = {
+    throughBall: { total: 0, outside: 0, target: 0.11 },
+    counterattack: { total: 0, outside: 0, target: 0.135 },
+    individualPlay: { total: 0, outside: 0, target: 0.2 }
+  };
+  for (let i = 0; i < 10000; i++) {
+    const goal: GoalEvent = { minute: 30, side: "home", scorerId: String(i), assistId: "midfielder" };
+    for (const position of ["ST", "LW"] as const) {
+      const { buildup, shotLocation } = generateGoalDetails(goal, position, "CM");
+      if (buildup !== "throughBall" && buildup !== "counterattack" && buildup !== "individualPlay") continue;
+      const run = runs[buildup];
+      run.total++;
+      if (shotLocation.x * 1.05 < 88.5 || Math.abs(shotLocation.y * 0.68 - 34) > 20.16) run.outside++;
+    }
+  }
+  for (const [type, { total, outside, target }] of Object.entries(runs)) {
+    assert.ok(Math.abs(outside / total - target) < 0.02, `${type} finished outside the box ${outside}/${total} times`);
+  }
+}
+
 export function checkGoalDetails() {
+  checkRunFinishes();
   const goal: GoalEvent = { minute: 30, side: "home", scorerId: "striker", assistId: "winger" };
   const rng = seededRandom(42), control = seededRandom(42);
   const details = withRandomSource(rng, () => generateGoalDetails(goal, "ST"));

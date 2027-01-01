@@ -71,7 +71,8 @@ function runIn(t: number, end: Point, direction: Point, speed: number, cruise: n
 // Plan backwards from the first touch. A receiver can sprint into space
 // and ease down to carrying speed without changing either contact.
 function approach(leg: Leg, contact: Frame, burst: boolean, counter: boolean, others: Runner[]) {
-  const { direction, speed, player } = leg;
+  const { direction, player } = leg;
+  const speed = length(contact.velocity!);
   const { top, acceleration } = runningProfile(player);
   const at = contact, time = contact.t;
   const room = Math.min((at.x - 0.6) / direction.x,
@@ -123,7 +124,7 @@ function soloRun(end: Point, flank: number) {
 }
 
 export function planPlay(details: GoalDetails, attackers: Player[], scorer: Player, assister: Player | undefined, victim: Player | undefined,
-  flank: number, draw: RandomSource) {
+  flank: number, intoSpace: boolean, draw: RandomSource) {
   const { situation, buildup, finish, shotLocation, variant } = details;
   const shot = point(shotLocation.x * 1.05, shotLocation.y * 0.68);
   const height = finish === "header" ? 1.95 : finish === "volley" ? 0.9 : 0;
@@ -255,7 +256,8 @@ export function planPlay(details: GoalDetails, attackers: Player[], scorer: Play
   }
 
   for (const [i, leg] of legs.entries()) {
-    const { kick, direction, speed, hold, dead } = leg;
+    const { kick, direction, dead } = leg;
+    let { speed, hold } = leg;
     const previous = legs[i - 1];
     const body = dead || !hold ? add(kick, direction, -ballLead)
       : offset(kick, leg.player.side === scorer.side ? -ballLead : ballLead);
@@ -278,21 +280,36 @@ export function planPlay(details: GoalDetails, attackers: Player[], scorer: Play
       const metres = distance(previous.kick, receive);
       time += previous.flightTime ?? (previous.flightSpeed ? metres / previous.flightSpeed : passTime(metres, 0.9 + draw() * 0.2));
     }
+    const openRun = (situation === "openPlay" || indirect) && !giveAndGo && !turnover && time > 0 && leg.player.role !== "GK";
+    const carry = counter && !dead && hold >= 3;
+    let gain = 0, push: number | undefined;
+    if (openRun && fast && !tiki && !long && (leg.player !== scorer || intoSpace)) {
+      // Keep the planned touches, retiming the run between them. A square
+      // pass or a quick layoff leaves less room to take the ball in stride.
+      const metres = speed * hold;
+      const pass = unit(delta(previous.kick, receive));
+      const alignment = pass.x * direction.x + pass.y * direction.y;
+      const space = carry ? 1 : clamp(alignment / 0.8, 0, 1) * clamp((metres - 1.5) / 2.5, 0, 1);
+      const { top } = runningProfile(leg.player);
+      const target = top * (counter ? 0.87 : 0.93);
+      gain = carry ? 0.035 * top : 0;
+      speed += space * Math.max(0, target - speed) + gain;
+      hold = metres / speed;
+      if (space > 0) push = space * 0.32;
+    } else if (carry) {
+      // A break starting in possession still needs a standing start.
+      gain = Math.min(2.9, runningProfile(leg.player).top * 0.86 - speed);
+    }
     const release = time + hold;
     const cruise = giveAndGo ? release : long && leg.player === scorer ? 2.65 : fast ? 1.15
       : overlap && leg.player === assister ? 2 : firstTime && leg.player === scorer ? 1.05 : 0.5;
-    const carry = counter && !dead && hold >= 3;
-    const openRun = (situation === "openPlay" || indirect) && !giveAndGo && !turnover && time > 0 && leg.player.role !== "GK";
     const burst = fast || indirect || overlap && leg.player === assister || leg.player === scorer && (long || cross);
     const path = curve ? [
       ...runIn(time, curve[0], unit(curve[0].velocity!), length(curve[0].velocity!), 0.5),
       ...curve.slice(1).map(p => ({ ...p, t: time + p.t }))
     ] : openRun ? [frame(time, hold ? offset(receive, -ballLead) : body, add(rest, direction, speed)),
       ...(hold ? [frame(release, body, add(rest, direction, speed))] : [])] : runIn(release, body, direction, speed, dead ? 0.21 : hold + cruise);
-    // The long counter carry has open grass. Accelerate over the same
-    // distance and duration, mirroring both velocities on the ball.
     if (carry) {
-      const gain = Math.min(2.9, runningProfile(leg.player).top * 0.86 - speed);
       path[0].velocity = add(rest, direction, speed - gain);
       path.at(-1)!.velocity = add(rest, direction, speed + gain);
     }
@@ -303,16 +320,21 @@ export function planPlay(details: GoalDetails, attackers: Player[], scorer: Play
     }
     if (openRun && !repeat && !curve) receivers.push({ leg, runner, burst });
     moves.push({ runner, receive: time, release });
-    if (previous?.flightTime !== 0) ball.push({ ...frame(time, receive, carry ? path[0].velocity : curve?.[0].velocity), z: hold ? 0 : height,
+    if (previous?.flightTime !== 0) ball.push({ ...frame(time, receive, carry && !push ? path[0].velocity : curve?.[0].velocity), z: hold ? 0 : height,
       arc: previous && !parry ? Math.min(bounce ? 0.58 : previous.arc ?? 0,
         9.81 * (time - ball.at(-1)!.t) ** 2 / 8) : parry ? 0.32 : undefined, bend: previous?.bend,
       roll: previous && !bounce && !parry && (previous.arc ?? 0) < 0.5 ? 0.17 : 0 });
-    // Straight carries only need endpoints. Mirror the runner's velocity on
-    // curved carries so the ball stays the same distance ahead through turns.
-    if (curve) {
+    // Let the first touch run ahead, then catch it before release. On a
+    // long outlet, match the accelerating runner again after one stride.
+    if (carry && push) {
+      const settle = time + 0.9;
+      const velocity = add(path[0].velocity!, direction, 2 * gain * (settle - time) / hold);
+      ball.push({ ...frame(settle, offset(sample(path, settle), ballLead), velocity), roll: push });
+    } else if (curve) {
       for (const p of curve.slice(1, -1)) ball.push(frame(time + p.t, offset(p, ballLead), p.velocity));
     }
-    if (hold) ball.push({ ...frame(release, kick, carry ? path.at(-1)!.velocity : curve?.at(-1)?.velocity), z: leg.player === scorer ? height : 0 });
+    if (hold) ball.push({ ...frame(release, kick, carry ? path.at(-1)!.velocity : curve?.at(-1)?.velocity),
+      roll: carry ? undefined : push, z: leg.player === scorer ? height : 0 });
     time = release;
   }
   // Give the scorer and assister priority in the label layout.

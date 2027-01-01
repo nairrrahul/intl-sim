@@ -7,7 +7,7 @@ import { add, clamp, closeDown, delta, distance, frame, lanes, offset, point, re
 import { planPlay, shotPace } from "./play";
 import { directFreeKick } from "./freeKick";
 import { planSupport } from "./movement";
-import { planDefence, type Defence } from "./defence";
+import { defenceSetup, planDefence, type Defence } from "./defence";
 export { lineup };
 export { sample, type Point } from "./motion";
 
@@ -57,7 +57,9 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
     ? (details.variant === "nearPost" ? 1 : -1) * Math.sign(details.shotLocation.y - 50 || 1)
     : Math.sign(lanes[assister?.role ?? scorer.role]) || (draw() < 0.5 ? -1 : 1);
   const victim = defenders.find(p => p !== keeper && p.role === "CB") ?? defenders.find(p => p !== keeper);
-  const { players, moves, shot, shotTime, ball, parry } = planPlay(details, attackers, scorer, assister, victim, flank, draw);
+  const setup = defenceSetup(details, advantage, seededRandom(seed ^ 0x769148ab));
+  const { players, moves, shot, shotTime, ball, parry } = planPlay(details, attackers, scorer, assister, victim,
+    flank, setup.behind || setup.channel, draw);
   const chip = details.variant === "chip", deflect = details.variant === "deflection";
   const targetSide = draw() < 0.5 ? -1 : 1;
   const target = point(105, 34 + targetSide * (3.25 - draw() * (0.6 + xG)));
@@ -128,7 +130,7 @@ function buildAnimation(goal: GoalEvent, details: GoalDetails, info: MatchGoalIn
   }
   const defendingSide = goal.side === "home" ? "away" : "home";
   const defence = penalty ? undefined : planDefence(players, support, info.startingPositions?.[defendingSide] ?? [],
-    moves, ball, details, shotTime, duration, advantage, seededRandom(seed ^ 0x769148ab));
+    moves, ball, details, shotTime, duration, setup);
   const contacts = moves.map(({ runner, receive, release }, i) => ({
     id: runner.id, receive: i || situation === "openPlay" ? receive : undefined, release
   }));

@@ -147,8 +147,12 @@ function checkPassingRoutes(match: InternationalMatch, type: string) {
           assert.ok(opponents.every(p => distance(sample(p.path, time), b) >= 0.9), `${type} obstructed pass`);
       }
       if (from.x > to.x) reset = true;
-      if (type === "throughBall" && i === contacts.length - 1)
-        patterns.add(sample(receiver.path, u).x > line(u) ? "behind" : "in front");
+      if (type === "throughBall" && i === contacts.length - 1) {
+        const at = sample(receiver.path, u), end = contacts[i].release;
+        patterns.add(at.x > line(u) ? "behind" : "in front");
+        const pace = distance(at, sample(receiver.path, end)) / (end - u);
+        if (pace >= 0.9 * runningProfile(receiver).top) patterns.add("in stride");
+      }
       if (type === "tikiTaka") {
         assert.ok(distance(from, to) >= 5 && distance(from, to) <= 12);
         const previous = contacts.slice(0, i).findLast(c => c.id === receiver.id);
@@ -166,10 +170,22 @@ function checkPassingRoutes(match: InternationalMatch, type: string) {
       const carrier = contacts.findIndex(c => distance(sample(ball, c.receive!), sample(ball, c.release)) >= 16.99);
       assert.ok(ball[0].x < 52.5 && (carrier === 0 || carrier === 1));
       patterns.add(carrier ? "outlet" : "carry");
+      if (carrier === 1) {
+        const move = contacts[carrier], t = move.receive!;
+        const player = players.find(p => p.id === move.id)!;
+        const at = (time: number) => sample(player.path, time);
+        const before = distance(at(t - 1), at(t));
+        const after = distance(at(t), at(t + 1));
+        assert.ok(after >= 0.85 * before && after >= 0.85 * runningProfile(player).top,
+          "Outlet receiver lost sprint momentum");
+        const lead = (dt: number) => distance(at(t + dt), sample(ball, t + dt));
+        assert.ok(lead(0.3) > 1.25 && lead(0.3) < 1.8, "Outlet touch should run ahead within reach");
+        assert.ok(Math.abs(lead(1) - 0.95) < 1e-6, "Runner did not catch the first touch");
+      }
     }
   }
   if (type === "slowBuildup") assert.deepEqual(patterns, new Set(["reset", "progress", "recycle"]));
-  if (type === "throughBall") assert.deepEqual(patterns, new Set(["behind", "in front"]));
+  if (type === "throughBall") assert.deepEqual(patterns, new Set(["behind", "in front", "in stride"]));
   if (type === "counterattack") assert.deepEqual(patterns, new Set(["outlet", "carry"]));
   if (type === "tikiTaka") assert.ok(patterns.has("moving return"));
 }
@@ -230,10 +246,18 @@ function checkSequences() {
         assert.ok(Math.abs(Math.hypot(body.x - ball.x, body.y - ball.y) - 0.95) < 1e-6, type);
       }
       if (contact.receive !== undefined) {
+        const next = clip.ball.find(f => f.t > contact.receive!);
+        const fast = details.buildup === "counterattack" || details.buildup === "throughBall";
         for (let t = contact.receive; t < contact.release; t += 0.05) {
           const body = sample(player.path, t), ball = sample(clip.ball, t);
           const lead = player.side === goal.side ? 0.95 : -0.95;
-          assert.ok(Math.abs(ball.x - body.x - lead) < 1e-6 && Math.abs(ball.y - body.y) < 1e-6 && ball.z === 0, type);
+          const extra = point(ball.x - body.x - lead, ball.y - body.y);
+          if (fast && contact.receive > 0 && next?.roll && t < next.t) {
+            assert.ok(extra.x >= -1e-6 && Math.hypot(extra.x, extra.y) <= 0.85, type);
+          } else {
+            assert.ok(Math.hypot(extra.x, extra.y) < 1e-6, type);
+          }
+          assert.equal(ball.z, 0, type);
         }
       }
     }
@@ -263,8 +287,9 @@ function checkSequences() {
         p.velocity && Math.hypot(p.velocity.x, p.velocity.y) > 7), "No run in behind");
       const { receive: start, release: carry } = carrier;
       assert.ok(start !== undefined);
-      assert.ok(distance(sample(clip.ball, carry - 0.2), sample(clip.ball, carry)) >
-        distance(sample(clip.ball, start), sample(clip.ball, start + 0.2)), "Counter carry did not accelerate");
+      const path = clip.players.find(p => p.id === carrier.id)!.path;
+      assert.ok(distance(sample(path, carry - 0.2), sample(path, carry)) >
+        distance(sample(path, start), sample(path, start + 0.2)), "Counter carrier did not accelerate");
     }
     if (type === "tikiTaka") {
       assert.ok(passes.length >= 4 && passes.length <= 7 && passes.at(-1)! > 0);
