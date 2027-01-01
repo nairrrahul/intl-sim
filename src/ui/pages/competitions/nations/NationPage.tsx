@@ -3,7 +3,7 @@ import NationSquad from "./NationSquad";
 import { NationMatches } from "./NationMatches";
 import NationU20Team from "./NationU20Team";
 import { getPlayerName } from "../../../../engine/players/display";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { useGame } from "../../../../store/gameStore";
 import { getConfederation, getNationName } from "../../../../engine/nations/nations";
@@ -14,6 +14,7 @@ import {
   Empty, OvrBadge, PageHeader, Panel, PlayerLink, PosBadge, ShortlistButton, Stat, Tabs, RetiringMark } from "../../../components/common";
 import { FlagIcon } from "../../../components/FlagIcon";
 import OverviewTab from "./OverviewTab";
+import { getTournamentHistory } from "./tournamentHistory";
 import type { Player } from "../../../../engine/players/types";
 import { isPlayerCommittedToNation } from "../../../../engine/players/nationality";
 
@@ -162,7 +163,7 @@ function RankingTab(props: { code: string }) {
   );
 }
 
-function NationHistoryTab(props: { code: string }) {
+function Trophies(props: { code: string }) {
   const game = useGame();
   const trophies = getNationTrophies(game.world.international, props.code);
   const grouped = new Map<string, number[]>();
@@ -193,6 +194,60 @@ function NationHistoryTab(props: { code: string }) {
   );
 }
 
+function TournamentHistory({ code }: { code: string }) {
+  const game = useGame();
+  const history = useMemo(
+    () => getTournamentHistory(game.world.international, code),
+    [game.world.international, game.revision, code]
+  );
+  const [selection, setSelection] = useState("");
+  const competitions = [...history.keys()];
+  if (!competitions.length) {
+    return <Panel><Empty>No tournament matches played yet.</Empty></Panel>;
+  }
+  const selected = history.has(selection) ? selection : competitions[0];
+
+  return (
+    <Panel>
+      <label className="flex flex-wrap items-center gap-2 border-b border-navy-700 px-4 py-3">
+        <span className="text-sm font-medium text-navy-200">Tournament</span>
+        <select className="input max-w-full" value={selected} onChange={event => setSelection(event.target.value)}>
+          {competitions.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <table className="tbl" aria-label={`${selected} history`}>
+        <thead>
+          <tr><th className="w-24">Year</th><th>Finish</th></tr>
+        </thead>
+        <tbody>
+          {history.get(selected)?.map(row => (
+            <tr key={row.id}>
+              <td className="font-semibold tabular-nums">{row.year}</td>
+              <td><span className="whitespace-normal">{row.finish}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Panel>
+  );
+}
+
+function NationHistoryTab({ code }: { code: string }) {
+  const [tab, setTab] = useState<"trophies" | "tournaments">("trophies");
+  return (
+    <>
+      <Tabs
+        tabs={[
+          { id: "trophies", label: "Trophies" },
+          { id: "tournaments", label: "Tournament History" }
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "trophies" ? <Trophies code={code} /> : <TournamentHistory code={code} />}
+    </>
+  );
+}
 
 function OverviewPlayerTable(props: {
   title: string;
