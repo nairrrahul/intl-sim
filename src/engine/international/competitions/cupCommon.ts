@@ -5,6 +5,7 @@ import { createMatch, finalsCompetition, isPlayed, windowOptions } from "../matc
 import type { CupRoundKind, InternationalMatch, InternationalRound, PredictedTier, StatLeaders } from "../types";
 import type { KnockoutPair } from "../../shared/knockout24";
 import type { KnockoutFixture, KnockoutRound } from "./competitionFixtures";
+import { GROUP_ROUND_LABELS } from "./cupGroupRounds";
 import { advanceKnockout, createKnockoutRound } from "./knockoutProgression";
 import type { KnockoutFormat, KnockoutProgress } from "./knockoutProgression";
 
@@ -19,7 +20,8 @@ const GROUP_PAIRINGS = [
 ];
 
 const EDITION_PREFIXES: Record<InternationalCup, string> = {
-  goldCup: "GC", copaAmerica: "COPA", confedCup: "CC", u20WorldCup: "U20WC", afcon: "AFCON", afcCup: "AFC", ofcCup: "OFC", euro: "EURO"
+  goldCup: "GC", copaAmerica: "COPA", confedCup: "CC", olympics: "OLY", u20WorldCup: "U20WC",
+  afcon: "AFCON", afcCup: "AFC", ofcCup: "OFC", euro: "EURO"
 };
 
 export interface InternationalCompetitionGroup {
@@ -258,11 +260,11 @@ export function advanceCupKnockout(
 export function advanceInternationalCupRound(
   edition: InternationalCompetitionEdition,
   roundIndex: number,
-  competition: "goldCup" | "copaAmerica" = "goldCup"
+  competition: "goldCup" | "copaAmerica" | "olympics" = "goldCup"
 ): InternationalRound | null {
-  const name = competition === "goldCup" ? "Gold Cup" : "Copa América";
+  const name = GROUP_ROUND_LABELS[competition];
   const format: KnockoutFormat = {
-    idSeparator: "", thirdPlace: competition === "goldCup" ? "match" : "null", semifinalists: "losers-at-final-draw"
+    idSeparator: "", thirdPlace: competition === "copaAmerica" ? "null" : "match", semifinalists: "losers-at-final-draw"
   };
   if (roundIndex === -1) {
     return startCupKnockout(edition, competition, name, "Quarter-Finals", format,

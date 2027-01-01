@@ -39,7 +39,7 @@ export function RecentGames({ player }: { player: Player }) {
                 <td><NationTag code={game.opponentNationCode} label="name" /></td>
                 <td className="whitespace-nowrap">{game.windowLabel ?? "—"}</td>
                 <td className="num">{game.card && <DisciplineCard type={game.card} />}{game.minutesPlayed}</td>
-                <td>{game.category === "u20" ? "U20" : "Senior"}</td>
+                <td>{game.category === "olympics" ? "U23" : game.category === "u20" ? "U20" : "Senior"}</td>
                 <td>{getCompetitionNameForKind(game.competitionKind)}</td>
               </tr>
             ))}

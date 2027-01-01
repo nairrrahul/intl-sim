@@ -28,6 +28,7 @@ import {
   createGoldCupEdition, createGoldCupPlayoffEdition, findLatestGoldCupPlayoff, getGoldCupWindowType
 } from "./competitions/goldCup";
 import { createConfedCupEdition, findConfedCupEdition, getConfedCupWindowType } from "./competitions/confedCup";
+import { createOlympicsEdition, isOlympicsWindow } from "./competitions/olympics";
 import { createU20WorldCupEdition, findU20WorldCupEdition, getU20WorldCupWindowType } from "./competitions/u20WorldCup";
 import { createCopaAmericaEdition } from "./competitions/copaAmerica";
 import { getNationConfederation, getNationsLeagueRoundsForWindow, prepareNationsLeagueDraws } from "./competitions/nationsLeague";
@@ -408,6 +409,10 @@ export function openNextWindow(world: World): WindowRecord {
   addConfedCupRounds(build);
   addU20QualifyingRounds(build);
   addU20WorldCupRounds(build);
+  if (isOlympicsWindow(year, windowId)) {
+    const edition = createOlympicsEdition(state, year, windowId, world.players, callUps);
+    build.rounds.push(...createCupGroupRounds(edition, "olympics"));
+  }
   assertCompetitiveEligibility(build.rounds, year);
 
   worldCupFixtureTeams.forEach(code => build.busy.add(code));

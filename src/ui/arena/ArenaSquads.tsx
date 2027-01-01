@@ -67,7 +67,7 @@ export function ArenaSquads({ teams, discipline, youth, canChangeFormations, onC
         />
       ) : (
         <Panel><Empty>{youth
-          ? "This file has no U20 roster for this team. Matches use its rating from the competition export."
+          ? "This file has no youth roster for this team. Matches use its rating from the competition export."
           : "This team has no roster in the uploaded file."}</Empty></Panel>
       )}
     </>

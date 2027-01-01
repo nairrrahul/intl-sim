@@ -47,7 +47,7 @@ export function playSquadMatch(
     }
     if (arena) {
       for (const side of ["home", "away"] as const) {
-        recordDiscipline(arena, match, side, false, goalInfo.cards ?? [], quarterFinal);
+        recordDiscipline(arena, match, side, "senior", goalInfo.cards ?? [], quarterFinal);
       }
     }
     match.goalInfo = goalInfo;

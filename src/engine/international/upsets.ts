@@ -1,3 +1,4 @@
+import { isYouthMatch } from "./matchResolution";
 import { getFinals, getPlayoff, getQualifying, getStage } from "./matchInfo";
 import { getNationName } from "../nations/nations";
 import type {
@@ -57,7 +58,7 @@ function sortRatingUpsets(
 
 /**
  * Creates an upset record for a completed senior match.
- * Draws and U20 matches are excluded.
+ * Draws and youth matches are excluded.
  */
 
 /** The World Cup qualifying/play-off phase of a match (finals matches have a stage but no phase). */
@@ -71,9 +72,9 @@ function createRecord(
   window: WindowRecord,
   matchday: number
 ): MatchUpsetRecord | null {
-  // Exclude all U20 matches and unfinished matches.
+  // Exclude all youth matches and unfinished matches.
   if (
-    match.kind.startsWith("u20") ||
+    isYouthMatch(match) ||
     match.goalInfo === null
   ) {
     return null;
@@ -259,7 +260,7 @@ export function updateTournamentUpsetHistory(
   const placements: TournamentUpsetRecord[] = [];
 
   for (const info of Object.values(COMPETITIONS)) {
-    if (info.youth) continue;
+    if (info.team !== "senior") continue;
 
     for (const edition of info.editions(state)) {
       placements.push(

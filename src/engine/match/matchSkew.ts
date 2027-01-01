@@ -2,6 +2,7 @@ export function getMatchSkew(matchKind: string) : number {
   switch(matchKind) {
     case "friendly":
       return 0.9;
+    case "olympicsGroup":
     case "u20WorldCupGroup":
       return 1;
     case "nationsLeague":
@@ -21,6 +22,7 @@ export function getMatchSkew(matchKind: string) : number {
     case "euroGroup":
     case "copaAmericaGroup":
       return 1.4;
+    case "olympicsKnockout":
     case "u20WorldCupKnockout":
       return 1.45;
     case "worldCupGroup":

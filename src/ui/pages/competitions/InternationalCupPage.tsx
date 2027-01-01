@@ -3,7 +3,7 @@ import { CompetitionExportActions } from "../../components/CompetitionExportActi
 import { RigDrawControls } from "../../components/RigDrawControls";
 import { ROW_HIGHLIGHT } from "../../styles";
 import type { RowHighlights } from "../../styles";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getConfederation, getNationName } from "../../../engine/nations/nations";
 import { getInternationalCupStandings } from "../../../engine/international/competitions/cupCommon";
 import type { InternationalCompetitionEdition } from "../../../engine/international/competitions/cupCommon";
@@ -15,12 +15,12 @@ import { InternationalGroupMatchdays } from "../../components/InternationalGroup
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../components/tables";
 import { knockoutSnapshot } from "../../competitionSnapshots";
 
-type Tab = "draw" | "predictions" | "groups" | "knockout" | "stats" | "history";
+type Tab = "draw" | "squads" | "predictions" | "groups" | "knockout" | "stats" | "history";
 
-interface InternationalCupPageProps {
+interface InternationalCupPageProps<Edition extends InternationalCompetitionEdition = InternationalCompetitionEdition> {
   title: string;
   subtitle: string;
-  editions: InternationalCompetitionEdition[];
+  editions: Edition[];
   /** Which competition this is (drives the Predictions and Stats tabs). */
   competition: CompetitionKey;
   /** Maps a displayed edition to the engine's edition when the page shows a derived copy (the World Cup). */
@@ -28,6 +28,7 @@ interface InternationalCupPageProps {
   afconHighlights?: boolean;
   groupHighlights?: RowHighlights;
   groupQualifiedByConfederation?: boolean;
+  renderSquads?: (edition: Edition) => ReactNode;
   nthPlaceAdvancement?: { place: number; advancingCount: number; tieBreakers?: ("goalDifference" | "goalsFor")[] };
 }
 
@@ -269,7 +270,7 @@ function HistoryTable(props: {
   );
 }
 
-export default function InternationalCupPage(props: InternationalCupPageProps) {
+export default function InternationalCupPage<Edition extends InternationalCompetitionEdition>(props: InternationalCupPageProps<Edition>) {
   const { title, subtitle, editions } = props;
   const resolve = props.resolveEngineEdition ?? ((edition: InternationalCompetitionEdition) => edition as unknown as CupEditionLike);
   const latest = editions.at(-1) ?? null;
@@ -295,6 +296,7 @@ export default function InternationalCupPage(props: InternationalCupPageProps) {
       <Tabs
         tabs={[
           { id: "draw", label: "Draw Results" },
+          ...(props.renderSquads ? [{ id: "squads" as const, label: "Squads" }] : []),
           { id: "predictions", label: "Predictions" },
           { id: "groups", label: "Group Stage" },
           { id: "knockout", label: "Knockout bracket" },
@@ -311,6 +313,10 @@ export default function InternationalCupPage(props: InternationalCupPageProps) {
           edition={selected}
           groupQualifiedByConfederation={props.groupQualifiedByConfederation}
         />
+      )}
+      {tab === "squads" && (selected
+        ? props.renderSquads?.(selected)
+        : <Panel><Empty>Squads will be announced when the June window opens.</Empty></Panel>
       )}
       {tab === "predictions" && (!selected
         ? <Panel><Empty>Predictions are available once the {title} has been drawn.</Empty></Panel>

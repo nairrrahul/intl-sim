@@ -12,6 +12,7 @@ const hostRules: Record<string, {
   confederation?: string;
   cycle: number;
 }> = {
+  OLY: { total: 1, cycle: 4 },
   WC: { total: 6, perConfederation: 3, cycle: 4 },
   COPA: { total: 2, confederation: "CONMEBOL", cycle: 4 },
   AFCON: { total: 3, confederation: "CAF", cycle: 2 },
@@ -132,6 +133,8 @@ export function isCompetitionHostSelectionLocked(
   year: number
 ): boolean {
   switch (competition) {
+    case "OLY":
+      return state.olympics.editions.some(edition => edition.year + 1 === year);
     case "WC":
       return state.worldCup.editions.some(edition => edition.year + 1 === year);
     case "EURO":

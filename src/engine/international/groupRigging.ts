@@ -185,7 +185,7 @@ export function resolveGroupDraw(world: World, key: string, id: string, allocati
     groups.forEach((group, i) => { group.teams = [...allocation[i]]; });
     if (draw.finals) {
       const { edition, key } = draw.finals;
-      edition.predictedRanking = predictRanking(key, edition, createTeamStrength(world.international, COMPETITIONS[key].youth));
+      edition.predictedRanking = predictRanking(key, edition, createTeamStrength(world.international, COMPETITIONS[key].team, edition));
     }
   }
   return requestGroupDraw(world, key, false);

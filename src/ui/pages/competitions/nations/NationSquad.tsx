@@ -39,7 +39,7 @@ export default function NationSquad({ code, team = "senior" }: { code: string; t
 
   const playersById = getPlayersById(game.world.players);
   const state = game.world.international;
-  const discipline = state.discipline?.[teamKey(code, team === "u20")];
+  const discipline = state.discipline?.[teamKey(code, team)];
   const next = discipline && getUpcomingNationFixtures(state, code, game.world.year, { team, revision: game.revision })[0]?.projection;
   const friendly = next?.kind === "friendly";
   const warnings = next && warningsFor(discipline, next);

@@ -32,6 +32,8 @@ function backfillWorldDefaults(world: World): void {
   world.yearlyAwards ??= createYearlyAwards();
   const state = world.international;
   state.fixedCompetitionHosts ??= createFixedCompetitionHosts();
+  state.fixedCompetitionHosts.OLY ??= createFixedCompetitionHosts().OLY;
+  state.olympics ??= { editions: [] };
   state.confedCup ??= createConfedCupState();
   state.u20WorldCup ??= createU20WorldCupState();
   state.u20Qualifying ??= createU20QualifyingState();
@@ -94,6 +96,9 @@ function restoreCompetitionHosts(state: InternationalState): void {
   }
   for (const edition of state.euro.editions) {
     recordHosts("EURO", edition.year + 1, edition.hosts);
+  }
+  for (const edition of state.olympics.editions) {
+    recordHosts("OLY", edition.year + 1, edition.hosts);
   }
   for (const edition of state.copaAmerica.editions) {
     recordHosts("COPA", edition.year + 1, edition.hosts);

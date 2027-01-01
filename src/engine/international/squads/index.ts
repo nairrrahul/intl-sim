@@ -103,8 +103,8 @@ export function refreshAllNationSquads(world: World): void {
   }
 }
 
-/** The senior starting XI and substitutes in window call-up order. */
-export function getMatchdayCallUp(nation: NationTeam): string[] {
+/** The starting XI and substitutes in window call-up order. */
+export function getMatchdayCallUp(nation: Pick<SquadState, "startingXI" | "substitutes">): string[] {
   return [...nation.startingXI.filter((id): id is string => id !== null), ...nation.substitutes];
 }
 

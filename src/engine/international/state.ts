@@ -50,6 +50,7 @@ export function createInternationalState(): InternationalState {
     copaAmerica: createCopaAmericaState(),
     confedCup: createConfedCupState(),
     u20WorldCup: createU20WorldCupState(),
+    olympics: { editions: [] },
     u20Qualifying: createU20QualifyingState(),
     afcon: createAfconState(),
     afcCup: createAfcCupState(),

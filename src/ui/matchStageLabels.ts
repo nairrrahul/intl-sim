@@ -23,6 +23,7 @@ const CUPS = {
   goldCup: { name: "Gold Cup", groupName: "GS", shortKnockout: true },
   copaAmerica: { name: "Copa América", groupName: "GS", shortKnockout: true },
   confedCup: { name: "Confederations Cup", groupName: "Group Stage", shortKnockout: false },
+  olympics: { name: "Olympics", groupName: "Group Stage", shortKnockout: false },
   u20WorldCup: { name: "U20 World Cup", groupName: "Group Stage", shortKnockout: false },
   afcon: { name: "AFCON", groupName: "Group Stage", shortKnockout: false },
   afcCup: { name: "Asian Cup", groupName: "Group Stage", shortKnockout: false },

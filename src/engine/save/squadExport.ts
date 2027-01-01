@@ -41,6 +41,8 @@ export function exportSeniorSquads(world: World): Required<SquadFile> {
     seasonYear: world.year,
     window: getActiveWindow(world.international.windows)?.label ?? null,
     squads: nations.map(nation => squadDetails(nation.code, nation)),
+    olympicSquads: world.international.olympics.editions.filter(edition => edition.year === world.year)
+      .flatMap(edition => edition.teams.map(code => squadDetails(code, edition.squads[code]))),
     u20Squads: nations.filter(nation => nation.u20.formed).map(nation => squadDetails(nation.code, nation.u20))
   };
 }

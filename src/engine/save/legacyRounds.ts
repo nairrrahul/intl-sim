@@ -50,6 +50,7 @@ export function migrateLegacyRounds(state: InternationalState): void {
         case "goldCup":
         case "copaAmerica":
         case "confedCup":
+        case "olympics":
         case "u20WorldCup":
         case "afcon":
         case "afcCup":

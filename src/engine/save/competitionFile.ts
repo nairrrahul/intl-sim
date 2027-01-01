@@ -136,7 +136,7 @@ export interface CompetitionFile {
   seasonYear: number;
   tournamentYear: number;
   hosts: string[];
-  teamCategory: "senior" | "u20";
+  teamCategory: import("../players/types").TeamCategory;
   ratingsAsOf?: "export";
   teams: CompetitionFileTeam[];
   stages: (CompetitionExportStage & { number: number })[];

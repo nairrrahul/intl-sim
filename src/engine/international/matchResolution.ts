@@ -1,7 +1,8 @@
 import { assignPenaltyTakers } from "./matchEvents";
 import type { planMatch } from "./matchEvents";
 import { getPlayerName } from "../players/display";
-import type { Player } from "../players/types";
+import { getOlympicsEdition } from "./competitions/olympics";
+import type { Player, TeamCategory } from "../players/types";
 import { matchKits } from "../nations/matchKits";
 import type { NationKitOverrides } from "../nations/jerseys";
 import { resolveTwoLeggedTie, secondLegShootout, simulateFixtureResult } from "../match/fixtureResult";
@@ -19,14 +20,29 @@ import { getAfcCupQualifier } from "./competitions/afcCup";
 import { MATCH_IMPORTANCE, rankingPointChange } from "./rankings";
 import type { MatchOutcome } from "./rankings";
 import { createGoalInfo, getFinals, getPlayoff, getQualifying, isPlayed, setMatchWinner } from "./matchInfo";
-import type { CompetitionName, InternationalMatch, InternationalState } from "./types";
+import type { CompetitionName, InternationalMatch, InternationalState, SquadState } from "./types";
 import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
 import type { TwoLeggedTie } from "./competitions/competitionFixtures";
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
-/** U20 tournament matches are played by the nations' U20 teams. */
-export const isYouthMatch = (match: InternationalMatch): boolean => match.kind.startsWith("u20");
+export function matchTeamCategory(match: InternationalMatch): TeamCategory {
+  if (match.kind.startsWith("olympics")) return "olympics";
+  return match.kind.startsWith("u20") ? "u20" : "senior";
+}
+
+export const isYouthMatch = (match: InternationalMatch): boolean => matchTeamCategory(match) !== "senior";
+
+/** Senior teams use the window's call-ups. Youth teams have separate rosters. */
+export function getYouthSquad(
+  state: InternationalState, category: TeamCategory, season: number | undefined, code: string
+): SquadState | null {
+  if (category === "olympics") {
+    if (season === undefined) throw new Error("Olympic fixtures require a tournament season.");
+    return getOlympicsEdition(state, season).squads[code];
+  }
+  return category === "u20" ? state.nations[code].u20 : null;
+}
 
 const toMatchTeam = (state: InternationalState, code: string, youth = false): MatchTeam => ({
   code, overall: youth ? state.nations[code].u20.overall : state.nations[code].overall
@@ -151,6 +167,7 @@ const KNOCKOUT_CUPS: readonly {
   { name: "goldCup", label: "Gold Cup", editions: (s: InternationalState) => s.goldCup.editions },
   { name: "copaAmerica", label: "Copa América", editions: (s: InternationalState) => s.copaAmerica.editions },
   { name: "confedCup", label: "Confederations Cup", editions: (s: InternationalState) => s.confedCup.editions },
+  { name: "olympics", label: "Olympics", editions: (s: InternationalState) => s.olympics.editions },
   { name: "u20WorldCup", label: "U20 World Cup", editions: (s: InternationalState) => s.u20WorldCup.editions },
   { name: "afcon", label: "AFCON", editions: (s: InternationalState) => s.afcon.editions },
   { name: "afcCup", label: "Asian Cup", editions: (s: InternationalState) => s.afcCup.editions },
@@ -225,12 +242,16 @@ export function playMatch(state: InternationalState, match: InternationalMatch, 
   overrides?: NationKitOverrides, prepared?: ReturnType<typeof planMatch<Player>>): void {
   const home = state.nations[match.home];
   const away = state.nations[match.away];
-  const youth = isYouthMatch(match);
-  const homeTeam = toMatchTeam(state, match.home, youth);
-  const awayTeam = toMatchTeam(state, match.away, youth);
-
-  if (homeOverall !== undefined) homeTeam.overall = Math.max(1, homeOverall);
-  if (awayOverall !== undefined) awayTeam.overall = Math.max(1, awayOverall);
+  const category = matchTeamCategory(match);
+  const youth = category !== "senior";
+  const season = match.windowInfo?.windowYear ?? match.competitionInformation?.tournamentYear;
+  const team = (code: string, overall?: number): MatchTeam => ({
+    code,
+    overall: overall !== undefined ? Math.max(1, overall)
+      : getYouthSquad(state, category, season, code)?.overall ?? state.nations[code].overall
+  });
+  const homeTeam = team(match.home, homeOverall);
+  const awayTeam = team(match.away, awayOverall);
   const { score, decider } = simulateFixtureResult(homeTeam, awayTeam, match.kind, isKnockoutMatch(match), match.rigged);
   const { homeGoals, awayGoals } = score;
   const tie = resolveSecondLeg(state, match, score);

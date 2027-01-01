@@ -16,7 +16,7 @@ import { WORLD_CUP_PLAYOFF_ONLY_PHASES } from "../international/competitions/wor
 
 type Legacy = Record<string, unknown>;
 
-const CUPS: CompetitionName[] = ["goldCup", "copaAmerica", "confedCup", "u20WorldCup", "afcon", "afcCup", "ofcCup"];
+const CUPS: CompetitionName[] = ["goldCup", "copaAmerica", "confedCup", "olympics", "u20WorldCup", "afcon", "afcCup", "ofcCup"];
 const PREFIXED: CompetitionName[] = [...CUPS, "u20Qualifier", "euro", "worldCup"];
 const SUFFIXES = [
   "EditionId", "QualifierId", "PlayoffId", "TieId", "Stage", "Phase", "Group", "Round", "Leg", "KnockoutMatchId",

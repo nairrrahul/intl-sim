@@ -4,7 +4,8 @@ import { getInternationalCupStandings, THIRD_PLACE_MATCH_ID } from "./competitio
 import { COMPETITIONS } from "./tournamentRules";
 import type { CompetitionKey, CupEditionLike } from "./tournamentRules";
 import { computeRankings } from "./rankings";
-import type { Player } from "../players/types";
+import { getOlympicsEdition } from "./competitions/olympics";
+import type { Player, TeamCategory } from "../players/types";
 import type {
   InternationalMatch, InternationalRound, InternationalState, MatchSide, PredictedTier, StatLeader, StatLeaders
 } from "./types";
@@ -21,7 +22,7 @@ export type { CompetitionKey, CupEditionLike } from "./tournamentRules";
 const competitionKeys = Object.keys(COMPETITIONS) as CompetitionKey[];
 
 /** Match kinds whose appearances and clean sheets are recorded, so competition stats can be built from them. */
-const TRACKED_KINDS = /^(worldCup|euro|copaAmerica|goldCup|confedCup|u20WorldCup|afcon|afcCup|ofcCup)(Group|Knockout)$/;
+const TRACKED_KINDS = /^(worldCup|euro|copaAmerica|goldCup|confedCup|olympics|u20WorldCup|afcon|afcCup|ofcCup)(Group|Knockout)$/;
 export const isTrackedTournamentMatch = (match: InternationalMatch): boolean => TRACKED_KINDS.test(match.kind);
 
 // ---------------------------------------------------------------------------
@@ -34,10 +35,14 @@ export interface TeamStrength {
   rank: (code: string) => number;
 }
 
-export function createTeamStrength(state: InternationalState, youth: boolean): TeamStrength {
+export function createTeamStrength(state: InternationalState, team: TeamCategory, edition: CupEditionLike): TeamStrength {
+  if (team === "olympics") {
+    const { squads, seedRanks } = getOlympicsEdition(state, edition.year);
+    return { overall: code => squads[code].overall, rank: code => seedRanks[code] };
+  }
   const ranks = new Map(computeRankings(state).map(row => [row.code, row.rank]));
   return {
-    overall: code => (youth ? state.nations[code]?.u20.overall : state.nations[code]?.overall) ?? 0,
+    overall: code => (team === "u20" ? state.nations[code]?.u20.overall : state.nations[code]?.overall) ?? 0,
     rank: code => ranks.get(code) ?? Number.MAX_SAFE_INTEGER
   };
 }
@@ -240,7 +245,7 @@ export function exponentialNationOverallScore(value: number): number {
 function applyYouthRatingImpacts(state: InternationalState): void {
   for (const key of competitionKeys) {
     const info = COMPETITIONS[key];
-    if (info.youth) continue;
+    if (info.team !== "senior") continue;
     for (const edition of info.editions(state)) {
       if (!edition.completed || edition.youthRatingImpactApplied) continue;
       if (!edition.predictedRanking || !edition.actualRanking || !edition.knockout?.length) {
@@ -359,7 +364,7 @@ export function getActualRanking(edition: CupEditionLike): PredictedTier[] | nul
 
 /** The frozen stat leaders for a finished edition, otherwise computed from the matches played so far. */
 export function getStatLeaders(state: InternationalState, competition: CompetitionKey, edition: CupEditionLike, playersById: Map<string, Player>): StatLeaders {
-  return edition.statLeaders ?? computeStatLeaders(edition, playersById, createTeamStrength(state, COMPETITIONS[competition].youth));
+  return edition.statLeaders ?? computeStatLeaders(edition, playersById, createTeamStrength(state, COMPETITIONS[competition].team, edition));
 }
 
 /** Freezes predictions for every tournament that has been drawn. Safe to call at every draw point. */
@@ -368,7 +373,7 @@ export function freezeTournamentPredictions(state: InternationalState): void {
     const info = COMPETITIONS[key];
     for (const edition of info.editions(state)) {
       if (edition.predictedRanking || edition.groups.length === 0) continue;
-      edition.predictedRanking = predictRanking(key, edition, createTeamStrength(state, info.youth));
+      edition.predictedRanking = predictRanking(key, edition, createTeamStrength(state, info.team, edition));
     }
   }
 }
@@ -393,7 +398,7 @@ function freezeMissingTournamentInsights(
     const info = COMPETITIONS[key];
     for (const edition of info.editions(state)) {
       if (!edition.completed || (edition.actualRanking && edition.statLeaders)) continue;
-      const strength = createTeamStrength(state, info.youth);
+      const strength = createTeamStrength(state, info.team, edition);
       edition.actualRanking ??= rankActualResults(edition, strength);
       edition.statLeaders ??= computeStatLeaders(edition, playersById, strength);
       awardGoldenBoot(info.name, edition, playersById, source);
@@ -412,7 +417,7 @@ export function initializeSavedTournamentInsights(state: InternationalState, pla
   freezeMissingTournamentInsights(state, playersById, "save");
   for (const key of competitionKeys) {
     const info = COMPETITIONS[key];
-    if (info.youth) continue;
+    if (info.team !== "senior") continue;
     for (const edition of info.editions(state)) {
       if (edition.completed) edition.youthRatingImpactApplied ??= true;
     }

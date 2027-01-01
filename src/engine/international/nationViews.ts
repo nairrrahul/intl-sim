@@ -1,6 +1,6 @@
 import { getActiveWindow } from "./calendar/windows";
 import { recordedShootout } from "../match/shootout";
-import { isYouthMatch } from "./matchResolution";
+import { matchTeamCategory } from "./matchResolution";
 import { compareNationMatchDates, getUpcomingNationFixtures } from "./nationFixtureProjections";
 import type { NationMatchLocation, NationMatchOptions, UpcomingNationFixture } from "./nationFixtureProjections";
 import type { MatchOutcome } from "./rankings";
@@ -23,7 +23,7 @@ function playedRows(state: InternationalState, code: string, youth: boolean): Pl
     for (const round of window.rounds) {
       for (const match of round.matches) {
         if (match.home !== code && match.away !== code) continue;
-        if (isYouthMatch(match) !== youth) continue;
+        if (matchTeamCategory(match) !== (youth ? "u20" : "senior")) continue;
         if (match.goalInfo === null) continue;
 
         const isHome = match.home === code;

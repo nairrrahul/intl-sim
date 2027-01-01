@@ -23,6 +23,7 @@ const expectedKnockouts: Record<CompetitionKey, {
   worldCup: { firstRound: "Round of 32", firstId: "R32-1", thirdPlace: true },
   euro: { firstRound: "Round of 16", firstId: "R16-1", thirdPlace: false },
   copaAmerica: { firstRound: "Quarter-Finals", firstId: "QF1", thirdPlace: false },
+  olympics: { firstRound: "Quarter-Finals", firstId: "QF1", thirdPlace: true },
   goldCup: { firstRound: "Quarter-Finals", firstId: "QF1", thirdPlace: true },
   afcon: { firstRound: "Round of 16", firstId: "R16-1", thirdPlace: true },
   afcCup: { firstRound: "Round of 16", firstId: "R16-1", thirdPlace: false },
@@ -152,7 +153,7 @@ export function checkCompetitionProgression(game: Game): void {
     const originalRandom = Math.random;
     try {
       Math.random = () => { throw new Error(`Prediction or re-entry consumed randomness for ${name}`); };
-      const predictions = predictRanking(name, edition, createTeamStrength(international, rules.youth));
+      const predictions = predictRanking(name, edition, createTeamStrength(international, rules.team, edition));
       assert.deepEqual(new Set(predictions.flatMap(tier => tier.teams)), new Set(edition.teams), name);
 
       const window = international.windows.find(window =>

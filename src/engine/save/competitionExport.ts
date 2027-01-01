@@ -130,7 +130,7 @@ function potRankRanges(potSize: number, teamCount: number) {
 
 const FINALS_CODES: Record<CompetitionKey, string> = {
   worldCup: "WC", euro: "EURO", afcon: "AFCON", afcCup: "AFCCUP", ofcCup: "OFCCUP",
-  copaAmerica: "COPA", goldCup: "GC", confedCup: "CONFED", u20WorldCup: "U20WC"
+  copaAmerica: "COPA", goldCup: "GC", confedCup: "CONFED", olympics: "OLY", u20WorldCup: "U20WC"
 };
 
 export function exportFinals(key: CompetitionKey, edition: CupEditionLike): CompetitionExport {
@@ -151,7 +151,7 @@ export function exportFinals(key: CompetitionKey, edition: CupEditionLike): Comp
       knockout("knockout", "Knockout bracket", edition.knockout, {
         neutral: true, from: "groups", firstRoundPairings, laterPairings: "adjacentWinners",
         matchKind: `${key}Knockout`,
-        thirdPlaceMatch: ["worldCup", "goldCup", "ofcCup", "confedCup", "afcon", "u20WorldCup"].includes(key),
+        thirdPlaceMatch: ["worldCup", "goldCup", "ofcCup", "confedCup", "afcon", "u20WorldCup", "olympics"].includes(key),
         ...(bestThirds ? {
           thirdPlaceAssignments: bestThirds === 8 ? thirdPlace48 : thirdPlace24,
           thirdPlaceTieBreakers: ["points", "goalDifference", "goalsFor", "seedRank"],
@@ -443,6 +443,8 @@ export function competitionExportPayload(competition: CompetitionExport, state: 
   const teams = stage ? stage.teams : [
     ...new Set([...competition.teams, ...competition.hosts, ...competition.stages.flatMap(item => item.teams)])
   ];
+  const olympicSquads = competition.code === "OLY"
+    ? state.olympics.editions.find(edition => edition.id === competition.editionId)?.squads : undefined;
   return {
     format: "international-soccer-simulator-competition",
     version: 1,
@@ -452,11 +454,11 @@ export function competitionExportPayload(competition: CompetitionExport, state: 
     seasonYear: competition.seasonYear,
     tournamentYear: competition.tournamentYear,
     hosts: competition.hosts,
-    teamCategory: competition.youth ? "u20" : "senior",
+    teamCategory: olympicSquads ? "olympics" : competition.youth ? "u20" : "senior",
     ratingsAsOf: "export",
     teams: teams.map(code => ({
       code, name: getNationName(code), confederation: getConfederation(code),
-      overall: (competition.youth ? state.nations[code]?.u20.overall : state.nations[code]?.overall) ?? null
+      overall: olympicSquads?.[code]?.overall ?? (competition.youth ? state.nations[code]?.u20.overall : state.nations[code]?.overall) ?? null
     })),
     stages: (stage ? [stage] : competition.stages).map(item => ({
       number: competition.stages.indexOf(item) + 1,

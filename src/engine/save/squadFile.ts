@@ -24,4 +24,5 @@ export interface SquadFile {
   window?: string | null;
   squads: SquadFileRoster[];
   u20Squads?: SquadFileRoster[];
+  olympicSquads?: SquadFileRoster[];
 }

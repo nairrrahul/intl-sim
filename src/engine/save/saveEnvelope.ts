@@ -22,8 +22,9 @@ export const SAVE_FORMAT = "international-soccer-simulator-save";
  * v17: AFCON qualifying stores the format separately for each edition and for future draws.
  * v18: World Cup editions retain the AFC qualifying format and calendar they started with.
  * v19: World Cup editions retain their CONCACAF second-round group size and calendar.
+ * v20: Olympic editions store their own squads, fixtures and results.
  */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 const OLDEST_LOADABLE_VERSION = 2;
 
 export interface SaveMeta {

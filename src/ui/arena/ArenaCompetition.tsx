@@ -8,7 +8,7 @@ const names: Record<string, string> = {
   WC: "World Cup", WCQICPO: "World Cup Intercontinental Playoff", EURO: "UEFA EURO", EUROQ: "EURO Qualifiers",
   AFCON: "Africa Cup of Nations", AFCONQ: "AFCON Qualifiers", AFCCUP: "Asian Cup", AFCCUPQ: "Asian Cup Qualifiers",
   OFCCUP: "OFC Nations Cup", OFCCUPQ: "OFC Cup Qualifiers", COPA: "Copa América", GC: "Gold Cup",
-  GCPO: "Gold Cup Playoff", CONFED: "Confederations Cup", U20WC: "U20 World Cup", U20WCQ: "U20 World Cup Qualifiers"
+  GCPO: "Gold Cup Playoff", CONFED: "Confederations Cup", OLY: "Olympics", U20WC: "U20 World Cup", U20WCQ: "U20 World Cup Qualifiers"
 };
 
 function competitionName(code: string) {

@@ -4,16 +4,15 @@ import { freezeCompletedEditions, isTrackedTournamentMatch } from "./editionInsi
 import { eligibleSquad, recordDiscipline, teamKey } from "./discipline";
 import { generateMatchDetails, planMatch } from "./matchEvents";
 import type { MatchSquad } from "./matchEvents";
-import { isKnockoutMatch, isYouthMatch, playMatch } from "./matchResolution";
+import { getYouthSquad, isKnockoutMatch, matchTeamCategory, playMatch } from "./matchResolution";
 import { onRoundPlayed } from "./roundProgression";
-import { STARTING_XI_SIZE } from "./squads";
-import type { TrophyTeam } from "./roundProgression";
+import { getMatchdayCallUp, STARTING_XI_SIZE } from "./squads";
 import { getPlayersById } from "../players/lookup";
 import { getSeniorNationCode } from "../players/nationality";
 import { getSeasonRow } from "../players/progression";
 import type { World } from "../world/world";
-import type { Player } from "../players/types";
-import type { InternationalMatch, ScheduledRound, WindowRecord } from "./types";
+import type { Player, TeamCategory } from "../players/types";
+import type { InternationalMatch, ScheduledRound, SquadState, WindowRecord } from "./types";
 import { createLiveRanking } from "./rankings";
 import type { LiveRanking } from "./rankings";
 import { updateTournamentUpsetHistory, updateUpsetHistory } from "./upsets";
@@ -44,12 +43,10 @@ function getMatchSquad(window: WindowRecord, code: string, playersById: PlayersB
   return squad;
 }
 
-/** A nation's U20 squad as it stands now: the starting XI, then the substitutes. */
-function getU20MatchSquad(world: World, code: string, playersById: PlayersById): MatchSquad {
-  const { u20 } = world.international.nations[code];
+function getYouthMatchSquad(squad: SquadState, playersById: PlayersById): MatchSquad {
   const starters: Player[] = [];
   const bench: Player[] = [];
-  for (const ids of [u20.startingXI, u20.substitutes]) {
+  for (const ids of [squad.startingXI, squad.substitutes]) {
     for (const id of ids) {
       const player = id === null ? undefined : playersById.get(id);
       if (player) (starters.length < STARTING_XI_SIZE ? starters : bench).push(player);
@@ -60,11 +57,12 @@ function getU20MatchSquad(world: World, code: string, playersById: PlayersById):
 
 /**
  * Records who played, scored, assisted and kept a clean sheet. Senior matches count towards the players'
- * season history; U20 matches only count as U20 appearances (they are not senior caps).
+ * season history. Olympic appearances are tracked in the edition without awarding senior or U20 caps.
  */
 function recordMatchDetails(match: InternationalMatch, window: WindowRecord, world: World, playersById: PlayersById,
   prepared: ReturnType<typeof planMatch<Player>>): void {
-  const youth = isYouthMatch(match);
+  const category = matchTeamCategory(match);
+  const youth = category !== "senior";
   const goalInfo = match.goalInfo!;
   const details = generateMatchDetails(
     goalInfo.homeGoals,
@@ -86,7 +84,7 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
     const nationCode = match[side];
     const players = details.appearances[side];
     const minutes = details.minutesPlayed[side];
-    recordDiscipline(world.international, match, side, youth, details.cards);
+    recordDiscipline(world.international, match, side, category, details.cards);
     const opponentNationCode = match[side === "home" ? "away" : "home"];
     for (let index = 0; index < players.length; index++) {
       const player = players[index];
@@ -95,8 +93,9 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
         const recent = player.recentGames;
         if (recent.length >= 5) recent.shift();
         recent.push({ opponentNationCode, windowLabel: window.label, minutesPlayed,
-          category: youth ? "u20" : "senior", competitionKind: match.kind });
+          category, competitionKind: match.kind });
       }
+      if (category === "olympics") continue;
       const row = getSeasonRow(player.progression, world.year);
       if (youth) {
         player.u20Caps++;
@@ -151,11 +150,10 @@ function recordMatchDetails(match: InternationalMatch, window: WindowRecord, wor
 
 /** Record a trophy on each eligible player’s current season row. */
 function awardTrophy(
-  world: World, window: WindowRecord, playersById: PlayersById, code: string, trophy: string, team: TrophyTeam
+  world: World, window: WindowRecord, playersById: PlayersById, code: string, trophy: string, team: TeamCategory
 ): void {
-  const ids = team === "u20"
-    ? [...world.international.nations[code].u20.startingXI.filter((id): id is string => id !== null), ...world.international.nations[code].u20.substitutes]
-    : window.callUps[code] ?? [];
+  const squad = getYouthSquad(world.international, team, window.year, code);
+  const ids = squad ? getMatchdayCallUp(squad) : window.callUps[code] ?? [];
   for (const id of ids) {
     const player = playersById.get(id);
     const row = player && getSeasonRow(player.progression, world.year);
@@ -171,13 +169,14 @@ function playRound(
   rankings: LiveRanking
 ): void {
   for (const match of round.matches) {
-    const youth = isYouthMatch(match);
+    const category = matchTeamCategory(match);
+    const youth = category !== "senior";
     const state = world.international;
     const select = (code: string) => {
-      const nation = state.nations[code];
-      const preferred = youth ? nation.u20 : nation;
-      const called = youth ? getU20MatchSquad(world, code, playersById) : getMatchSquad(window, code, playersById);
-      const team = match.kind === "friendly" ? undefined : state.discipline?.[teamKey(code, youth)];
+      const squad = getYouthSquad(state, category, window.year, code);
+      const preferred = squad ?? state.nations[code];
+      const called = squad ? getYouthMatchSquad(squad, playersById) : getMatchSquad(window, code, playersById);
+      const team = match.kind === "friendly" ? undefined : state.discipline?.[teamKey(code, category)];
       return eligibleSquad(called, preferred.formation, preferred.overall, team);
     };
     const home = select(match.home);
@@ -195,7 +194,7 @@ function playRound(
     playMatch(state, match, home.overall - prepared.sides.home.penalty, away.overall - prepared.sides.away.penalty,
       world.nationKitOverrides, prepared);
     if (youth) match.goalInfo!.overallDifference = home.overall - away.overall;
-    if (!isYouthMatch(match)) rankings.update(match.home, match.away);
+    if (!youth) rankings.update(match.home, match.away);
     match.goalInfo!.startingPositions = { home: home.positions, away: away.positions };
     recordMatchDetails(match, window, world, playersById, prepared);
   }

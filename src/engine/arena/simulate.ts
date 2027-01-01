@@ -17,13 +17,16 @@ function waitingStage(definition: StageDefinition): ArenaStage {
 
 export function createArena(competition: ArenaCompetition, squads: SquadFile): Arena {
   const senior = new Map(squads.squads.map(squad => [squad.nationCode, squad]));
-  const youth = new Map(squads.u20Squads?.map(squad => [squad.nationCode, squad]));
+  const rosters = competition.teamCategory === "olympics"
+    ? (squads.seasonYear === competition.seasonYear ? squads.olympicSquads : undefined)
+    : squads.u20Squads;
+  const youth = new Map(rosters?.map(squad => [squad.nationCode, squad]));
   const participants = new Set(competition.stages.flatMap(stage => competition.scope === "stage" ? stage.teams :
     [...stage.teams, ...(stage.rules.fixedEntrants ?? [])]));
   const teams = new Map<string, ArenaTeam>();
   const playableTeams = new Set<string>();
   for (const team of competition.teams) {
-    const roster = competition.teamCategory === "u20" ? youth.get(team.code) : senior.get(team.code);
+    const roster = competition.teamCategory === "senior" ? senior.get(team.code) : youth.get(team.code);
     const overall = roster?.overall || team.overall || 0;
     if (overall && senior.has(team.code)) playableTeams.add(team.code);
     teams.set(team.code, { ...team, overall, squad: roster });

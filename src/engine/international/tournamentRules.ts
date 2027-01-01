@@ -1,3 +1,4 @@
+import type { TeamCategory } from "../players/types";
 import { advanceConfedCupRound } from "./competitions/confedCup";
 import { advanceInternationalCupRound } from "./competitions/cupCommon";
 import type { InternationalCompetitionEdition } from "./competitions/cupCommon";
@@ -15,7 +16,7 @@ export type CupEditionLike = InternationalCompetitionEdition | WorldCupTournamen
 
 export interface TournamentRules<Edition extends CupEditionLike> {
   name: string;
-  youth: boolean;
+  team: TeamCategory;
   editions: (state: InternationalState) => Edition[];
   afterGroup: (edition: Edition) => InternationalRound | null;
   afterKnockout: (edition: Edition, roundIndex: number) => InternationalRound | null;
@@ -27,63 +28,70 @@ export const COMPETITIONS: {
 } = {
   worldCup: {
     name: "World Cup",
-    youth: false,
+    team: "senior",
     editions: s => s.worldCup.editions.flatMap(edition => edition.tournament ? [edition.tournament] : []),
     afterGroup: startWorldCupRoundOf32,
     afterKnockout: advanceWorldCupKnockout
   },
   euro: {
     name: "EURO",
-    youth: false,
+    team: "senior",
     editions: s => s.euro.editions,
     afterGroup: startEuroRoundOf16,
     afterKnockout: advanceEuroKnockoutRound
   },
   copaAmerica: {
     name: "Copa América",
-    youth: false,
+    team: "senior",
     editions: s => s.copaAmerica.editions,
     afterGroup: edition => advanceInternationalCupRound(edition, -1, "copaAmerica"),
     afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index, "copaAmerica")
   },
   goldCup: {
     name: "Gold Cup",
-    youth: false,
+    team: "senior",
     editions: s => s.goldCup.editions,
     afterGroup: edition => advanceInternationalCupRound(edition, -1),
     afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index)
   },
   afcon: {
     name: "AFCON",
-    youth: false,
+    team: "senior",
     editions: s => s.afcon.editions,
     afterGroup: startAfconRoundOf16,
     afterKnockout: advanceAfconKnockoutRound
   },
   afcCup: {
     name: "Asian Cup",
-    youth: false,
+    team: "senior",
     editions: s => s.afcCup.editions,
     afterGroup: startAfcCupRoundOf16,
     afterKnockout: advanceAfcCupKnockoutRound
   },
   ofcCup: {
     name: "OFC Cup",
-    youth: false,
+    team: "senior",
     editions: s => s.ofcCup.editions,
     afterGroup: startOfcCupSemiFinals,
     afterKnockout: advanceOfcCupKnockoutRound
   },
   confedCup: {
     name: "Confederations Cup",
-    youth: false,
+    team: "senior",
     editions: s => s.confedCup.editions,
     afterGroup: edition => advanceConfedCupRound(edition, -1),
     afterKnockout: (edition, index) => advanceConfedCupRound(edition, index)
   },
+  olympics: {
+    name: "Olympics",
+    team: "olympics",
+    editions: s => s.olympics.editions,
+    afterGroup: edition => advanceInternationalCupRound(edition, -1, "olympics"),
+    afterKnockout: (edition, index) => advanceInternationalCupRound(edition, index, "olympics")
+  },
   u20WorldCup: {
     name: "U20 World Cup",
-    youth: true,
+    team: "u20",
     editions: s => s.u20WorldCup.editions,
     afterGroup: edition => startTwentyFourTeamRoundOf16(edition, "u20WorldCup", "U20 World Cup"),
     afterKnockout: (edition, index) => advanceTwentyFourTeamKnockout(edition, index, "u20WorldCup", "U20 World Cup")

@@ -1,3 +1,4 @@
+import type { TeamCategory } from "../players/types";
 import { COMPETITIONS } from "./tournamentRules";
 import type { CupEditionLike, TournamentRules } from "./tournamentRules";
 import { advanceRegionalCupQualifier } from "./competitions/regionalCupQualifying";
@@ -56,11 +57,8 @@ export function onRoundPlayed<K extends RoundKind>(
   handler?.(state, window, round, awardTrophy);
 }
 
-/** Which of a nation's teams won a trophy: its senior matchday squad or its U20 squad. */
-export type TrophyTeam = "senior" | "u20";
-
 /** Award the winning squad, including unused substitutes. */
-export type TrophyAwarder = (nationCode: string, trophy: string, team: TrophyTeam) => void;
+export type TrophyAwarder = (nationCode: string, trophy: string, team: TeamCategory) => void;
 
 type Handler<K extends RoundKind> = (state: InternationalState, window: WindowRecord, round: ScheduledRound<K>, awardTrophy: TrophyAwarder) => void;
 
@@ -79,11 +77,11 @@ function findKnockoutRoundIndex(edition: CupEditionLike, round: ScheduledRound):
 }
 
 function awardTournamentTrophy(
-  edition: CupEditionLike, rules: { name: string; youth: boolean }, awardTrophy: TrophyAwarder
+  edition: CupEditionLike, rules: { name: string; team: TeamCategory }, awardTrophy: TrophyAwarder
 ): void {
   if (!edition.completed || !edition.winner || edition.trophyAwarded) return;
   edition.trophyAwarded = true;
-  awardTrophy(edition.winner, rules.name, rules.youth ? "u20" : "senior");
+  awardTrophy(edition.winner, rules.name, rules.team);
 }
 
 function tournamentHandler(rules: TournamentRules<InternationalCompetitionEdition>): Handler<CupRoundKind> {
@@ -294,6 +292,7 @@ const HANDLERS: { [Kind in RoundKind]: Handler<Kind> | undefined } = {
   goldCup: tournamentHandler(COMPETITIONS.goldCup),
   copaAmerica: tournamentHandler(COMPETITIONS.copaAmerica),
   confedCup: tournamentHandler(COMPETITIONS.confedCup),
+  olympics: tournamentHandler(COMPETITIONS.olympics),
   u20WorldCup: tournamentHandler(COMPETITIONS.u20WorldCup),
   afconQualifier,
   afcon: tournamentHandler(COMPETITIONS.afcon),

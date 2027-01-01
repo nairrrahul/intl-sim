@@ -10,7 +10,8 @@ const COMP_LABELS = {
   AFCCUP: "AFC Cup",
   OFCCUP: "OFC Cup",
   EURO: "EURO",
-  COPA: "Copa America"
+  COPA: "Copa America",
+  OLY: "Olympics"
 } as const;
 
 type CompetitionCode = keyof typeof COMP_LABELS;

@@ -39,10 +39,10 @@ function capBreakdown(
 function PlayerDetails({ player, godMode }: { player: Player; godMode: boolean }) {
   const discipline = useGame().world.international.discipline;
   const details = [
-    ...[false, true].flatMap(youth => {
-      const code = youth ? getYouthNationCode(player) : getSeniorNationCode(player);
-      const ban = discipline?.[teamKey(code, youth)]?.bans[player.id];
-      return ban ? [{ label: youth ? "U20 suspension" : "Senior suspension",
+    ...(["senior", "u20", "olympics"] as const).flatMap(team => {
+      const code = team !== "senior" ? getYouthNationCode(player) : getSeniorNationCode(player);
+      const ban = discipline?.[teamKey(code, team)]?.bans[player.id];
+      return ban ? [{ label: team === "olympics" ? "Olympic suspension" : team === "u20" ? "U20 suspension" : "Senior suspension",
         value: <span className="text-red-400">{ban.remaining} competitive {ban.remaining === 1 ? "match" : "matches"} left</span> }] : [];
     }),
     { label: "Primary nationality", value: <NationTag code={player.primaryNationality} label="name" /> },

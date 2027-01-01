@@ -425,3 +425,30 @@ export function selectBestOptimizedSquad<P extends VersatilePlayer>(
   if (team !== "senior") return best;
   return best ?? fallback ?? select("4-4-2");
 }
+
+/** Fill gaps in a depleted squad with players from the same line where possible. */
+export function selectAvailableXI<P extends VersatilePlayer>(pool: P[], formation: string) {
+  const selection = selectOptimizedSquad(pool, formation, "xi");
+  const slots = getFormationRequirements(formation);
+  const picks = selection?.startingXI ?? slots.map(() => null);
+  const remaining = pool.filter(player => !picks.some(pick => pick?.player === player));
+  // A small squad may lack a specialist. Prefer an outfielder from the same line.
+  for (let i = 0; i < slots.length; i++) {
+    if (picks[i]) continue;
+    let best = -1;
+    let score = -Infinity;
+    for (const [index, player] of remaining.entries()) {
+      const value = player.overall + (POSITION_GROUP[player.position] === POSITION_GROUP[slots[i]] ? 100 : 0)
+        - (player.position === "GK" ? 200 : 0);
+      if (value > score) { best = index; score = value; }
+    }
+    if (best < 0) break;
+    const [player] = remaining.splice(best, 1);
+    picks[i] = { player, position: slots[i], overall: Math.max(1, player.overall - 10) };
+  }
+  return {
+    starters: picks.flatMap(pick => pick ? [pick.player] : []),
+    positions: picks.every(Boolean) ? slots : slots.filter((_, index) => picks[index]),
+    bench: remaining, overall: averageOverall(picks)
+  };
+}

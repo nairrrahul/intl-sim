@@ -17,7 +17,7 @@ function change(value: number | null): string {
 function FixtureRow(props: { match: InternationalMatch }) {
   const { match } = props;
   const played = match.goalInfo !== null;
-  // U20 matches do not move the world rankings, so they show no ranking-point change.
+  // Youth matches do not move the world rankings, so they show no ranking-point change.
   const youth = isYouthMatch(match);
   const homeChange = youth || !match.goalInfo ? null : match.goalInfo.homeChange;
   const awayChange = youth || !match.goalInfo ? null : match.goalInfo.awayChange;
@@ -51,6 +51,7 @@ const WINDOW_SECTIONS: { kind: string; title: string; splitByConfederation?: boo
   { kind: "copaAmerica", title: "Copa América" },
   { kind: "confedCup", title: "Confederations Cup" },
   { kind: "u20Qualifier", title: "U20 World Cup Qualifiers" },
+  { kind: "olympics", title: "Olympics" },
   { kind: "u20WorldCup", title: "U20 World Cup" },
   { kind: "afconQualifier", title: "AFCON Qualifiers" },
   { kind: "afcon", title: "AFCON" },

@@ -6,6 +6,7 @@ import type { Scoreline, Shootout } from "../match/types";
 import type { AfconState } from "./competitions/afcon";
 import type { AfcCupState } from "./competitions/afcCup";
 import type { ConfedCupState } from "./competitions/confedCup";
+import type { OlympicsEdition } from "./competitions/olympics";
 import type { U20WorldCupState } from "./competitions/u20WorldCup";
 import type { CopaAmericaState } from "./competitions/copaAmerica";
 import type { EuroQualifiersState } from "./competitions/euroQualifiers";
@@ -132,7 +133,7 @@ export interface MatchGoalInfo {
   duration?: 90 | 120;
   homeGoals: number;
   awayGoals: number;
-  /** Ranking-point change of each side (0 for U20 matches, which do not move the senior rankings). */
+  /** Ranking-point change of each side (0 for youth matches, which do not move the senior rankings). */
   homeChange: number;
   awayChange: number;
 
@@ -371,6 +372,7 @@ export interface InternationalState {
   copaAmerica: CopaAmericaState;
   confedCup: ConfedCupState;
   u20WorldCup: U20WorldCupState;
+  olympics: { editions: OlympicsEdition[] };
   u20Qualifying: U20QualifyingState;
   afcon: AfconState;
   afcCup: AfcCupState;

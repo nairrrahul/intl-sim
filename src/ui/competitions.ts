@@ -103,6 +103,11 @@ export function getCompetitionSections(): CompetitionSection[] {
         to: `/nations-league/${confederation}`,
         keywords: `nations league ${confederation.toLowerCase()}`
       }))
+    },
+    {
+      id: "olympics",
+      title: "Olympics",
+      links: [{ label: "Olympics", to: "/olympics", keywords: "olympics olympic games u23 squads gold medal" }]
     }
   ];
 }
@@ -114,6 +119,7 @@ const COMPETITION_NAME_BY_KIND: Record<string, string> = {
   goldCupGroup: "Gold Cup", goldCupKnockout: "Gold Cup",
   copaAmericaGroup: "Copa América", copaAmericaKnockout: "Copa América",
   confedCupGroup: "Confederations Cup", confedCupKnockout: "Confederations Cup",
+  olympicsGroup: "Olympics", olympicsKnockout: "Olympics",
   u20WorldCupGroup: "U20 World Cup", u20WorldCupKnockout: "U20 World Cup", u20Qualifier: "U20 World Cup Qualifiers",
   afconQualifier: "AFCON Qualifiers", afconGroup: "AFCON", afconKnockout: "AFCON",
   afcCupQualifier: "Asian Cup Qualifiers", afcCupGroup: "Asian Cup", afcCupKnockout: "Asian Cup",
@@ -147,6 +153,7 @@ const COMPETITION_PATH_BY_KIND: Partial<Record<string, string>> = {
   goldCupGroup: "/gold-cup", goldCupKnockout: "/gold-cup",
   copaAmericaGroup: "/copa-america", copaAmericaKnockout: "/copa-america",
   confedCupGroup: "/confederations-cup", confedCupKnockout: "/confederations-cup",
+  olympicsGroup: "/olympics", olympicsKnockout: "/olympics",
   u20WorldCupGroup: "/u20-world-cup", u20WorldCupKnockout: "/u20-world-cup",
   afconQualifier: "/afcon-qualifiers", afconGroup: "/afcon", afconKnockout: "/afcon",
   afcCupQualifier: "/afc-cup-qualifiers", afcCupGroup: "/afc-cup", afcCupKnockout: "/afc-cup",

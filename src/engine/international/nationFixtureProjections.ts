@@ -8,7 +8,7 @@ import type { WorldCupEdition } from "./competitions/worldcup/types";
 import { worldCupQualifyingCompetition } from "./competitions/worldcup/utils";
 import { getWorldCupWindowType, usesLegacyQualifyingCalendar } from "./competitions/worldcup/worldCup";
 import { getFinals, getPhaseDetails, getQualifying, windowOptions } from "./matchInfo";
-import { isYouthMatch } from "./matchResolution";
+import { matchTeamCategory } from "./matchResolution";
 import type { InternationalMatch, InternationalState, WindowRecord } from "./types";
 
 export interface NationMatchLocation {
@@ -222,7 +222,7 @@ export function getUpcomingNationFixtures(
   const youth = options.team === "u20";
   const candidates = collectUnplayedMatches(state, options.revision);
   const ownCandidates = [...candidates.values()].filter(({ fixture }) =>
-    (fixture.home === code || fixture.away === code) && isYouthMatch(fixture) === youth
+    (fixture.home === code || fixture.away === code) && matchTeamCategory(fixture) === (options.team ?? "senior")
   );
   const scheduled = ownCandidates.filter(({ fixture }) =>
     !(fixture.kind === "euroQualifier" && getQualifying(fixture, "euro")?.stage === "qualifying") &&

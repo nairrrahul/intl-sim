@@ -24,5 +24,9 @@
   "WC": {
     "2030": "ESP|POR|MAR|PAR|URU|ARG",
     "2034": "KSA"
+  },
+  "OLY": {
+    "2028": "USA",
+    "2032": "AUS"
   }
 }

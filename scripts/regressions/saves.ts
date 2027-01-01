@@ -141,7 +141,7 @@ export function checkLegacySaves(game: Game) {
     realLifeGroups: undefined, realAfconQualifying: undefined, matchModalOptions: undefined,
     associationChanges: undefined, superstarRegens: undefined, extraRegens: undefined, nationKitOverrides: undefined
   });
-  Object.assign(legacyWorld.international, { fixedCompetitionHosts: undefined });
+  Object.assign(legacyWorld.international, { fixedCompetitionHosts: undefined, olympics: undefined });
 
   function loadFixture(version: number, world = legacyWorld) {
     return gameFromSave(parseSaveText(JSON.stringify({
@@ -149,6 +149,8 @@ export function checkLegacySaves(game: Game) {
     })));
   }
   const upgraded = loadFixture(2);
+  assert.deepEqual(upgraded.world.international.olympics.editions, []);
+  assert.equal(upgraded.world.international.fixedCompetitionHosts.OLY[2032], "AUS");
   const restoredWindow = getActiveWindow(upgraded.world.international.windows);
   const restoredRound = restoredWindow?.rounds.find(candidate => candidate.kind === "friendly" && candidate.matches.length > 0);
   assert.ok(restoredRound, "The migrated friendly should still be scheduled");

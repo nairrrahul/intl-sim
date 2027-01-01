@@ -10,6 +10,7 @@ const COMPETITION_STAGES = {
   goldCup: { playoff: ["playoff"], finals: FINALS_STAGES },
   copaAmerica: { finals: FINALS_STAGES },
   confedCup: { finals: FINALS_STAGES },
+  olympics: { finals: FINALS_STAGES },
   u20WorldCup: { finals: FINALS_STAGES },
   u20Qualifier: { qualifying: ["group", "tie"], playoff: ["playoff"] },
   afcon: { qualifying: PRELIMINARY_AND_MAIN, finals: FINALS_STAGES },

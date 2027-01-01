@@ -55,14 +55,15 @@ function squad(value: unknown): value is SquadFileRoster {
 
 export function readArenaSquads(value: unknown): SquadFile {
   if (!record(value) || !count(value.seasonYear) || !list(value.squads, squad) || !value.squads.length ||
+    (value.olympicSquads !== undefined && !list(value.olympicSquads, squad)) ||
     (value.u20Squads !== undefined && !list(value.u20Squads, squad)) ||
     (value.window !== undefined && value.window !== null && !string(value.window))) {
     throw new Error("Choose a valid squad file exported from Settings.");
   }
-  for (const squads of [value.squads, value.u20Squads ?? []]) {
+  for (const squads of [value.squads, value.u20Squads ?? [], value.olympicSquads ?? []]) {
     if (!unique(squads.map(item => item.nationCode))) throw new Error("The squad file contains duplicate national teams.");
   }
-  return { seasonYear: value.seasonYear, window: value.window, squads: value.squads, u20Squads: value.u20Squads };
+  return { seasonYear: value.seasonYear, window: value.window, squads: value.squads, u20Squads: value.u20Squads, olympicSquads: value.olympicSquads };
 }
 
 function fixture(value: unknown): value is CompetitionFixture {
@@ -321,7 +322,7 @@ function team(value: unknown): value is CompetitionFileTeam {
 export function readArenaCompetition(value: unknown): ArenaCompetition {
   if (!record(value) || value.format !== "international-soccer-simulator-competition" || value.version !== 1 ||
     (value.scope !== "competition" && value.scope !== "stage") || !string(value.code) || !string(value.editionId) ||
-    (value.teamCategory !== "senior" && value.teamCategory !== "u20") || !count(value.tournamentYear) ||
+    (value.teamCategory !== "senior" && value.teamCategory !== "u20" && value.teamCategory !== "olympics") || !count(value.tournamentYear) ||
     !count(value.seasonYear) || !strings(value.hosts) || !Array.isArray(value.stages) || !value.stages.length ||
     (value.scope === "stage" && value.stages.length !== 1) || !list(value.teams, team) ||
     (value.ratingsAsOf !== undefined && value.ratingsAsOf !== "export")) {

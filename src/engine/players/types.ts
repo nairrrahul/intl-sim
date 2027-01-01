@@ -61,13 +61,15 @@ export interface InternationalCommitment {
   rule: CommitmentRule;
 }
 
+export type TeamCategory = "senior" | "u20" | "olympics";
+
 export interface PlayerRecentGame {
   card?: "yellow" | "secondYellow" | "red";
   opponentNationCode: string;
   /** The match window's month and calendar year. Older saves may lack this. */
   windowLabel?: string;
   minutesPlayed: number;
-  category: "senior" | "u20";
+  category: TeamCategory;
   competitionKind: string;
 }
 
@@ -109,7 +111,7 @@ export interface Player {
   seniorCapsByNation: Record<string, number>;
   /** Lifetime U20 appearances attributed to the nation represented. */
   youthCapsByNation: Record<string, number>;
-  /** The five most recent senior or U20 matches in which the player appeared. */
+  /** The five most recent international matches in which the player appeared. */
   recentGames: PlayerRecentGame[];
   age: number;
   overall: number;

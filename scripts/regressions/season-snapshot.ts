@@ -38,6 +38,7 @@ export function seasonSnapshot(world: World, windows: WindowRecord[]) {
     afcCup: state.afcCup.editions,
     ofcCup: state.ofcCup.editions,
     confedCup: state.confedCup.editions,
+    olympics: state.olympics.editions,
     u20WorldCup: state.u20WorldCup.editions
   });
   const finals = editions.map(([key, tournaments]) => [key, tournaments.map(edition => [

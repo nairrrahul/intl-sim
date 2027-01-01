@@ -27,15 +27,15 @@ export function checkDiscipline() {
     competitionInformation: finalsCompetition("worldCup", year, { stage: id ? "knockout" : "group", knockoutMatchId: id })
   });
   const yellow: CardEvent = { type: "yellow", playerId: "h0", side: "home", minute: 10 };
-  recordDiscipline(state, finals(2030), "home", false, [{ ...yellow }]);
+  recordDiscipline(state, finals(2030), "home", "senior", [{ ...yellow }]);
   const team = state.discipline!.AAA;
   assert.ok(warningsFor(team, finals(2030))?.h0);
   assert.equal(warningsFor(team, finals(2034)), undefined);
-  recordDiscipline(state, finals(2030, "QF1"), "home", false, [{ ...yellow }, { ...yellow, playerId: "h1" }]);
+  recordDiscipline(state, finals(2030, "QF1"), "home", "senior", [{ ...yellow }, { ...yellow, playerId: "h1" }]);
   assert.equal(warningsFor(team, finals(2030)), undefined);
   assert.equal(team.bans.h0.remaining, 1);
-  recordDiscipline(state, createMatch("AAA", "BBB", "friendly"), "home", false, []);
-  recordDiscipline(state, finals(2030), "home", true, []);
+  recordDiscipline(state, createMatch("AAA", "BBB", "friendly"), "home", "senior", []);
+  recordDiscipline(state, finals(2030), "home", "u20", []);
   assert.equal(team.bans.h0.remaining, 1);
   const replacement = eligibleSquad(home, "4-4-2", 80, team);
   assert.equal(replacement.starters[0].id, "h0b");
@@ -43,7 +43,7 @@ export function checkDiscipline() {
   assert.equal(replacement.positions[replacement.starters.indexOf(winger)], "RM");
   assert.equal(replacement.bench.length, 10);
   assert.equal(home.starters[0].id, "h0");
-  recordDiscipline(state, finals(2030), "home", false, [
+  recordDiscipline(state, finals(2030), "home", "senior", [
     { ...yellow, playerId: "h1" }, { ...yellow, playerId: "h1", type: "secondYellow", minute: 40 },
     { ...yellow, playerId: "h2", type: "red" }
   ]);
@@ -51,7 +51,7 @@ export function checkDiscipline() {
   assert.equal(team.bans.h1.remaining, 1);
   assert.equal(team.bans.h2.remaining, 2);
   assert.equal(warningsFor(team, finals(2030))?.h1, undefined);
-  recordDiscipline(state, finals(2034), "home", false, []);
+  recordDiscipline(state, finals(2034), "home", "senior", []);
   assert.equal(team.bans.h2.remaining, 1);
 
   // A late substitute takes a kick, but neither the starter he replaced nor

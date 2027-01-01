@@ -45,11 +45,14 @@ export function retireScheduledPlayers(world: World): Player[] {
 }
 
 /**
- * Removes retired players who never played for a national team, senior or U20 (and are not on the shortlist), from the world,
+ * Removes retired players without caps, an Olympic squad place or a shortlist entry,
  * which keeps saves small. Returns how many were removed.
  */
 export function pruneRetiredPlayers(world: World): number {
   const before = world.players.length;
-  world.players = world.players.filter(player => !(player.isRetired && player.caps === 0 && player.u20Caps === 0 && !player.isShortlisted));
+  const olympians = new Set(world.international.olympics.editions.flatMap(edition =>
+    Object.values(edition.squads).flatMap(squad => [...squad.startingXI, ...squad.substitutes])));
+  world.players = world.players.filter(player => !player.isRetired || player.caps > 0 || player.u20Caps > 0 ||
+    player.isShortlisted || olympians.has(player.id));
   return before - world.players.length;
 }

@@ -90,8 +90,8 @@ function generateSeasonNewgens(world: World): void {
 }
 
 /**
- * Rolls the world into the next season: scheduled players retire (those who never won a cap are
- * pruned), everyone ages a year but only active players develop, new retirements are scheduled and
+ * Rolls the world into the next season: scheduled players retire, unused players are
+ * pruned, everyone ages a year but only active players develop, new retirements are scheduled and
  * each nation receives its newgens.
  */
 function advanceYear(world: World): void {

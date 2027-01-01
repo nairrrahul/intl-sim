@@ -15,6 +15,7 @@ import NationPage from "./ui/pages/competitions/nations/NationPage";
 import NationsLeaguePage from "./ui/pages/competitions/NationsLeaguePage";
 import GoldCupPage from "./ui/pages/competitions/GoldCupPage";
 import GoldCupPlayoffPage from "./ui/pages/competitions/GoldCupPlayoffPage";
+import OlympicsPage from "./ui/pages/competitions/OlympicsPage";
 import U20WorldCupPage from "./ui/pages/competitions/U20WorldCupPage";
 import ConfederationsCupPage from "./ui/pages/competitions/ConfederationsCupPage";
 import CopaAmericaPage from "./ui/pages/competitions/CopaAmericaPage";
@@ -85,6 +86,7 @@ export default function App() {
         <Route path="/euro-qualifiers" element={<EuroQualifiersPage />} />
         <Route path="/copa-america" element={<CopaAmericaPage />} />
         <Route path="/confederations-cup" element={<ConfederationsCupPage />} />
+        <Route path="/olympics" element={<OlympicsPage />} />
         <Route path="/u20-world-cup" element={<U20WorldCupPage />} />
         <Route path="/u20-world-cup-qualifiers" element={<U20WorldCupQualifiersPage />} />
         <Route path="/afcon" element={<AfconPage />} />

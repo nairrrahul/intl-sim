@@ -334,14 +334,14 @@ function GoldenBootIcon() {
   );
 }
 
-/** Trophy icon (a cup for a tournament won, a golden boot for a Golden Boot); hover shows what it was won for. */
+/** Hover over a trophy to see what it was won for. */
 export function TrophyIcon(props: { name: string }) {
   const goldenBoot = isGoldenBoot(props.name);
   return (
     <span data-tooltip={props.name} className="inline-block cursor-help text-accent-yellow" role="img" aria-label={goldenBoot ? props.name : `${props.name} winner`}>
       {goldenBoot ? <GoldenBootIcon /> : (
         <span className="inline-block align-[-0.2em]">
-          🏆
+          {props.name === "Olympics" ? "🥇" : "🏆"}
         </span>
       )}
     </span>

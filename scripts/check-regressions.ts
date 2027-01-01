@@ -19,6 +19,7 @@ import { checkLifecycle } from "./regressions/lifecycle";
 import { checkNationalityCommitments } from "./regressions/nationality";
 import { checkNationFixtures } from "./regressions/nationFixtures";
 import { checkNationsLeague, checkPlayoffSave, checkSwissSave } from "./regressions/nationsLeague";
+import { checkOlympics } from "./regressions/olympics";
 import { checkRandomness } from "./regressions/randomness";
 import baseline from "./regressions/season-baseline.json";
 import { checkLegacySaves, checkRoundMetadataMigration, checkSaveCheckpoint, checkSaveValidation, checkTournamentBackfill, pendingKnockout } from "./regressions/saves";
@@ -95,6 +96,7 @@ async function runCycle(directory?: string) {
     checkRoundMetadataMigration(game);
     checkCompetitionProgression(game);
     checkArenaExports(game.world, true);
+    checkOlympics(game);
   }
   assert.ok(game.world.international.worldCup.editions.some(edition =>
     edition.tournament?.completed && edition.tournament.year === FINAL_SEASON - 1));

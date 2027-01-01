@@ -18,6 +18,7 @@ export function getNationTrophies(state: InternationalState, code: string): Trop
     ["Gold Cup Winners", state.goldCup.editions],
     ["Copa América Winners", state.copaAmerica.editions],
     ["Confederations Cup Winners", state.confedCup.editions],
+    ["Olympic Gold", state.olympics.editions],
     ["U20 World Cup Winners", state.u20WorldCup.editions],
     ["AFCON Winners", state.afcon.editions],
     ["Asian Cup Winners", state.afcCup.editions],

@@ -52,6 +52,7 @@ function hasRoundMetadata(round: ScheduledRound): boolean {
     case "goldCup":
     case "copaAmerica":
     case "confedCup":
+    case "olympics":
     case "u20WorldCup":
     case "afcon":
     case "afcCup":
@@ -92,7 +93,7 @@ export function readWorldForMigration(root: unknown): World {
     const competition = state[key];
     requireSaveData(isRecord(competition) && isRecordList(competition.editions), `${key} editions`);
   }
-  for (const key of ["confedCup", "u20WorldCup", "u20Qualifying"]) {
+  for (const key of ["confedCup", "olympics", "u20WorldCup", "u20Qualifying"]) {
     const competition = state[key];
     requireSaveData(competition == null || (isRecord(competition) && isRecordList(competition.editions)), `${key} editions`);
   }
@@ -186,6 +187,11 @@ export function validateResumableWorld(world: World): void {
   }
   for (const edition of state.u20Qualifying.editions) {
     requireSaveData(isRecord(edition.confederations), "U20 qualifying confederations");
+  }
+  for (const edition of state.olympics.editions) {
+    requireSaveData(isRecord(edition.squads) && Array.isArray(edition.teams) && edition.teams.length === 16 &&
+      edition.teams.every(code => Array.isArray(edition.squads[code]?.startingXI) &&
+        Array.isArray(edition.squads[code]?.substitutes)), "Olympic squads");
   }
   for (const [key, info] of Object.entries(COMPETITIONS)) {
     for (const edition of info.editions(state)) {
