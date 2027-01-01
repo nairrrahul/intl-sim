@@ -88,6 +88,8 @@ export function Sidebar() {
         </NavGroup>
 
         <CollapsibleNavGroup title="Frivolities">
+          <NavLink to="/records" className={navClass}>Records</NavLink>
+          <NavLink to="/head-to-head" className={navClass}>Head-to-Head History</NavLink>
           <NavLink to="/upsets" className={navClass}>
             Upsets
           </NavLink>

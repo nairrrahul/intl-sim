@@ -15,6 +15,7 @@ import {
 import { FlagIcon } from "../../../components/FlagIcon";
 import OverviewTab from "./OverviewTab";
 import { getTournamentHistory } from "./tournamentHistory";
+import AllTimeXI from "./AllTimeXI";
 import type { Player } from "../../../../engine/players/types";
 import { isPlayerCommittedToNation } from "../../../../engine/players/nationality";
 
@@ -233,18 +234,21 @@ function TournamentHistory({ code }: { code: string }) {
 }
 
 function NationHistoryTab({ code }: { code: string }) {
-  const [tab, setTab] = useState<"trophies" | "tournaments">("trophies");
+  const [tab, setTab] = useState<"trophies" | "tournaments" | "xi">("trophies");
   return (
     <>
       <Tabs
         tabs={[
           { id: "trophies", label: "Trophies" },
-          { id: "tournaments", label: "Tournament History" }
+          { id: "tournaments", label: "Tournament History" },
+          { id: "xi", label: "All-Time Best XI" }
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === "trophies" ? <Trophies code={code} /> : <TournamentHistory code={code} />}
+      {tab === "trophies" && <Trophies code={code} />}
+      {tab === "tournaments" && <TournamentHistory code={code} />}
+      {tab === "xi" && <AllTimeXI code={code} />}
     </>
   );
 }

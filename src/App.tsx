@@ -30,6 +30,8 @@ import EuroQualifiersPage from "./ui/pages/competitions/EuroQualifiersPage";
 import WorldCupQualifiersPage, { WorldCupPage } from "./ui/pages/competitions/worldcup/WorldCupQualifiersPage";
 import U20WorldCupQualifiersPage from "./ui/pages/competitions/U20WorldCupQualifiersPage";
 import Upsets from "./ui/pages/frivolities/Upsets";
+import Records from "./ui/pages/frivolities/Records";
+import HeadToHead from "./ui/pages/frivolities/HeadToHead";
 import Awards from "./ui/pages/frivolities/Awards";
 import TournamentAppearances from "./ui/pages/frivolities/TournamentAppearances";
 import ChangeOfAssociation from "./ui/pages/frivolities/ChangeOfAssociation";
@@ -99,6 +101,8 @@ export default function App() {
         <Route path="/ofc-cup-qualifiers" element={<OfcCupQualifiersPage />} />
 
         {/* Frivolities */}
+        <Route path="/records" element={<Records />} />
+        <Route path="/head-to-head" element={<HeadToHead />} />
         <Route path="/upsets" element={<Upsets />} />
         <Route path="/awards" element={<Awards />} />
         <Route path="/tournament-appearances" element={<TournamentAppearances />} />

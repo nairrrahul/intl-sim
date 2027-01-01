@@ -27,6 +27,7 @@ import { checkOptimizedSquadSelection } from "./regressions/squadSelection";
 import { BASELINE_SEED, FINAL_SEASON, seasonSnapshot } from "./regressions/season-snapshot";
 import { checkTie } from "./regressions/tie";
 import { checkTournamentHistory } from "./regressions/tournamentHistory";
+import { checkRecords } from "./regressions/records";
 import { checkUefaDraws } from "./regressions/uefaDraws";
 import { checkUefaWorldCupQualifying } from "./regressions/uefaWorldCupQualifying";
 import { loadGameFile } from "./save-io";
@@ -95,6 +96,7 @@ async function runCycle(directory?: string) {
     checkUefaDraws(game.world);
     checkUefaWorldCupQualifying(game.world);
     checkTournamentHistory(game.world.international);
+    checkRecords(game.world);
     checkRoundMetadataMigration(game);
     checkCompetitionProgression(game);
     checkArenaExports(game.world, true);
