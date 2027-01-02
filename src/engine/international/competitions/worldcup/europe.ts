@@ -47,8 +47,8 @@ export function createEuropeQualifying(
   teams.sort((a, b) => (aggregateRanks[a] ?? fallback) - (aggregateRanks[b] ?? fallback) ||
     (edition.seedRanks[a] ?? fallback) - (edition.seedRanks[b] ?? fallback) || a.localeCompare(b));
   const potSeedRanks = Object.fromEntries(teams.map((code, index) => [code, index + 1]));
-  const a = drawUefaQualifyingLeague("A", teams.slice(0, 36));
-  const b = drawUefaQualifyingLeague("B", teams.slice(36));
+  const a = drawUefaQualifyingLeague("A", teams.slice(0, 36), edition.hosts);
+  const b = drawUefaQualifyingLeague("B", teams.slice(36), edition.hosts);
   edition.regions.UEFA = {
     confederation: "UEFA", teams,
     phases: { UEFAWCQM: {

@@ -27,15 +27,17 @@ function scheduleLeagueA(teams: string[]): LeagueSchedule<string> {
   return rounds;
 }
 
-export function drawUefaQualifyingLeague(league: "A" | "B", teams: string[]) {
+export function drawUefaQualifyingLeague(league: "A" | "B", teams: string[], hosts: string[]) {
   const potSize = league === "A" ? 12 : 6;
   const teamsPerPotPerGroup = potSize / 3;
   const pots = [teams.slice(0, potSize), teams.slice(potSize, 2 * potSize), teams.slice(2 * potSize)];
   const groups = Array.from({ length: 3 }, (_, index) => ({ name: `${league}${index + 1}`, teams: [] as string[] }));
+  const hostSet = new Set(hosts);
   assignGroupDraw(groups.map(group => group.teams), pots.map(pot => ({
     teams: shuffledCopy(pot),
     slots: pot.map((_, index) => Math.min(Math.floor(index / teamsPerPotPerGroup), groups.length - 1))
-  })), isForbiddenUefaPairing);
+  })), (first, second) =>
+    isForbiddenUefaPairing(first, second) || (hostSet.has(first) && hostSet.has(second)));
   const schedule = league === "A" ? scheduleLeagueA : scheduleSwissNationsLeagueGroup;
   return {
     pots,

@@ -21,6 +21,8 @@ function checkSchedule(edition: WorldCupEdition, russianEntry: boolean): void {
     assert.deepEqual(groups.map(group => group.teams.length), isA ? [12, 12, 12] : [6, 6, russianEntry ? 7 : 6]);
     for (const group of groups) {
       assert.equal(group.matches.length, group.teams.length === 7 ? 7 : 6);
+      assert.ok(group.teams.filter(team => edition.hosts.includes(team)).length <= 1,
+        `${league} Group ${group.name} contains multiple World Cup hosts`);
       for (const [index, pot] of draw.pots.entries()) {
         assert.equal(group.teams.filter(team => pot.includes(team)).length, isA ? 4 : group.teams.length === 7 && index === 2 ? 3 : 2);
       }
@@ -81,4 +83,10 @@ export function checkUefaWorldCupQualifying(world: World): void {
   assert.deepEqual(picks.direct, ["POR"]);
   assert.equal(picks.playoffA.length, 12);
   assert.deepEqual(picks.playoffB, ["GIB", "MLT", "AND", "LIE"]);
+
+  const cohosted: WorldCupEdition = {
+    ...edition, year: 2033, hosts: ["ESP", "POR", "SMR"], regions: { ...edition.regions }
+  };
+  withRandomSource(seededRandom(42), () => createEuropeQualifying(cohosted, state.nationsLeague.editions));
+  checkSchedule(cohosted, true);
 }
