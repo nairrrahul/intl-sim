@@ -33,18 +33,40 @@ function secondRoundSize(edition: WorldCupEdition) {
 const rankedTeams = (teams: string[], ranks: Record<string, number>) =>
   [...teams].sort((a, b) => (ranks[a] ?? Number.MAX_SAFE_INTEGER) - (ranks[b] ?? Number.MAX_SAFE_INTEGER));
 
-export function createAsiaQualifying(edition: WorldCupEdition, year: number, windowId: string): void {
+const realLifeSeededPreliminaryTeams = [
+  "TKM", "YEM", "SIN", "HKG", "MYA", "AFG", "MDV", "CAM", "TPE", "NEP"
+];
+const realLifeUnseededPreliminaryTeams = [
+  "BAN", "SRI", "LAO", "MNG", "BHU", "MAC", "BRU", "PAK", "TLS", "GUM"
+];
+
+export function createAsiaQualifying(
+  edition: WorldCupEdition,
+  year: number,
+  windowId: string,
+  realLifeGroups = false
+): void {
   const teams = getCompetitivelyEligibleTeams(
     getCountriesByRegion("AFC").map(nation => nation.code),
     edition.year
   )
     .filter(code => !edition.hosts.includes(code));
   const preliminaryCount = (teams.length - secondRoundSize(edition)) * 2;
-  const preliminaryTeams = rankedTeams(teams, edition.seedRanks).slice(-preliminaryCount);
+  const realLifePreliminaryTeams = [
+    ...rankedTeams(realLifeSeededPreliminaryTeams, edition.seedRanks),
+    ...rankedTeams(realLifeUnseededPreliminaryTeams, edition.seedRanks)
+  ];
+  const useRealLifeDraw = realLifeGroups &&
+    realLifePreliminaryTeams.length === preliminaryCount &&
+    realLifePreliminaryTeams.every(team => teams.includes(team));
+  const preliminaryTeams = useRealLifeDraw
+    ? realLifePreliminaryTeams
+    : rankedTeams(teams, edition.seedRanks).slice(-preliminaryCount);
   const phase = createWorldCupPhase({
     ties: makeTies(preliminaryTeams, `AFCWCQ1-${edition.year}`, year, windowId)
   }, edition.seedRanks);
   phase.playoffTeams = preliminaryTeams;
+  if (useRealLifeDraw) phase.realLifeDraw = true;
   edition.regions.AFC = {
     confederation: "AFC", teams, phases: { AFCWCQ1: phase },
     qualified: [], intercontinental: [], playoffQualifiers: [], playoffBottomSeeds: []
@@ -60,7 +82,15 @@ export function completeAsiaPreliminary(edition: WorldCupEdition): void {
   const remaining = region.teams.filter(team => !phase.playoffTeams.includes(team));
   const entrants = [...remaining, ...winners];
   if (entrants.length !== secondRoundSize(edition)) throw new Error("Unexpected AFC second-round field size.");
-  region.phases.AFCWCQ2 = createWorldCupPhase({ groups: createBalancedGroups(entrants, entrants.length / 4, edition.seedRanks) }, edition.seedRanks);
+  const drawRanks = phase.realLifeDraw
+    ? Object.fromEntries([
+      ...rankedTeams(remaining, edition.seedRanks),
+      ...rankedTeams(winners, edition.seedRanks)
+    ].map((team, rank) => [team, rank]))
+    : edition.seedRanks;
+  region.phases.AFCWCQ2 = createWorldCupPhase({
+    groups: createBalancedGroups(entrants, entrants.length / 4, drawRanks)
+  }, edition.seedRanks);
   phase.completed = true;
   phase.qualifiers = winners;
 }

@@ -95,6 +95,37 @@ export function checkAsiaQualifying(world: World, original: WorldCupEdition) {
     assert.equal(arena.stages.at(-1)?.playoffs.length, count ? 2 : 1);
   }
 
+  const realLifeEdition: WorldCupEdition = {
+    ...original, hosts: ["USA"], regions: { ...original.regions }
+  };
+  createAsiaQualifying(realLifeEdition, 2027, "IW2", true);
+  const realLifeRegion = realLifeEdition.regions.AFC;
+  const realLifePreliminary = realLifeRegion.phases.AFCWCQ1;
+  const seeded = new Set(["TKM", "YEM", "SIN", "HKG", "MYA", "AFG", "MDV", "CAM", "TPE", "NEP"]);
+  const unseeded = new Set(["BAN", "SRI", "LAO", "MNG", "BHU", "MAC", "BRU", "PAK", "TLS", "GUM"]);
+  assert.equal(realLifePreliminary.realLifeDraw, true);
+  assert.deepEqual(new Set(realLifePreliminary.playoffTeams), new Set([...seeded, ...unseeded]));
+  assert.ok(realLifePreliminary.ties.every(tie => seeded.has(tie.team1) && unseeded.has(tie.team2)));
+  for (const tie of realLifePreliminary.ties) tie.winner = tie.team1;
+  completeAsiaPreliminary(realLifeEdition);
+
+  const realLifeWinners = realLifePreliminary.ties.map(tie => tie.winner!);
+  const highestWinner = [...realLifeWinners].sort((a, b) =>
+    realLifeEdition.seedRanks[a] - realLifeEdition.seedRanks[b]
+  )[0];
+  const direct = realLifeRegion.teams.filter(team => !realLifePreliminary.playoffTeams.includes(team))
+    .sort((a, b) => realLifeEdition.seedRanks[a] - realLifeEdition.seedRanks[b]);
+  const topTwoPots = new Set(direct.slice(0, 18));
+  const secondLowestPot = new Set([...direct.slice(18), highestWinner]);
+  const lowestPot = new Set(realLifeWinners.filter(team => team !== highestWinner));
+  const roundTwoGroups = realLifeRegion.phases.AFCWCQ2.groups;
+  assert.equal(roundTwoGroups.length, 9);
+  for (const group of roundTwoGroups) {
+    assert.equal(group.teams.filter(team => topTwoPots.has(team)).length, 2);
+    assert.equal(group.teams.filter(team => secondLowestPot.has(team)).length, 1);
+    assert.equal(group.teams.filter(team => lowestPot.has(team)).length, 1);
+  }
+
   const legacy: WorldCupEdition = { ...original, afcFormat: "threeRounds", regions: { ...original.regions } };
   const state = { editions: [legacy] };
   assert.equal(getWorldCupWindowType("AFC", 2027, "IW2", state), null);

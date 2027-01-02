@@ -7,7 +7,10 @@ import { createIntercontinentalPlayoff, getIntercontinentalPlayoffRounds } from 
 import { createOceaniaQualifying } from "./competitions/worldcup/oceania";
 import { createSouthAmericaQualifying } from "./competitions/worldcup/southAmerica";
 import { createWorldCupTournament, getWorldCupGroupRounds } from "./competitions/worldcup/tournament";
-import { ensureWorldCupEdition, getWorldCupSeasonForWindow, getWorldCupWindowType, usesLegacyQualifyingCalendar } from "./competitions/worldcup/worldCup";
+import {
+  ensureWorldCupEdition, getWorldCupSeasonForWindow, getWorldCupWindowType,
+  isFirstWorldCupEdition, usesLegacyQualifyingCalendar
+} from "./competitions/worldcup/worldCup";
 import {
   createWorldCupGroupRounds, getWorldCupPathRound, getWorldCupTieRounds
 } from "./competitions/worldcup/utils";
@@ -53,7 +56,7 @@ export function drawWorldCupFinals(
  * Adds this window's World Cup rounds (qualifying phases and/or the finals) to the build.
  * Returns the nations that have a World Cup *qualifying* fixture (they must not play friendlies).
  */
-export function addWorldCupRounds(build: WindowBuild): Set<string> {
+export function addWorldCupRounds(build: WindowBuild, realLifeGroups: boolean): Set<string> {
   const { state, year, windowId } = build;
   const types = Object.fromEntries(CONFEDERATIONS.map(confederation => [
     confederation, getWorldCupWindowType(confederation, year, windowId, state.worldCup)
@@ -139,7 +142,9 @@ export function addWorldCupRounds(build: WindowBuild): Set<string> {
   if (types.CONCACAF === "CCWCQ2") addGroups("CCWCQ2", "CONCACAF");
   if (types.CONCACAF === "CCWCQ3") addGroups("CCWCQ3", "CONCACAF");
   if (types.AFC === "AFCWCQ1") {
-    initialize("AFC", "AFCWCQ1", () => createAsiaQualifying(edition, year, windowId));
+    initialize("AFC", "AFCWCQ1", () => createAsiaQualifying(
+      edition, year, windowId, realLifeGroups && isFirstWorldCupEdition(state.worldCup, edition)
+    ));
     addTies("AFCWCQ1", "AFC");
   }
   if (types.AFC === "AFCWCQ2") addGroups("AFCWCQ2", "AFC");

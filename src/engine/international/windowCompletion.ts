@@ -15,7 +15,7 @@ import { createOceaniaQualifying } from "./competitions/worldcup/oceania";
 import { createSouthAmericaQualifying } from "./competitions/worldcup/southAmerica";
 import type { WorldCupEdition } from "./competitions/worldcup/types";
 import {
-  ensureWorldCupEdition, getWorldCupSeasonForWindow, getWorldCupWindowType
+  ensureWorldCupEdition, getWorldCupSeasonForWindow, getWorldCupWindowType, isFirstWorldCupEdition
 } from "./competitions/worldcup/worldCup";
 import { computeRankings, getWorldRanks } from "./rankings";
 import { drawWorldCupFinals } from "./worldCupWindow";
@@ -104,7 +104,7 @@ function worldCupQualifyingComplete(edition: WorldCupEdition): boolean {
 }
 
 /** Draws World Cup qualifying phases (and the finals) one window before they begin. */
-function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecord): void {
+function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecord, realLifeGroups: boolean): void {
   for (const confederation of CONFEDERATIONS) {
     const upcoming = findUpcomingWindow(window.year, window.windowId, (year, def) =>
       getWorldCupWindowType(confederation, year, def.id, state.worldCup) !== null
@@ -123,7 +123,11 @@ function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecor
     if (type === "SAWCQ" && !regions.CONMEBOL.phases.SAWCQ) createSouthAmericaQualifying(edition);
     else if (type === "CAFWCQ1" && !regions.CAF.phases.CAFWCQ1) createAfricaPreliminary(edition, upcoming.year, windowId);
     else if (type === "CCWCQ1" && !regions.CONCACAF.phases.CCWCQ1) createConcacafQualifying(edition, upcoming.year, windowId);
-    else if (type === "AFCWCQ1" && !regions.AFC.phases.AFCWCQ1) createAsiaQualifying(edition, upcoming.year, windowId);
+    else if (type === "AFCWCQ1" && !regions.AFC.phases.AFCWCQ1) {
+      createAsiaQualifying(
+        edition, upcoming.year, windowId, realLifeGroups && isFirstWorldCupEdition(state.worldCup, edition)
+      );
+    }
     else if (type === "OFCWCQ1" && !regions.OFC.phases.OFCWCQ1) createOceaniaQualifying(edition);
     else if (type === "UEFAWCQM" && !regions.UEFA.phases.UEFAWCQM) {
       createEuropeQualifying(edition, state.nationsLeague.editions);
@@ -140,7 +144,7 @@ function drawWorldCupPhasesIfNext(state: InternationalState, window: WindowRecor
  * Closes a window once its last matchday is played: marks it played, finishes Nations League
  * editions, records the rankings, and draws competitions that start in the following window.
  */
-export function completeWindow(state: InternationalState, window: WindowRecord): void {
+export function completeWindow(state: InternationalState, window: WindowRecord, realLifeGroups: boolean): void {
   if (window.status === "played") return;
   drawCopaAmericaIfDue(state, window.year, window.windowId);
   window.status = "played";
@@ -155,6 +159,6 @@ export function completeWindow(state: InternationalState, window: WindowRecord):
   drawOfcCupQualifyingIfNext(state, window);
   drawEuroQualifyingIfNext(state, window);
   drawU20WorldCupIfNext(state, window);
-  drawWorldCupPhasesIfNext(state, window);
+  drawWorldCupPhasesIfNext(state, window, realLifeGroups);
   freezeTournamentPredictions(state);
 }

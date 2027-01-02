@@ -404,7 +404,7 @@ export function openNextWindow(world: World): WindowRecord {
   addAfcCupRounds(build);
   addOfcCupRounds(build);
   addEuroRounds(build);
-  const worldCupFixtureTeams = addWorldCupRounds(build);
+  const worldCupFixtureTeams = addWorldCupRounds(build, world.realLifeGroups);
   addCopaAmericaRounds(build);
   addConfedCupRounds(build);
   addU20QualifyingRounds(build);

@@ -189,7 +189,7 @@ export function playMatchday(world: World): MatchdayOutcome {
         return { kind: "matchday-played", window, matchday };
       }
 
-      completeWindow(world.international, window);
+      completeWindow(world.international, window, world.realLifeGroups);
       const seasonRolledOver = window.windowId === LAST_WINDOW_ID;
       if (seasonRolledOver) advanceYear(world);
       const nextWindow = openNextWindow(world);

@@ -81,6 +81,10 @@ export function ensureWorldCupEdition(
   return edition;
 }
 
+export function isFirstWorldCupEdition(state: WorldCupState, edition: WorldCupEdition): boolean {
+  return state.editions.reduce((first, candidate) => Math.min(first, candidate.year), edition.year) === edition.year;
+}
+
 export function findWorldCupEdition(state: WorldCupState, year: number): WorldCupEdition | null {
   return state.editions.find(edition => edition.year === year) ?? null;
 }
