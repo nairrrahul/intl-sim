@@ -261,6 +261,14 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
         onChange={setLeague}
       />
       <section key={league} className="space-y-4">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {tables.map(group => (
+            <Panel key={group.name} title={`Group ${group.name}`}>
+              <InternationalGroupTable rows={group.rows} highlights={qualificationHighlights(group.rows, direct, playoff, icpoTeams)} />
+              <InternationalGroupMatchdays rounds={group.matches} />
+            </Panel>
+          ))}
+        </div>
         {league === "A" && hasUefaHost && (
           <Panel title="Intercontinental playoff draw">
             <div className="space-y-2 px-4 py-3 text-sm text-navy-200">
@@ -277,14 +285,6 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
             </div>
           </Panel>
         )}
-        <div className="grid items-start gap-4 xl:grid-cols-2">
-          {tables.map(group => (
-            <Panel key={group.name} title={`Group ${group.name}`}>
-              <InternationalGroupTable rows={group.rows} highlights={qualificationHighlights(group.rows, direct, playoff, icpoTeams)} />
-              <InternationalGroupMatchdays rounds={group.matches} />
-            </Panel>
-          ))}
-        </div>
         <Panel>
           <details className="group">
             <summary className="panel-title list-none cursor-pointer hover:text-white">

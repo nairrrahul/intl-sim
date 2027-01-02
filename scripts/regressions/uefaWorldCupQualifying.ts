@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   completeEuropeQualifying, createEuropeQualifying, rankUefaLeague, selectUefaQualifiers
 } from "../../src/engine/international/competitions/worldcup/europe";
+import { getUefaNationsLeagueDivisionTeams } from "../../src/engine/international/competitions/nationsLeague";
 import { getStandings } from "../../src/engine/international/competitions/worldcup/utils";
 import type { WorldCupEdition } from "../../src/engine/international/competitions/worldcup/types";
 import { isForbiddenUefaPairing } from "../../src/engine/international/competitions/uefaDrawRestrictions";
@@ -83,6 +84,26 @@ export function checkUefaWorldCupQualifying(world: World): void {
   for (let pot = 0; pot < 3; pot++) {
     assert.deepEqual(playoff.paths.map(path => path.teams[pot]).sort(), rankedPlayoffA.slice(4 * pot, 4 * pot + 4).sort());
   }
+
+  const priorNationsLeague = state.nationsLeague.editions.find(item =>
+    item.confederation === "UEFA" && item.year === 2028
+  );
+  assert.ok(priorNationsLeague);
+  const nextDivisions = getUefaNationsLeagueDivisionTeams([priorNationsLeague], 2030);
+  assert.ok(nextDivisions?.A && nextDivisions.B && nextDivisions.C);
+  const promotedEdition: WorldCupEdition = { ...structuredClone(edition), hosts: ["ESP", "POR"] };
+  withRandomSource(seededRandom(42), () => createEuropeQualifying(promotedEdition, [priorNationsLeague]));
+  checkSchedule(promotedEdition, false);
+  const promotedPhase = promotedEdition.regions.UEFA.phases.UEFAWCQM;
+  assert.ok(promotedPhase.uefaLeagues);
+  const teamsInLeague = (division: "A" | "B") => promotedPhase.groups
+    .filter(group => promotedPhase.uefaLeagues?.[division].groups.includes(group.name))
+    .flatMap(group => group.teams);
+  const eligibleTeams = new Set(promotedEdition.regions.UEFA.teams);
+  assert.deepEqual(new Set(teamsInLeague("A")), new Set([...nextDivisions.A, ...nextDivisions.B].filter(team => eligibleTeams.has(team))));
+  assert.deepEqual(new Set(teamsInLeague("B")), new Set(nextDivisions.C.filter(team => eligibleTeams.has(team))));
+  assert.ok(nextDivisions.C.includes("RUS"));
+  assert.ok(!eligibleTeams.has("RUS"));
 
   const hosts = ["ESP", "POR"];
   const leagueA = rankUefaLeague(

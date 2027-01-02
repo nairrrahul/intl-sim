@@ -168,6 +168,26 @@ function swissAllocations(previous: NationsLeagueEdition, seasonYear: number) {
   }
   return { divisions, pots };
 }
+
+export function getUefaNationsLeagueDivisionTeams(
+  editions: NationsLeagueEdition[],
+  seasonYear: number
+): Record<string, string[]> | undefined {
+  const ordered = [...editions]
+    .filter(edition => edition.confederation === "UEFA")
+    .sort((a, b) => a.startWindowIndex - b.startWindowIndex);
+  const current = ordered.filter(edition => edition.year === seasonYear).at(-1);
+  if (current) {
+    return Object.fromEntries(Object.entries(current.divisions).map(([division, groups]) =>
+      [division, groups.flatMap(group => group.teams)]
+    ));
+  }
+
+  if (!usesSwissFormat("UEFA", seasonYear)) return undefined;
+  const previous = ordered.filter(edition => edition.status === "complete" && edition.year < seasonYear).at(-1);
+  return previous ? swissAllocations(previous, seasonYear).divisions : undefined;
+}
+
 function competitionWindowCount(confederation: string, startWindowIndex: number, competition: NationsLeagueCompetition): number {
   let count = 0;
   while (count < INTERNATIONAL_CYCLE_WINDOW_COUNT &&
