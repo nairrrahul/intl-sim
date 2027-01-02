@@ -273,7 +273,7 @@
         "worldCup": [
           [
             "WCQ-2029",
-            "ESP"
+            "POR"
           ]
         ],
         "euro": [
@@ -334,11 +334,11 @@
           ]
         ]
       },
-      "fixtures": "7d7de66fa043dd6a2d7434b17300727178dd0098e822e278a1d03bec74d7b181",
-      "scoring": "5324fa24488775e22d6de7df4682ecc570aacf06676abe8fc1fa716d2710b177",
-      "finals": "ed3819069af3db7a8c13c1bcce54d39b125b269667ae25ef0ef87f0c90282e5e",
-      "qualifiers": "2f49016bf082f98d24fcfa1638161c52abae6d4de0193461427a4fe69737fe14",
-      "careers": "476d9b913847b952dd1237d146c98ab1312365a1141760a247e2ca4f64626ae9"
+      "fixtures": "0f646e4ad868c9418da053b8235d88018d56d050277686dd84c3faca53334c01",
+      "scoring": "12bc5f462d2caa3c19ff5207032b538fb7c8adb77a75810e48f5ac79ee36078a",
+      "finals": "b9e8e15941565a7af04cc0967c265ebf5714cea12012bc532b26cccb89b35320",
+      "qualifiers": "f3e71a76b058dc377ff054f4ef2ebe13ed3ecff29b2bb12b8e365037f94838b5",
+      "careers": "c61f959ed76f8265727bf0596ee806aff2f8e57255d8ad118398b1ba6d7b8fda"
     },
     {
       "year": 2030,
@@ -368,12 +368,12 @@
           "matchdays": 7
         }
       ],
-      "players": 32697,
+      "players": 32700,
       "completedFinals": {
         "worldCup": [
           [
             "WCQ-2029",
-            "ESP"
+            "POR"
           ]
         ],
         "euro": [
@@ -413,7 +413,7 @@
           ],
           [
             "AFCON-2030-1",
-            "GHA"
+            "SEN"
           ]
         ],
         "afcCup": [
@@ -435,7 +435,7 @@
         "confedCup": [
           [
             "CC-2030-IW1",
-            "ESP"
+            "BRA"
           ]
         ],
         "olympics": [
@@ -451,15 +451,15 @@
           ],
           [
             "U20WC-2030-IW4",
-            "ESP"
+            "SUI"
           ]
         ]
       },
-      "fixtures": "071c27ef55f517778990bf03752153cceb3dd2227f98f0ac3af8317dfc64765c",
-      "scoring": "18ca03d426393cad33a039c3d9ad011ef3fec39baab1cf72464607ae08981576",
-      "finals": "47abf471efdf8a640f23243ffccf93686050d84521d9a6c26a49cd5751688e62",
-      "qualifiers": "a23d2ef0875e95f8687954ab226e48aa3975ba1b50a05795301f41ad156123f8",
-      "careers": "67169bbab8120d4d787423df2a675e14df128f2f2d05ade5daf728ab90eca745"
+      "fixtures": "6c60f94807bcca2c1f87610f2878b48d3b5ea6bdf7e261439ecf0b42f5684467",
+      "scoring": "a873b649c027b079c1d50e687991e5912f8858c0e78f22f5e73a1c5619ac4c55",
+      "finals": "be9434d812b413767bf479a68228ede4ea582ab7be6984616a22da3f5d08dfae",
+      "qualifiers": "e9c3745d284474c529a99b4cbb540a2a498805f4cba56ee926eb333609b3420d",
+      "careers": "4dfc091346d7af5f41181d76c72d873712e89a4809f75ee67c51163b0f9a6535"
     }
   ]
 }

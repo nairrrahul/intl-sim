@@ -14,7 +14,7 @@ import { rankUefaLeague, selectUefaQualifiers, uefaDirectPlaces } from "../../..
 import { useGame } from "../../../../store/gameStore";
 import InternationalCupPage from "../InternationalCupPage";
 import { CupBracketTree, EuroTieCard, SeededPlayoffPath } from "../../../components/brackets";
-import { Empty, PageHeader, Panel, SeasonSelect, Tabs } from "../../../components/common";
+import { Empty, NationTag, PageHeader, Panel, SeasonSelect, Tabs } from "../../../components/common";
 import { InternationalGroupMatchdays } from "../../../components/InternationalGroupMatchdays";
 import { InternationalGroupTable, InternationalNthPlacedTeamsTable } from "../../../components/tables";
 import { getPlayoff } from "../../../../engine/international/matchInfo";
@@ -214,11 +214,17 @@ function PhaseContent(props: {
   );
 }
 
-function qualificationHighlights(rows: { code: string }[], direct: ReadonlySet<string>, playoff: ReadonlySet<string>): RowHighlights {
+function qualificationHighlights(
+  rows: { code: string }[],
+  direct: ReadonlySet<string>,
+  playoff: ReadonlySet<string>,
+  pink: ReadonlySet<string> = new Set()
+): RowHighlights {
   const result: RowHighlights = {};
   rows.forEach(({ code }, index) => {
     if (direct.has(code)) result[index + 1] = ROW_HIGHLIGHT.GREEN;
     if (playoff.has(code)) result[index + 1] = ROW_HIGHLIGHT.YELLOW;
+    if (pink.has(code)) result[index + 1] = ROW_HIGHLIGHT.PINK;
   });
   return result;
 }
@@ -237,8 +243,16 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
     leagueA.ranking.map(row => row.code), leagueB.ranking.map(row => row.code),
     edition.hosts, uefaDirectPlaces(edition.hosts)
   );
+  const hasUefaHost = edition.hosts.some(host => getConfederation(host) === "UEFA");
+  const icpoTeam = edition.regions.UEFA.intercontinental[0];
+  const icpoTeams = new Set(edition.regions.UEFA.intercontinental);
   const direct = new Set(places.direct);
-  const playoff = new Set([...places.playoffA, ...places.playoffB]);
+  const playoff = new Set([
+    ...places.playoffA,
+    ...places.playoffB,
+    ...(hasUefaHost && places.nextBestA ? [places.nextBestA] : [])
+  ]);
+  const icpoCandidates = places.playoffA.slice(0, 3);
   return (
     <div className="space-y-5">
       <Tabs
@@ -247,10 +261,26 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
         onChange={setLeague}
       />
       <section key={league} className="space-y-4">
+        {league === "A" && hasUefaHost && (
+          <Panel title="Intercontinental playoff draw">
+            <div className="space-y-2 px-4 py-3 text-sm text-navy-200">
+              <div>
+                <span>ICPO candidates: </span>
+                {icpoCandidates.map((team, index) => (
+                  <span key={team}>
+                    {index > 0 && ", "}
+                    <NationTag code={team} label="name" />
+                  </span>
+                ))}
+              </div>
+              {icpoTeam && <div>Drawn to ICPO: <NationTag code={icpoTeam} label="name" /></div>}
+            </div>
+          </Panel>
+        )}
         <div className="grid items-start gap-4 xl:grid-cols-2">
           {tables.map(group => (
             <Panel key={group.name} title={`Group ${group.name}`}>
-              <InternationalGroupTable rows={group.rows} highlights={qualificationHighlights(group.rows, direct, playoff)} />
+              <InternationalGroupTable rows={group.rows} highlights={qualificationHighlights(group.rows, direct, playoff, icpoTeams)} />
               <InternationalGroupMatchdays rounds={group.matches} />
             </Panel>
           ))}
@@ -263,7 +293,7 @@ function UefaLeagueTables({ phase, edition }: { phase: WorldCupPhase; edition: W
                 League {league} aggregate standings
               </span>
             </summary>
-            <InternationalGroupTable rows={ranking} highlights={qualificationHighlights(ranking, direct, playoff)} />
+            <InternationalGroupTable rows={ranking} highlights={qualificationHighlights(ranking, direct, playoff, icpoTeams)} />
           </details>
         </Panel>
       </section>

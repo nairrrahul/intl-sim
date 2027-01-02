@@ -2,6 +2,7 @@ import { getConfederation, getCountriesByRegion } from "../../../nations/nations
 import { getCompetitivelyEligibleTeams, isInternationalTeamCompetitivelyEligible } from "../eligibility";
 import { getWorldCupAllocation } from "./allocations";
 import { getNationsLeagueDivisionHistory } from "../nationsLeague";
+import { pickRandom } from "../../../shared/random";
 import { createWorldCupPhase, drawPaths, getStandings } from "./utils";
 import { drawUefaQualifyingLeague } from "./europeDraw";
 import type { NationsLeagueEdition } from "../nationsLeague";
@@ -23,9 +24,11 @@ export function rankUefaLeague<Row extends Standing>(tables: { name: string; row
 export function selectUefaQualifiers(leagueA: string[], leagueB: string[], hosts: string[], directCount: number) {
   const homeTeams = new Set(hosts);
   const eligibleA = leagueA.filter(team => !homeTeams.has(team));
+  const playoffEnd = directCount + 12;
   return {
     direct: eligibleA.slice(0, directCount),
-    playoffA: eligibleA.slice(directCount, directCount + 12),
+    playoffA: eligibleA.slice(directCount, playoffEnd),
+    nextBestA: eligibleA[playoffEnd],
     playoffB: leagueB.filter(team => !homeTeams.has(team)).slice(0, 4)
   };
 }
@@ -74,7 +77,18 @@ export function completeEuropeQualifying(
     const order = (league: "A" | "B") => rankUefaLeague(
       standings.filter(table => phase.uefaLeagues?.[league].groups.includes(table.name)), edition.seedRanks
     ).map(row => row.code);
-    const { direct, playoffA, playoffB } = selectUefaQualifiers(order("A"), order("B"), edition.hosts, uefaDirectPlaces(edition.hosts));
+    const { direct, playoffA, nextBestA, playoffB } = selectUefaQualifiers(
+      order("A"), order("B"), edition.hosts, uefaDirectPlaces(edition.hosts)
+    );
+    const hasUefaHost = edition.hosts.some(host => getConfederation(host) === "UEFA");
+    if (hasUefaHost) {
+      const candidates = playoffA.slice(0, 3);
+      if (candidates.length !== 3) throw new Error("UEFA World Cup playoff needs three League A candidates for ICPO.");
+      if (!nextBestA) throw new Error("UEFA World Cup playoff is missing its next-best League A replacement.");
+      const icpoTeam = pickRandom(candidates);
+      playoffA.splice(playoffA.indexOf(icpoTeam), 1, nextBestA);
+      region.intercontinental = [icpoTeam];
+    }
     publishEuropeQualifiers(edition, direct, playoffA, playoffB, worldRanks);
     return;
   }

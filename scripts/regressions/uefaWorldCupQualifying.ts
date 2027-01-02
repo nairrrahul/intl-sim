@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { createEuropeQualifying, rankUefaLeague, selectUefaQualifiers } from "../../src/engine/international/competitions/worldcup/europe";
+import {
+  completeEuropeQualifying, createEuropeQualifying, rankUefaLeague, selectUefaQualifiers
+} from "../../src/engine/international/competitions/worldcup/europe";
 import { getStandings } from "../../src/engine/international/competitions/worldcup/utils";
 import type { WorldCupEdition } from "../../src/engine/international/competitions/worldcup/types";
 import { isForbiddenUefaPairing } from "../../src/engine/international/competitions/uefaDrawRestrictions";
@@ -62,13 +64,49 @@ export function checkUefaWorldCupQualifying(world: World): void {
   const a = league("A").filter(team => !edition.hosts.includes(team));
   const b = league("B").filter(team => !edition.hosts.includes(team));
   assert.deepEqual(main.qualifiers, a.slice(0, directCount));
-  assert.deepEqual(main.playoffTeams, [...a.slice(directCount, directCount + 12), ...b.slice(0, 4)]);
+  const expectedPlayoffA = a.slice(directCount, directCount + 12);
+  const uefaHostCount = edition.hosts.filter(host => [...league("A"), ...league("B")].includes(host)).length;
+  const icpoEntrants = edition.regions.UEFA.intercontinental;
+  assert.equal(icpoEntrants.length, uefaHostCount > 0 ? 1 : 0);
+  if (uefaHostCount > 0) {
+    const icpoTeam = icpoEntrants[0];
+    assert.ok(expectedPlayoffA.slice(0, 3).includes(icpoTeam));
+    const replacement = a[directCount + 12];
+    assert.ok(replacement);
+    expectedPlayoffA.splice(expectedPlayoffA.indexOf(icpoTeam), 1, replacement);
+  }
+  assert.deepEqual(main.playoffTeams, [...expectedPlayoffA, ...b.slice(0, 4)]);
   assert.deepEqual(playoff.bottomSeeds, b.slice(0, 4));
   assert.deepEqual(playoff.paths.map(path => path.teams[3]).sort(), [...playoff.bottomSeeds].sort());
-  const rankedPlayoffA = [...a.slice(directCount, directCount + 12)].sort((first, second) =>
+  const rankedPlayoffA = [...expectedPlayoffA].sort((first, second) =>
     playoff.seedRanks![first] - playoff.seedRanks![second]);
   for (let pot = 0; pot < 3; pot++) {
     assert.deepEqual(playoff.paths.map(path => path.teams[pot]).sort(), rankedPlayoffA.slice(4 * pot, 4 * pot + 4).sort());
+  }
+
+  const hosts = ["ESP", "POR"];
+  const leagueA = rankUefaLeague(
+    main.groups.filter(group => main.uefaLeagues?.A.groups.includes(group.name))
+      .map(group => ({ name: group.name, rows: getStandings(group, edition.seedRanks) })),
+    edition.seedRanks
+  ).map(row => row.code).filter(team => !hosts.includes(team));
+  const leagueB = rankUefaLeague(
+    main.groups.filter(group => main.uefaLeagues?.B.groups.includes(group.name))
+      .map(group => ({ name: group.name, rows: getStandings(group, edition.seedRanks) })),
+    edition.seedRanks
+  ).map(row => row.code);
+  const { playoffA, nextBestA } = selectUefaQualifiers(leagueA, leagueB, [], 10);
+  assert.ok(nextBestA);
+  const icpoCandidates = playoffA.slice(0, 3);
+  for (const [draw, expected] of [[0, icpoCandidates[0]], [0.99, icpoCandidates[2]]] as const) {
+    const hostedEdition: WorldCupEdition = { ...structuredClone(edition), hosts };
+    withRandomSource(() => draw, () =>
+      completeEuropeQualifying(hostedEdition, state.nationsLeague.editions, hostedEdition.seedRanks)
+    );
+    assert.deepEqual(hostedEdition.regions.UEFA.intercontinental, [expected]);
+    assert.equal(hostedEdition.regions.UEFA.playoffQualifiers.length, 16);
+    assert.ok(!hostedEdition.regions.UEFA.playoffQualifiers.includes(expected));
+    assert.ok(hostedEdition.regions.UEFA.playoffQualifiers.includes(nextBestA));
   }
 
   // Later draws admit Russia and also include hosts who fall in either league.
